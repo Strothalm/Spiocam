@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mikroskop-Quiz</title>
+<meta name="claude:search" content="Ein Quiz auf Deutsch zum Aufbau des Mikroskops für den Naturwissenschaften-Unterricht in Klasse 5. Man tippt Teile in einer Zeichnung an, wählt Antworten, schreibt Fachwörter und ordnet Schritte, in drei Stufen: einfach, mittel und schwer. Gelbe Seite mit großem gezeichnetem Mikroskop. Auch: Lernspiel, Abfrage, Test, Biologie, Okular, Objektiv.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--hot:#1f62f0;--bg:#fff;--ink:#17264d;--soft:#4b5777;--field:#ffd23f;--line:#c9cfde;--card:#fff;--btn:#17264d;--btnink:#fff;--ok:#137038;--okbg:#dff5e6;--no:#b3193d;--nobg:#fde6eb}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1b1a16;--ink:#f7f1dd;--soft:#c9c1a8;--field:#5a4708;--line:#575244;--card:#28261f;--btn:#ffd23f;--btnink:#1b1a16;--ok:#7fdc9f;--okbg:#173a25;--no:#ff9cae;--nobg:#47202a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1b1a16;--ink:#f7f1dd;--soft:#c9c1a8;--field:#5a4708;--line:#575244;--card:#28261f;--btn:#ffd23f;--btnink:#1b1a16;--ok:#7fdc9f;--okbg:#173a25;--no:#ff9cae;--nobg:#47202a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+main{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+[hidden]{display:none!important}
+.pic{background:var(--field);padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.pic svg{width:100%;max-width:640px;height:auto;max-height:min(74vh,720px);display:block;touch-action:manipulation}
+.side{padding:clamp(20px,4vw,56px);display:flex;flex-direction:column;justify-content:center;gap:18px;max-width:680px}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(23px,2.8vw,31px);line-height:1.2;margin:0;text-wrap:balance}
+h2:focus{outline:0}
+p{margin:0}
+.soft{color:var(--soft)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+.list{display:grid;gap:12px}
+.opt{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:12px 18px;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;line-height:1.35}
+.opt b{display:block;font-size:21px}
+.opt>span{flex:1}
+.opt i{font-style:normal;font-weight:700;flex:none}
+@media(hover:hover){.opt:enabled:hover{border-color:var(--ink)}}
+.opt:disabled{cursor:default;opacity:1;color:inherit}
+.opt.sel{border-color:var(--hot)}
+.opt.ok{border-color:var(--ok);background:var(--okbg)}
+.opt.no{border-color:var(--no);background:var(--nobg)}
+.lvl svg{width:44px;height:62px;flex:none}
+.num{width:34px;height:34px;flex:none!important;border:2px solid var(--line);border-radius:50%;display:grid;place-items:center;font-weight:700}
+.sel .num{background:var(--hot);border-color:var(--hot);color:#fff}
+.go{min-height:54px;padding:12px 26px;border:0;border-radius:16px;background:var(--btn);color:var(--btnink);font-weight:700;font-size:18px}
+.go:disabled{opacity:.4;cursor:default}
+.plain{min-height:44px;padding:8px 14px;border:2px solid var(--line);border-radius:12px;background:none}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.top{justify-content:space-between}
+.bar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+.bar i{height:10px;border-radius:5px;background:var(--line)}
+.bar .ok{background:var(--ok)}.bar .no{background:var(--no)}.bar .now{background:var(--hot)}
+input{width:100%;min-height:58px;padding:10px 18px;font-size:22px;background:var(--card);border:2px solid var(--ink);border-radius:16px}
+.fb{padding:16px 18px;border-radius:16px;background:var(--okbg)}
+.fb.no{background:var(--nobg)}
+.fb b{display:block;font-size:20px;color:var(--ok)}.fb.no b{color:var(--no)}
+#end .pic{justify-content:flex-start;padding-top:40px}#end .pic svg{max-height:46vh}
+#info{width:100%;max-width:560px;min-height:118px;padding:14px 18px;border-radius:16px;background:var(--card)}
+#info b{font-size:21px}
+.score{font-size:clamp(64px,11vw,112px);font-weight:800;line-height:1}
+.topic{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.topic div{grid-column:1/-1;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.topic div i{display:block;height:100%;background:var(--ok)}
+#miss{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+#miss li{padding:12px 16px;border-radius:14px;background:var(--nobg)}
+#miss b{display:block}
+/* Zeichnung */
+.sc{stroke:#17264d;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.w{fill:#fff}.g{fill:#d5dcea}.d{fill:#44537c}.y{fill:#fff6c4}
+.sh{fill:#17264d;opacity:.13;stroke:none}
+.tapable [data-p]{cursor:pointer}
+.hot .w,.hot .g,.hot .d,.hot .y{fill:var(--hot)}
+[data-p]:focus{outline:0}
+[data-p]:focus-visible{outline:3px solid #1f62f0;outline-offset:4px}
+.tag rect{fill:#1f62f0}.tag text{fill:#fff;font-size:22px;font-weight:700}
+.tag path{fill:none;stroke:#1f62f0;stroke-width:4}.tag circle{fill:#1f62f0;stroke:#fff;stroke-width:3}
+@media(orientation:portrait) and (min-width:641px){
+main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+.pic svg,#end .pic svg{max-height:42vh}.side{justify-content:flex-start;width:100%;max-width:760px;margin:0 auto;padding:32px 40px}
+}
+@media(max-width:640px){
+main{grid-template-columns:minmax(0,1fr);min-height:0}
+.pic{padding:14px 16px}.side{padding:20px 16px 32px;justify-content:flex-start}
+#quiz .pic svg{max-height:40vh}#home .side{order:-1}#home .pic svg{max-height:none}
+}
+</style>
+</head>
+<body>
+
+<main id="home">
+  <section class="pic">
+    <svg id="homeSvg" viewBox="-30 0 650 620"></svg>
+    <div id="info" aria-live="polite"></div>
+  </section>
+  <section class="side">
+    <h1>Mikroskop-Quiz</h1>
+    <p>Tippe die Teile in der Zeichnung an und lies, was sie tun. Wenn du dich sicher fühlst, wähle deine Stufe. Jede Runde hat 10 Fragen.</p>
+    <div class="list" id="levels"></div>
+  </section>
+</main>
+
+<main id="quiz" hidden>
+  <section class="pic"><svg id="quizSvg" viewBox="-30 0 650 620"></svg></section>
+  <section class="side">
+    <div class="row top"><span id="count" class="soft"></span><button class="plain" id="quit">Beenden</button></div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    <h2 id="q" tabindex="-1"></h2>
+    <div class="list" id="ans"></div>
+    <div id="fb" aria-live="polite"></div>
+    <div><button class="go" id="go">Prüfen</button></div>
+  </section>
+</main>
+
+<main id="end" hidden>
+  <section class="pic"><svg id="endSvg" viewBox="-30 0 650 620"></svg><div class="score" id="score"></div><p id="scoreText" style="font-size:20px;text-align:center"></p></section>
+  <section class="side">
+    <h2 id="endHead" tabindex="-1"></h2>
+    <div class="list" id="topics"></div>
+    <div class="row"><button class="go" id="again">Neue Runde</button><button class="plain" id="retry">Fehler noch mal üben</button><button class="plain" id="toHome">Andere Stufe</button></div>
+    <ul id="miss"></ul>
+  </section>
+</main>
+
+<script>
+{
+/* ========== INHALTE: hier lassen sich Begriffe und Fragen ändern ========== */
+
+// n = Name, a = "Tippe auf ...", f = Aufgabe, s = auch richtige Schreibweisen, t = Zielpunkt, l = Schild (Kante x, y)
+const PARTS={
+ okular:{n:'Okular',a:'das Okular',d:'das Okular',f:'Hier schaust du hinein. Seine Linse vergrößert das Bild noch einmal.',s:[],t:[252,75],l:[205,75]},
+ tubus:{n:'Tubus',a:'den Tubus',d:'der Tubus',f:'Das Rohr verbindet Okular und Objektiv und hält sie im richtigen Abstand.',s:[],t:[246,160],l:[205,160]},
+ revolver:{n:'Objektivrevolver',a:'den Objektivrevolver',d:'der Objektivrevolver',f:'Durch Drehen wechselst du damit zwischen den Objektiven.',s:['Revolver'],t:[236,244],l:[212,232]},
+ objektiv:{n:'Objektiv',a:'ein Objektiv',d:'das Objektiv',f:'Diese Linse sitzt dicht über dem Objekt und vergrößert es als Erste.',s:['Objektive'],t:[262,300],l:[150,300]},
+ klammern:{n:'Klammern',a:'eine der Klammern',d:'die Klammern',pl:1,f:'Sie halten den Objektträger fest, damit er nicht verrutscht.',s:['Klammer','Objektklammern','Objektklammer','Präparatklammern','Tischklammern','Halteklammern'],t:[200,364],l:[150,350]},
+ tisch:{n:'Objekttisch',a:'den Objekttisch',d:'der Objekttisch',f:'Darauf legst du den Objektträger mit dem Objekt.',s:['Tisch'],t:[192,389],l:[150,400]},
+ blende:{n:'Blende',a:'die Blende',d:'die Blende',f:'Damit regelst du, wie viel Licht durch das Objekt fällt.',s:['Irisblende','Lochblende'],t:[236,421],l:[150,450]},
+ lampe:{n:'Lampe',a:'die Lampe',d:'die Lampe',f:'Sie beleuchtet das Objekt von unten.',s:['Beleuchtung','Licht','Lichtquelle','Leuchte'],t:[242,538],l:[150,530]},
+ stativ:{n:'Stativ',a:'das Stativ',d:'das Stativ',f:'Es trägt alle Teile. Hier fasst du das Mikroskop beim Tragen an.',s:['Arm','Stativarm'],t:[432,270],l:[470,250]},
+ grob:{n:'Grobtrieb',a:'den Grobtrieb',d:'der Grobtrieb',f:'Mit diesem großen Drehknopf stellst du das Bild ungefähr scharf.',s:['Grobtriebrad','Grobtriebknopf'],t:[424,436],l:[470,420]},
+ fein:{n:'Feintrieb',a:'den Feintrieb',d:'der Feintrieb',f:'Mit diesem kleinen Drehknopf stellst du das Bild ganz genau scharf.',s:['Feintriebrad','Feintriebknopf'],t:[410,510],l:[470,502]},
+ fuss:{n:'Fuß',a:'den Fuß',d:'der Fuß',f:'Er ist breit und schwer, damit das Mikroskop sicher steht.',s:['Fuss','Standfuß','Standfuss'],t:[428,588],l:[470,588]}
+};
+const EASY=['okular','tubus','objektiv','tisch','lampe','stativ','fuss'];
+const TOPICS={teile:'Bestandteile',aufgabe:'Aufgaben der Teile',sehen:'Was man sieht'};
+const LEVELS={
+ leicht:{n:'Einfach',d:'Die wichtigsten Teile, drei Antworten zur Auswahl'},
+ mittel:{n:'Mittel',d:'Alle Teile und ihre Aufgaben, vier Antworten'},
+ schwer:{n:'Schwer',d:'Fachwörter selbst schreiben, rechnen, ordnen'}
+};
+// k: mc = Auswahl (o[0] ist richtig), type = schreiben, num = Zahl, order = ordnen (o in richtiger Reihenfolge)
+// p = Teil in der Zeichnung (wird nach der Antwort gezeigt), v = Blick ins Mikroskop, w = Erklärung
+const mc=(q,o,w,x)=>({k:'mc',q,o,w,...x});
+const BANK={
+leicht:{
+ aufgabe:[
+  mc('Wo schaust du beim Mikroskopieren hinein?',['Okular','Objekttisch','Fuß'],PARTS.okular.f,{p:'okular'}),
+  mc('Wohin legst du das Objekt, das du untersuchen willst?',['Auf den Objekttisch','Auf das Okular','Auf den Fuß'],PARTS.tisch.f,{p:'tisch'}),
+  mc('Welches Teil beleuchtet das Objekt?',['Lampe','Stativ','Tubus'],PARTS.lampe.f,{p:'lampe'}),
+  mc('Welches Teil sorgt dafür, dass das Mikroskop sicher steht?',['Fuß','Okular','Objektiv'],PARTS.fuss.f,{p:'fuss'}),
+  mc('Wo fasst du das Mikroskop an, wenn du es trägst?',['Am Stativ','Am Okular','Am Objekttisch'],'Eine Hand greift das Stativ, die andere stützt den Fuß von unten.',{p:'stativ'}),
+  mc('Welches Teil sitzt dicht über dem Objekt und vergrößert es?',['Objektiv','Lampe','Fuß'],PARTS.objektiv.f,{p:'objektiv'}),
+  mc('Das Bild ist unscharf. Was tust du?',['Ich drehe an den Drehknöpfen am Stativ','Ich puste auf das Okular','Ich schalte die Lampe aus'],'Mit dem Grobtrieb und dem Feintrieb stellst du das Bild scharf.',{p:'grob'})],
+ sehen:[
+  mc('Was siehst du hier unter dem Mikroskop?',['Ein Haar','Eine Ameise','Ein Sandkorn'],'Unter dem Mikroskop sieht ein Haar aus wie ein dicker Stab mit feinen Schuppen.',{v:'haar'}),
+  mc('Das ist die Haut einer Zwiebel. Woraus besteht sie?',['Aus vielen kleinen Zellen','Aus Sandkörnern','Aus Wassertropfen'],'Die Zellen der Zwiebelhaut liegen dicht nebeneinander wie Ziegel in einer Mauer.',{v:'zwiebel'}),
+  mc('Hier liegt ein gedrucktes F unter dem Mikroskop. Was fällt dir auf?',['Es steht auf dem Kopf','Es ist verschwunden','Es ist kleiner geworden'],'Das Bild im Mikroskop steht auf dem Kopf und ist seitenverkehrt.',{v:'buchstabe'}),
+  mc('Wofür brauchst du ein Mikroskop?',['Um sehr kleine Dinge groß zu sehen','Um weit entfernte Sterne zu sehen','Um Dinge zu wiegen'],'Das Mikroskop vergrößert. Für Sterne nimmt man ein Fernrohr.'),
+  mc('Wie muss ein Objekt sein, damit du es gut mikroskopieren kannst?',['Sehr dünn','Sehr dick','Sehr schwer'],'Das Licht kommt von unten und muss durch das Objekt hindurchscheinen.')]},
+mittel:{
+ sehen:[
+  mc('Was siehst du hier unter dem Mikroskop?',['Zellen einer Zwiebelhaut','Ein Haar','Pantoffeltierchen','Luftblasen'],'Längliche Zellen, die wie Ziegel in einer Mauer liegen: Das ist Zwiebelhaut.',{v:'zwiebel'}),
+  mc('Was siehst du hier unter dem Mikroskop?',['Zellen aus einem Blatt der Wasserpest','Zellen der Mundschleimhaut','Zellen einer Zwiebelhaut','Ein Haar'],'Die vielen grünen Körner enthalten Blattgrün. Zwiebelhaut hat keine.',{v:'wasserpest'}),
+  mc('Dieses Lebewesen schwimmt in einem Tropfen Teichwasser. Was ist es?',['Ein Pantoffeltierchen','Eine Zwiebelzelle','Eine Luftblase','Ein Wasserfloh'],'Seine Form erinnert an einen Pantoffel. Es besteht aus nur einer einzigen Zelle.',{v:'pantoffel'}),
+  mc('Diese Zellen stammen von einem Menschen. Woher kommen sie?',['Aus der Mundschleimhaut','Aus einer Zwiebel','Aus einem Blatt','Aus einem Haar'],'Mundschleimhautzellen sind unregelmäßig geformt. Du kannst sie mit einem Wattestäbchen von der Wange abstreichen.',{v:'mund'}),
+  mc('Ein F liegt richtig herum auf dem Objekttisch. Wie siehst du es im Mikroskop?',['Auf dem Kopf und seitenverkehrt','Genau wie auf dem Papier','Nur auf dem Kopf, nicht seitenverkehrt','Gar nicht'],'Die Linsen drehen das Bild um: oben und unten sowie links und rechts sind vertauscht.',{v:'buchstabe'}),
+  mc('Womit deckst du ein Objekt in einem Wassertropfen ab?',['Mit einem Deckgläschen','Mit einem Blatt Papier','Mit dem Okular','Mit der Blende'],'Das Deckgläschen ist sehr dünn. Es liegt auf dem Objekt, das Objekt liegt auf dem Objektträger.'),
+  mc('Mit welchem Objektiv fängst du immer an?',['Mit der kleinsten Vergrößerung','Mit der größten Vergrößerung','Mit irgendeinem','Mit zwei gleichzeitig'],'Bei der kleinsten Vergrößerung siehst du den größten Ausschnitt und findest dein Objekt leichter.')],
+ aufgabe:[
+  mc('Okular 10-fach, Objektiv 4-fach: Wie stark vergrößert das Mikroskop?',['40-fach','14-fach','6-fach','104-fach'],'Du rechnest Okular mal Objektiv: 10 · 4 = 40.')]},
+schwer:{
+ aufgabe:[
+  {k:'num',q:'Okular 10-fach, Objektiv 40-fach: Wie stark ist die Gesamtvergrößerung?',s:['400'],w:'Okular mal Objektiv: 10 · 40 = 400.',g:'rechnen'},
+  {k:'num',q:'Okular 15-fach, Objektiv 10-fach: Wie stark ist die Gesamtvergrößerung?',s:['150'],w:'Okular mal Objektiv: 15 · 10 = 150.',g:'rechnen'},
+  {k:'num',q:'Das Mikroskop vergrößert 100-fach, das Okular 10-fach. Wie stark vergrößert das Objektiv?',s:['10'],w:'10 · 10 = 100. Du teilst die Gesamtvergrößerung durch das Okular: 100 : 10 = 10.',g:'rechnen'},
+  {k:'order',q:'Welchen Weg nimmt das Licht? Tippe in der richtigen Reihenfolge.',o:['Lampe','Blende','Objekt','Objektiv','Tubus','Okular'],w:'Das Licht läuft von unten nach oben bis in dein Auge.',g:'ordnen'},
+  {k:'order',q:'Wie gehst du beim Mikroskopieren vor? Tippe in der richtigen Reihenfolge.',o:['Lampe einschalten und kleinstes Objektiv wählen','Objektträger auf den Objekttisch legen','Mit dem Grobtrieb ungefähr scharf stellen','Mit dem Feintrieb genau scharf stellen','Zum nächstgrößeren Objektiv wechseln'],w:'Erst klein, dann größer: So findest du dein Objekt, und es geht nichts kaputt.',g:'ordnen'},
+  mc('Das Bild ist viel zu hell, du erkennst kaum etwas. Welches Teil hilft dir?',['Blende','Objektivrevolver','Tubus','Feintrieb'],'Wenn du die Blende weiter schließt, kommt weniger Licht durch und der Kontrast wird besser.',{p:'blende'}),
+  mc('Warum benutzt du bei der stärksten Vergrößerung nur noch den Feintrieb?',['Sonst kann das Objektiv auf das Präparat stoßen','Weil der Grobtrieb das Licht ausschaltet','Weil das Bild sonst kleiner wird','Weil der Grobtrieb zu leise ist'],'Das lange Objektiv ist ganz dicht am Deckgläschen. Mit dem Grobtrieb geht beides leicht kaputt.',{p:'fein'}),
+  ...['revolver','blende','fein','tubus','klammern'].map(p=>({k:'type',q:'Welches Teil ist gemeint? „'+{revolver:'Durch Drehen wechselst du damit die Vergrößerung.',blende:PARTS.blende.f,fein:'Damit stellst du das Bild ganz genau scharf.',tubus:'Dieses Rohr hält die beiden Linsen im richtigen Abstand.',klammern:PARTS.klammern.f}[p]+'“',p}))],
+ sehen:[
+  mc('Du legst den Buchstaben p richtig herum unter das Mikroskop. Was siehst du?',['d','b','q','p'],'Das Bild steht auf dem Kopf und ist seitenverkehrt. Drehe dein iPad einmal um: Aus p wird d.'),
+  mc('Was sind die runden Punkte in diesen Zellen?',['Zellkerne','Luftblasen','Blattgrünkörner','Wassertropfen'],'Jede Zelle hat einen Zellkern. Er steuert, was in der Zelle passiert.',{v:'zwiebel'}),
+  mc('Was sind die grünen Körner in diesen Zellen?',['Blattgrünkörner (Chloroplasten)','Zellkerne','Luftblasen','Sandkörner'],'In den Chloroplasten stellt die Pflanze mithilfe von Licht ihre Nahrung her.',{v:'wasserpest'}),
+  mc('Kreisrund, mit dickem schwarzem Rand: Was ist da ins Präparat geraten?',['Luftblasen','Zellkerne','Pantoffeltierchen','Haare'],'Lege das Deckgläschen schräg an und lass es langsam sinken. So entstehen weniger Luftblasen.',{v:'blase'}),
+  mc('Du schiebst den Objektträger nach rechts. Wohin wandert das Bild im Okular?',['Nach links','Nach rechts','Nach oben','Es bewegt sich nicht'],'Das Bild ist seitenverkehrt. Darum bewegt es sich genau andersherum.'),
+  mc('Du wechselst zu einem stärkeren Objektiv. Was passiert mit dem Ausschnitt, den du siehst?',['Er wird kleiner, aber stärker vergrößert','Er wird größer und zeigt mehr vom Objekt','Er bleibt genau gleich','Er wird bunt'],'Du siehst weniger vom Objekt, dafür mehr Einzelheiten.'),
+  mc('Woran erkennst du, dass diese Zellen nicht von einer Pflanze stammen?',['Sie haben keine feste Zellwand','Sie haben einen Zellkern','Sie sind sehr klein','Sie sind durchsichtig'],'Pflanzenzellen haben eine feste Zellwand und wirken deshalb eckig. Mundschleimhautzellen haben nur eine dünne Zellmembran.',{v:'mund'})]}
+};
+
+/* ========== Zeichnungen ========== */
+const lens=(x,y,h,ring)=>`<path class="w" d="M${x-19} ${y}h38v${h-22}l-8 22h-22l-8-22z"/><path fill="${ring}" d="M${x-19} ${y+12}h38v9h-38z"/>`;
+const SCOPE=`<g class="sc">
+<ellipse class="sh" cx="318" cy="604" rx="160" ry="11"/>
+<path fill="#fff" opacity=".6" stroke="none" d="M242 512L252 430h36l10 82z"/>
+<g data-p="stativ"><path class="w" d="M362 566V480Q398 400 390 325Q382 244 298 238V178Q440 178 450 325Q456 450 428 566z"/><path class="sh" d="M412 566Q440 440 432 325Q424 214 330 180Q440 184 450 325Q456 450 428 566z"/></g>
+<g data-p="fuss"><path class="w" d="M188 604v-16q0-26 30-26h192q30 0 30 26v16z"/><path class="sh" d="M190 590h248v12H190z"/></g>
+<g data-p="lampe"><path class="g" d="M230 562v-34h80v34z"/><path class="y" d="M240 528q2-20 30-20t30 20z"/></g>
+<g data-p="tubus"><path class="w" d="M238 98h64v134h-64z"/><path class="sh" d="M282 100h18v130h-18z"/></g>
+<g data-p="okular"><path class="d" d="M246 52h48v48h-48z"/><path class="d" d="M238 36h64v18h-64z"/></g>
+<g data-p="objektiv"><g transform="rotate(42 270 240)">${lens(270,262,46,'#e23b3b')}</g><g transform="rotate(-42 270 240)">${lens(270,262,56,'#f2b705')}</g>${lens(270,262,88,'#2aa8c4')}</g>
+<g data-p="revolver"><path class="g" d="M220 230h100l-12 30q-38 16-76 0z"/></g>
+<g data-p="tisch"><path class="g" d="M180 378h224v22H180z"/></g>
+<path fill="#bfe8f5" stroke-width="3" d="M212 368h116v10H212z"/><path fill="#e23b7c" stroke="none" d="M256 363h28v5h-28z"/>
+<g data-p="klammern"><path class="g" d="M190 378v-20h46l6 10h-34v10z"/><path class="g" d="M350 378v-20h-46l-6 10h34v10z"/></g>
+<g data-p="blende"><path class="d" d="M228 404h84v24h-84z"/><path class="d" d="M204 411h24v9h-24z"/></g>
+<g data-p="grob"><circle class="d" cx="410" cy="440" r="31"/><circle fill="none" stroke="#fff" stroke-width="3" cx="410" cy="440" r="19"/></g>
+<g data-p="fein"><circle class="d" cx="398" cy="510" r="19"/><circle fill="none" stroke="#fff" stroke-width="3" cx="398" cy="510" r="9"/></g>
+</g>`;
+const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const cells=(w,h,fill,line,inner)=>rep(Math.ceil(620/h)+1,r=>rep(Math.ceil(620/w)+2,c=>{const x=(c-1)*w+(r%2?w/2:0),y=r*h;return`<path d="M${x} ${y}H${x+w}V${y+h}H${x}z" fill="${fill}" stroke="${line}" stroke-width="6"/>`+inner(x,y,r*7+c*3)}));
+const VIEWS={
+ zwiebel:()=>`<g transform="rotate(-12 295 310) translate(-20 -20) scale(1.1)">${cells(210,82,'#fbe7a6','#a8731b',(x,y,s)=>`<circle cx="${x+50+s*37%110}" cy="${y+28+s%3*12}" r="13" fill="#a8551b"/>`)}</g>`,
+ wasserpest:()=>`<g transform="rotate(8 295 310) translate(-20 -20) scale(1.1)">${cells(150,74,'#e4f5c8','#6e9a3c',(x,y,s)=>rep(11,i=>`<ellipse cx="${x+22+i%4*34+(i*i*5+s*3)%13}" cy="${y+16+(i>>2)*19+(i*7+s*5)%9}" rx="9" ry="6.5" fill="#3d8b2f"/>`))}</g>`,
+ mund:()=>[[170,190,0],[380,170,50],[290,350,20],[130,400,80],[450,370,130],[330,520,10]].map(([x,y,r])=>`<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-88-20Q-70-78-10-66Q50-84 78-30Q100 20 52 52Q10 84-40 60Q-100 40-88-20z" fill="#bcdcf2" fill-opacity=".85" stroke="#4f86b5" stroke-width="3"/><circle cx="4" cy="-4" r="14" fill="#23558c"/><g fill="#4f86b5"><circle cx="-44" cy="8" r="3"/><circle cx="36" cy="26" r="3"/><circle cx="-20" cy="36" r="3"/><circle cx="42" cy="-28" r="3"/></g></g>`).join(''),
+ pantoffel:()=>[[270,270,-32,1.25],[430,470,24,.7],[150,470,-70,.6]].map(([x,y,r,s])=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M-150 0Q-140-52-60-50Q60-60 130-28Q165 0 128 32Q60 62-40 46Q-60 30-90 44Q-145 40-150 0z" fill="none" stroke="#5a7d86" stroke-width="24" stroke-dasharray="2 7"/><path d="M-150 0Q-140-52-60-50Q60-60 130-28Q165 0 128 32Q60 62-40 46Q-60 30-90 44Q-145 40-150 0z" fill="#cfe6df" stroke="#3b6670" stroke-width="4"/><ellipse cx="6" cy="-6" rx="30" ry="18" fill="#6b9a94"/><g fill="#fff" stroke="#3b6670" stroke-width="3"><circle cx="-96" cy="-12" r="13"/><circle cx="92" cy="2" r="13"/></g><g fill="#9cbf6a"><circle cx="-40" cy="-24" r="8"/><circle cx="50" cy="26" r="8"/><circle cx="56" cy="-24" r="7"/></g></g>`).join(''),
+ haar:()=>`<g transform="rotate(-28 295 310)"><path d="M-80 240H680V380H-80z" fill="#a9713d" stroke="#5e3917" stroke-width="6"/><path d="M-80 292H680V328H-80z" fill="#6f441e"/><path d="M-80 246H680V262H-80z" fill="#d6a36c"/>${rep(17,i=>`<path d="M${i*46-60} 243q26 66-6 134" fill="none" stroke="#5e3917" stroke-width="3"/>`)}</g>`,
+ buchstabe:()=>`${rep(26,i=>`<path d="M${i*97%560} ${i*61%600}q30 ${i%2?18:-18} 64 4" fill="none" stroke="#d9d2bd" stroke-width="4"/>`)}<text x="295" y="420" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="330" fill="#1b1b22" transform="rotate(180 295 302)">F</text>`,
+ blase:()=>[[230,260,105],[420,380,62],[390,170,38],[190,460,46],[320,500,24]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#16181f" stroke-width="${r*.24}"/><circle cx="${x}" cy="${y}" r="${r*.72}" fill="none" stroke="#9aa3b0" stroke-width="3"/>`).join('')
+};
+const viewSvg=v=>`<defs><clipPath id="cp"><circle cx="295" cy="310" r="262"/></clipPath></defs><circle cx="295" cy="310" r="288" fill="#14161d"/><circle cx="295" cy="310" r="262" fill="${v==='buchstabe'?'#fbf8ee':'#eef5f4'}"/><g clip-path="url(#cp)">${VIEWS[v]()}</g>`;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function drawScope(svg,part,label,tap){
+  svg.innerHTML=SCOPE;
+  svg.classList.toggle('tapable',!!tap);
+  svg.setAttribute('role',tap?'group':'img');
+  svg.setAttribute('aria-label',part&&label!=='?'?'Mikroskop, markiert: '+(label||'ausgewähltes Teil'):part?'Mikroskop, ein Teil ist blau markiert':'Zeichnung eines Mikroskops');
+  if(tap)svg.querySelectorAll('[data-p]').forEach((g,i)=>{g.setAttribute('tabindex',0);g.setAttribute('role','button');g.setAttribute('aria-label',tap==='name'?PARTS[g.dataset.p].n:'Teil '+(i+1))});
+  if(!part)return;
+  svg.querySelector(`[data-p=${part}]`).classList.add('hot');
+  if(!label)return;
+  const {t,l}=PARTS[part],right=l[0]>300,w=label.length*12.2+26,x=right?l[0]:l[0]-w;
+  svg.insertAdjacentHTML('beforeend',`<g class="tag" pointer-events="none"><path d="M${l[0]} ${l[1]}L${t[0]} ${t[1]}"/><circle cx="${t[0]}" cy="${t[1]}" r="7"/><rect x="${x}" y="${l[1]-20}" width="${w}" height="40" rx="12"/><text x="${x+w/2}" y="${l[1]+8}" text-anchor="middle">${label}</text></g>`);
+}
+// Direkter Treffer oder, für kleine Teile, das nächste Teil in Fingerbreite
+function partAt(svg,e){
+  const g=e.target.closest('[data-p]');if(g)return g.dataset.p;
+  const m=svg.getScreenCTM();if(!m)return;
+  const x=(e.clientX-m.e)/m.a,y=(e.clientY-m.f)/m.d;
+  const best=Object.keys(PARTS).map(p=>[Math.hypot(PARTS[p].t[0]-x,PARTS[p].t[1]-y),p]).sort((a,b)=>a[0]-b[0])[0];
+  return best[0]<34?best[1]:undefined;
+}
+function onPart(svg,fn){
+  svg.addEventListener('click',e=>{const p=partAt(svg,e);if(p)fn(p)});
+  svg.addEventListener('keydown',e=>{const g=e.target.closest('[data-p]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();fn(g.dataset.p);svg.querySelector(`[data-p=${g.dataset.p}]`)?.focus()}});
+}
+
+/* ========== Runde zusammenstellen ========== */
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const others=(p,ids,n)=>mix(ids.filter(x=>x!==p)).slice(0,n);
+function pool(level){
+  const b=BANK[level],all=Object.keys(PARTS),ids=level==='leicht'?EASY:all;
+  let teile,extra=[];
+  if(level==='schwer')teile=ids.map(p=>({k:'type',q:'Wie heißt das blau markierte Teil? Schreibe den Namen.',p,show:1}));
+  else teile=ids.map(p=>Math.random()<.5
+    ?{k:'tap',q:`Tippe auf ${PARTS[p].a}.`,p}
+    :{k:'mc',q:'Wie heißt das blau markierte Teil?',p,show:1,o:[p,...others(p,ids,level==='leicht'?2:3)].map(x=>PARTS[x].n)});
+  if(level==='mittel')extra=all.map(p=>({k:'mc',q:`Welche Aufgabe ${PARTS[p].pl?'haben':'hat'} ${PARTS[p].d}?`,p,show:1,named:1,w:'In der Zeichnung ist das Teil blau markiert.',o:[p,...others(p,all,3)].map(x=>PARTS[x].f)}));
+  return{teile,aufgabe:[...b.aufgabe,...extra],sehen:b.sehen};
+}
+function pick(list,n){ // nicht zweimal dasselbe Teil, Bild oder derselbe Aufgabentyp
+  const seen=new Set(),out=[],rest=[];
+  for(const q of mix(list)){const key=q.g||q.v||q.p||q.q;(seen.has(key)||out.length>=n?rest:out).push(q);seen.add(key)}
+  return[...out,...rest].slice(0,n);
+}
+function makeRound(level){
+  const p=pool(level);
+  return Object.entries({teile:4,aufgabe:3,sehen:3}).flatMap(([t,n])=>pick(p[t],n).map(q=>({...q,t}))).map(prep);
+}
+const prep=q=>q.o?{...q,mixed:mix(q.o)}:q;
+const right=q=>q.k==='mc'?q.o[0]:q.k==='order'?q.o.join(' → '):q.k==='num'?q.s[0]:PARTS[q.p].n;
+
+/* ========== Ablauf ========== */
+let S={view:'home',level:'leicht',qs:[],res:[]},done=false,cur=null;
+let best={};try{best=JSON.parse(localStorage.getItem('mikroskop-best'))||{}}catch{}
+const show=v=>{S.view=v;for(const id of['home','quiz','end'])$(id).hidden=id!==v;scrollTo(0,0)};
+
+function info(p){drawScope($('homeSvg'),p,PARTS[p].n,'name');$('info').innerHTML=`<b>${PARTS[p].n}</b><p>${PARTS[p].f}</p>`}
+function home(){
+  $('levels').innerHTML=Object.entries(LEVELS).map(([id,l],i)=>`<button class="opt lvl" data-l="${id}"><svg viewBox="0 0 60 100" aria-hidden="true"><g class="sc">${lens(30,4,[48,68,92][i],['#e23b3b','#f2b705','#2aa8c4'][i])}</g></svg><span><b>${l.n}</b>${l.d}${best[id]!=null?`<br><span class="soft">Dein Rekord: ${+best[id]} von 10</span>`:''}</span></button>`).join('');
+  show('home');
+}
+function start(level,qs){S={view:'quiz',level,qs:qs||makeRound(level),res:[],retry:!!qs};ask()}
+function ask(){
+  const i=S.res.length,q=S.qs[i];
+  if(!q)return finish();
+  done=false;cur=q.k==='order'?[]:null;show('quiz');
+  $('count').textContent=`${S.retry?'Fehler üben':LEVELS[S.level].n}: Frage ${i+1} von ${S.qs.length}`;
+  bar();
+  $('q').textContent=q.q;$('fb').className='';$('fb').textContent='';
+  const s=$('quizSvg');
+  if(q.v){s.innerHTML=viewSvg(q.v);s.classList.remove('tapable');s.setAttribute('role','img');s.setAttribute('aria-label','Blick durch das Mikroskop')}
+  else drawScope(s,q.show?q.p:null,q.named?PARTS[q.p].n:'?',q.k==='tap'?'quiz':'');
+  $('go').hidden=q.k==='mc';$('go').textContent='Prüfen';$('go').disabled=true;
+  if(q.k==='tap')$('ans').innerHTML='<p class="soft">Tippe in der Zeichnung auf das Teil. Du kannst dich umentscheiden, bis du auf Prüfen tippst.</p>';
+  else if(q.k==='type'||q.k==='num')$('ans').innerHTML=`<input id="answer" aria-label="Deine Antwort" placeholder="${q.k==='num'?'Zahl eingeben':'Name des Teils'}" ${q.k==='num'?'inputmode="numeric"':'autocapitalize="words"'} autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="40">`;
+  else options(q);
+  $('q').focus({preventScroll:true});
+}
+function options(q){$('ans').innerHTML=q.mixed.map((o,j)=>`<button class="opt" data-j="${j}">${q.k==='order'?'<span class="num"></span>':''}<span>${esc(o)}</span></button>`).join('')}
+function bar(){$('bar').innerHTML=S.qs.map((_,j)=>`<i class="${j<S.res.length?(S.res[j]?'ok':'no'):j===S.res.length?'now':''}"></i>`).join('')}
+
+const norm=s=>s.toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'ae').replace(/[^a-z0-9]/g,'').replace(/^(der|die|das)(?=.{4})/,'');
+function dist(a,b){let r=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(r[j]+1,n[j-1]+1,r[j-1]+(a[i-1]!==b[j-1]));r=n}return r[b.length]}
+function typed(q,v){ // 2 = richtig, 1 = kleiner Schreibfehler, 0 = falsch
+  if(q.k==='num')return v.replace(/\D/g,'')===q.s[0]?2:0;
+  const a=norm(v),ok=[PARTS[q.p].n,...PARTS[q.p].s].map(norm);
+  if(ok.includes(a))return 2;
+  if(Object.keys(PARTS).some(p=>p!==q.p&&[PARTS[p].n,...PARTS[p].s].map(norm).includes(a)))return 0;
+  return ok.some(o=>o.length>4&&dist(a,o)<=(o.length>8?2:1))?1:0;
+}
+function check(){
+  const q=S.qs[S.res.length];let ok,near=false;
+  if(q.k==='mc')ok=cur===q.o[0];
+  else if(q.k==='tap')ok=cur===q.p;
+  else if(q.k==='order')ok=cur.map(j=>q.mixed[j]).join()===q.o.join();
+  else{const r=typed(q,$('answer').value);ok=r>0;near=r===1;$('answer').disabled=true}
+  $('ans').querySelectorAll('.opt').forEach(b=>{
+    b.disabled=true;const o=q.mixed[b.dataset.j];
+    if(q.k==='mc'){const c=o===q.o[0]?'ok':o===cur?'no':'';if(c){b.classList.add(c);b.insertAdjacentHTML('beforeend',`<i>${c==='ok'?'✓ richtig':'✗ falsch'}</i>`)}}
+    else{const good=q.o.indexOf(o)===cur.indexOf(+b.dataset.j);b.classList.remove('sel');b.classList.add(good?'ok':'no')}
+  });
+  if(q.p&&!q.v)drawScope($('quizSvg'),q.p,PARTS[q.p].n);
+  const lead=near?`Richtig! Achte auf die Schreibweise: ${right(q)}`:ok?'Richtig!':q.k==='mc'?'Leider falsch.':q.k==='tap'?(cur?`Das ${PARTS[cur].pl?'waren':'war'} ${PARTS[cur].d}.`:'Leider falsch.'):q.k==='order'?'Richtig wäre: '+right(q):'Richtig wäre: '+right(q);
+  $('fb').className='fb'+(ok?'':' no');
+  $('fb').innerHTML=`<b>${esc(lead)}</b>${esc(q.w||PARTS[q.p].f)}`;
+  S.res.push(ok);done=true;bar();
+  // aktuelles Feld ist schon beantwortet, das nächste noch nicht dran
+  $('bar').querySelector('.now')?.classList.remove('now');
+  const g=$('go');g.hidden=false;g.disabled=false;g.textContent=S.res.length<S.qs.length?'Weiter':'Ergebnis ansehen';
+  g.focus({preventScroll:true});g.scrollIntoView({block:'nearest'});
+}
+function finish(){
+  const n=S.res.filter(Boolean).length,all=S.qs.length,miss=S.qs.filter((_,i)=>!S.res[i]);
+  if(!S.retry&&!(best[S.level]>=n)){best[S.level]=n;try{localStorage.setItem('mikroskop-best',JSON.stringify(best))}catch{}}
+  $('score').textContent=`${n}/${all}`;
+  $('scoreText').textContent=S.retry?'Fehler geübt':`Stufe ${LEVELS[S.level].n}`;
+  const next={leicht:'Mittel',mittel:'Schwer'}[S.level];
+  $('endHead').textContent=n===all?(S.retry?'Alle Fehler verbessert!':next?`Alles richtig! Probiere jetzt die Stufe ${next}.`:'Alles richtig! Du kennst das Mikroskop genau.'):n/all>=.7?'Stark! Nur noch wenige Lücken.':n/all>=.4?'Guter Anfang. Übe deine Fehler gleich noch mal.':'Schau dir das Mikroskop noch einmal an und versuche es dann wieder.';
+  $('topics').innerHTML=Object.entries(TOPICS).map(([t,name])=>{const ix=S.qs.map((q,i)=>q.t===t?i:-1).filter(i=>i>=0),r=ix.filter(i=>S.res[i]).length;return ix.length?`<div class="topic"><span>${name}</span><span>${r} von ${ix.length}</span><div><i style="width:${r/ix.length*100}%"></i></div></div>`:''}).join('');
+  $('retry').hidden=!miss.length;
+  $('miss').innerHTML=miss.map(q=>`<li>${esc(q.t==='teile'?PARTS[q.p].f:q.q)}<b>${esc(q.k==='tap'?PARTS[q.p].n:right(q))}</b></li>`).join('');
+  drawScope($('endSvg'));
+  show('end');$('endHead').focus({preventScroll:true});
+}
+
+$('levels').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)start(b.dataset.l)});
+onPart($('homeSvg'),info);
+onPart($('quizSvg'),p=>{const q=S.qs[S.res.length];if(done||S.view!=='quiz'||q?.k!=='tap')return;cur=p;drawScope($('quizSvg'),p,'','quiz');$('go').disabled=false});
+$('ans').addEventListener('click',e=>{
+  const b=e.target.closest('.opt');if(!b||done)return;
+  const q=S.qs[S.res.length],j=+b.dataset.j;
+  if(q.k==='mc'){cur=q.mixed[j];return check()}
+  cur=cur.includes(j)?cur.filter(x=>x!==j):[...cur,j];
+  $('ans').querySelectorAll('.opt').forEach(x=>{const n=cur.indexOf(+x.dataset.j);x.classList.toggle('sel',n>=0);x.querySelector('.num').textContent=n<0?'':n+1});
+  $('go').disabled=cur.length<q.o.length;
+});
+$('ans').addEventListener('input',e=>{$('go').disabled=!e.target.value.trim()});
+$('ans').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='answer'&&!done&&e.target.value.trim()){e.preventDefault();check()}});
+$('go').addEventListener('click',()=>done?ask():check());
+$('quit').addEventListener('click',home);
+$('toHome').addEventListener('click',home);
+$('again').addEventListener('click',()=>start(S.level));
+$('retry').addEventListener('click',()=>start(S.level,S.qs.filter((_,i)=>!S.res[i]).map(prep)));
+
+info('okular');
+const boot=d=>{if(d&&d.qs?.length&&d.view!=='home'){S=d;ask()}else home()};
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>S);
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+}
+</script>
+</body>
+</html>
