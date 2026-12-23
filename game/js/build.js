@@ -125,14 +125,15 @@ const Houses = (() => {
   function win(b, x, y, w = 7, h = 9, st = 2) { if (BG) { const W2 = Math.round(w * 1.4), H2 = Math.round(h * 1.45); x = Math.round(x + w / 2 - W2 / 2); y = Math.round(y + h - H2); w = W2; h = H2; } x = Math.round(x); y = Math.round(y); const fr = st < 6 ? Q.dwood[2] : Q.metal[1], g = st < 6 ? Q.gold : Q.teal; b.rect(x - 1, y - 1, w + 2, h + 2, fr).tex(x, y, w, h, st < 6 ? Q.blue : Q.teal, (a, c) => .3 + (a + c < 5 ? .4 : 0)); if (st < 6) b.rect(x + (w >> 1), y, 1, h, fr).rect(x, y + (h >> 1), w, 1, fr).rect(x - 2, y + h + 1, w + 4, 1, Q.log[4]); (b.win = b.win || []).push([x, y, w, h, st < 6 ? 0 : 1]); }
   function door(b, x, y, st, h = 17) { const w = BG ? 18 : 12, m = st > 5; if (BG) { x = Math.round(x) - 3; h = Math.round(h * 1.75); } b.rect(x - 1, y - h - 1, w + 2, h + 1, m ? Q.metal[1] : Q.dwood[0]).tex(x, y - h, w, h, m ? Q.metal : st === 3 ? Q.blue : Q.wood, (a, c) => m ? (a === w >> 1 ? .1 : .6 - c * .01) : a % 4 === 3 ? .18 : .52).rect(x + w - 4, y - 8, 2, 2, m ? Q.teal[5] : Q.gold[4]); if (!m) b.rect(x - 2, y, w + 4, 2, Q.stone[3]); }
   function snowOn(b, x0, x1, y1, seed) { for (let x = x0; x < x1; x++) { let y = 0; while (y < y1 && b.get(x, y) >>> 24 !== 255) y++; if (y >= y1) continue; const n = 7 + noise(x * .18, seed) * 12 + (x % 9 === 4 ? 3 : 0); for (let i = 0; i < n; i++) if (b.get(x, y + i)) b.set(x, y + i, lev(Q.snow, .97 - i * .022 - (x - x0) / (x1 - x0) * .16 - (i > n - 2 ? .3 : 0), x, y + i, .4)); } }
-  function outside(t, st, FW, snow) {
-    const S = STYLE[st], b = new Buf(FW + 2 * M, FW + TOP + 6), ox = M, base = TOP + FW - 3, cx = ox + FW / 2, big = FW > 64, hg = FW > 96 ? 1.2 : 1, wt = W[S.w], kt = K[S.k], kr = st > 2 && st < 6 && ROOF[t] ? ROOF[t] : S.kr;
+  function outside(t, st, FW, snow, v = 0) {
+    const S = Object.assign({}, STYLE[st], Forms.alt(t, st, v)), b = new Buf(FW + 2 * M, FW + TOP + 6), ox = M, base = TOP + FW - 3, cx = ox + FW / 2, big = FW > 64, hg = (FW > 96 ? 1.2 : 1) * (S.hg || 1), wt = W[S.w], kt = K[S.k], kr = st > 2 && st < 6 && ROOF[t] && !(v && (t === 'haus' || v > 1)) ? ROOF[t] : S.kr;
     BG = big; let f = S.f; if (f === 'gable' && ['werk', 'schule', 'schmelze', 'markt'].includes(t)) f = 'side'; if (f === 'side' && ['haus', 'wissen', 'monument'].includes(t) && st === 5) f = 'gable';
     if (t === 'jagd' && st > 1 && st < 6) f = 'side'; if (t === 'monument' && st === 4) f = 'gable';
     if (st > 9 && !['haus', 'zentrum', 'wissen', 'monument', 'schule'].includes(t)) f = ['markt', 'jagd', 'chemie', 'chipfab'].includes(t) ? 'dome' : 'flat'; if ((st === 8 || st === 9) && ['werk', 'schmelze', 'holz', 'bruch', 'chipfab', 'wissen'].includes(t)) f = t === 'wissen' ? 'tower' : 'flat';
     const x0 = 4, x1 = FW - 4, WW = x1 - x0, L = ox + x0, wall = (x, y, w, h, off = 0) => { b.tex(x, y, w, h, S.wr, (a, c) => wt(a, c) + (a < 2 ? .14 : a > w - 4 ? -.2 : 0) - (c > h - 3 ? .16 : 0) + off, .3); };
     b.roofY = 20; b.smoke = null;
-    if (f === 'tent') {
+    if (Forms.draw(t, st, v, { b, L, W: WW, base, cx })) { /* eigene Form */ f = 'eigen'; }
+    else if (f === 'tent') {
       const rh = big ? 74 * hg : 46, dp = big ? 40 : 22, slope = rh / (WW / 2);
       for (let a = 0; a < WW; a++) { const d = Math.abs(a - WW / 2), y = base - rh + d * slope, left = a < WW / 2; for (let i = 0; i <= dp; i++) b.set(L + a, y - i, lev(S.kr, (left ? .72 : .44) + (noise(d * .2, i * .2 + 5) - .5) * .4 - (i === 0 ? .25 : 0) - (i % 14 === 0 ? .1 : 0), a, i, .4)); for (let q = y + 1; q < base; q++) b.set(L + a, q, lev(S.wr, .5 + (noise(a * .15, q * .15) - .5) * .4 + (left ? .06 : -.1), a, q | 0, .4)); }
       const tk = big ? 40 : 26; for (let q = 0; q < tk; q++) for (let a = -q * .32; a <= q * .32; a++) b.set(cx + a, base - tk + q, q > tk - 5 ? Q.dark[1] : INK); b.line(cx - tk * .34, base, cx - 1, base - tk - 1, S.wr[5]).line(cx + tk * .34, base, cx + 1, base - tk - 1, S.wr[2]);
@@ -174,7 +175,7 @@ const Houses = (() => {
       b.rect(cx, base - h - 12, 1, 14, S.kr[4]).ball(cx, base - h - 1, 4, 5, S.kr).rect(L - 2, base - 4, WW + 4, 4, S.kr[3]).rect(L - 2, base - 4, WW + 4, 1, S.kr[5]); door(b, cx - 6, base - 3, st, 14); if (t !== 'haus') { b.ball(L + 6, base - 14, 6, 9, ROOF[t] || S.kr).ball(L + WW - 7, base - 14, 6, 9, ROOF[t] || S.kr).tex(L, base - 13, 12, 11, S.wr, (a, q) => .6 - a * .02).tex(L + WW - 13, base - 13, 12, 11, S.wr, (a, q) => .5 - a * .02); } b.roofY = base - h;
     }
     if (snow && st < 8 || snow && st === 9) snowOn(b, 0, b.w, base - 24, st + FW);
-    extras(t, st, b, L, WW, base, cx);
+    if (f !== 'eigen' || t === 'zentrum') extras(t, st, b, L, WW, base, cx);
     const cw = b.win, cf = b.fire; b.outline(.4); b.win = cw; b.fire = cf; return b.shadow(cx + 4, base - 1, FW / 2 + 2, 5, 95);
   }
   function chim(b, x, y, st, tall = 0) { x = Math.round(x); y = Math.round(y); const r = st === 4 || st === 2 ? Q.stone : Q.brick; if (st < 2) return; b.tex(x, y - 12 - tall, 9, 17 + tall, r, (a, c) => (st === 5 ? W.brick : W.stone)(a, c) + (a > 5 ? -.18 : .06)).rect(x - 1, y - 14 - tall, 11, 3, r[4]).rect(x + 1, y - 14 - tall, 7, 1, INK); b.smoke = [x + 4, y - 15 - tall]; }
@@ -200,8 +201,8 @@ const Houses = (() => {
       if (gh) { const mt = Q.metal; b.tex(x, y - 18, FW, 18, Q.teal, (a, c) => a % 16 === 0 || c === 0 ? .9 : null); for (let a = 0; a <= FW; a += 16) b.rect(x + Math.min(FW - 2, a), y - 18, 2, FW + 17, mt[5]); for (let c = -18; c < FW; c += 16) b.rect(x, y + c, FW, 1, mt[4]); for (let c = -17; c < FW - 1; c++) for (let a = 0; a < FW; a++) if ((a + c * .7) % 32 > 26) b.set(x + a, y + c, C('eafcff', 60)); b.rect(x, y + FW - 3, FW, 3, mt[3]); }
       else { const fx = x + FW / 2 - 2, fy = y + 14; b.rect(fx, fy, 3, 22, Q.wood[3]).rect(fx - 9, fy + 6, 21, 3, Q.wood[4]).tex(fx - 5, fy + 5, 13, 11, Q.blue, (a, c) => .55 - a * .02 - (c % 4 === 0 ? .1 : 0)).ball(fx + 1, fy, 5, 5, Q.plaster).rect(fx - 6, fy - 5, 15, 2, Q.straw[2]).rect(fx - 3, fy - 9, 9, 4, Q.straw[3]).set(fx - 1, fy, INK).set(fx + 3, fy, INK); for (let a = 0; a < FW; a += 12) b.rect(x + a, y + FW - 9, 2, 8, Q.log[3]).rect(x + a, y - 3, 2, 8, Q.log[3]); b.rect(x, y + FW - 6, FW, 2, Q.log[4]).rect(x, y, FW, 2, Q.log[4]); }
     },
-    mine(b, FW, st, s) {
-      const x = M, base = TOP + FW - 3, cx = x + FW / 2, r = s === 3 ? Q.moon : Q.rock, mt = st > 4, z = FW / 64; b.ball(cx + 9 * z, base - 24 * z, 24 * z, 26 * z, r, { rough: .26, seed: 2 }).ball(cx - 9 * z, base - 22 * z, 23 * z, 26 * z, r, { rough: .26, seed: 8 }).ball(cx, base - 11 * z, 31 * z, 14 * z, r, { rough: .22, seed: 5, hi: .85 }); if (s === 3) snowOn(b, 0, b.w, base - 20, 3);
+    mine(b, FW, st, s, v = 0) {
+      const x = M, base = TOP + FW - 3, cx = x + FW / 2, r = s === 3 ? Q.moon : [Q.rock, Q.stone, Q.slate, Q.dirt, Q.sand, Q.marble][v % 6], mt = st > 4, z = FW / 64; b.ball(cx + 9 * z, base - 24 * z, 24 * z, 26 * z, r, { rough: .26, seed: 2 }).ball(cx - 9 * z, base - 22 * z, 23 * z, 26 * z, r, { rough: .26, seed: 8 }).ball(cx, base - 11 * z, 31 * z, 14 * z, r, { rough: .22, seed: 5, hi: .85 }); if (s === 3) snowOn(b, 0, b.w, base - 20, 3);
       const e = z > 1 ? 1.4 : 1, E = n => Math.round(n * e); b.ell(cx, base - E(17), E(13), E(13), INK).rect(cx - E(13), base - E(17), E(26), E(17), INK); const br = mt ? Q.metal : Q.wood; b.rect(cx - E(16), base - E(29), 5, E(29), br[3]).rect(cx - E(16) + 4, base - E(29), 1, E(29), br[1]).rect(cx + E(16) - 4, base - E(29), 5, E(29), br[2]).rect(cx - E(19), base - E(33), E(39), 6, br[4]).rect(cx - E(19), base - E(33) + 5, E(39), 1, br[1]); F.lantern(b, cx - 2, base - E(25)); if (z > 1) { F.stones(b, x + 4, base - 12, r); F.logs(b, x + FW - 34, base - 13, 2); }
       b.rect(cx - 7, base - 2, 2, 6, Q.metal[3]).rect(cx + 6, base - 2, 2, 6, Q.metal[3]).rect(cx - 9, base, 19, 2, Q.wood[2]); b.tex(cx - 8, base - 13, 17, 9, Q.metal, (a, c) => .62 - c * .05).ball(cx - 3, base - 14, 4, 3, Q.tile).ball(cx + 4, base - 14, 4, 3, Q.gold).ell(cx - 5, base - 3, 2, 2, INK).ell(cx + 6, base - 3, 2, 2, INK); F.crate(b, x + FW - 13, base - 12);
       if (mt) { for (const a of [0, 13]) b.rect(cx + 12 + a, base - 78, 2, 50, Q.metal[3]); for (let i = 0; i < 48; i += 8) b.line(cx + 13, base - 76 + i, cx + 25, base - 70 + i, Q.metal[2]); b.ball(cx + 19, base - 80, 7, 7, Q.metal).ball(cx + 19, base - 80, 4, 4, [Q.red[3]]).line(cx + 14, base - 80, cx, base - 30, Q.dark[2]); } b.outline(.42);
@@ -216,10 +217,10 @@ const Houses = (() => {
   };
 
   // Liefert { inn, out, glow, fires, smoke, roofY }; inn fehlt bei Sonderbauten
-  function make(t, st, size, s) {
-    const FW = size * 32, o = {}, key = t === 'zentrum' && st === 0 ? 'zentrum0' : t === 'kraftwerk' && st < 6 ? null : t; let b;
-    if (key && SPECIAL[key] && key !== 'fusionS') { b = new Buf(FW + 2 * M, FW + TOP + 6); SPECIAL[key](b, FW, st, s); if (t !== 'feld' && t !== 'rampe' && key !== 'zentrum0') b.shadow(M + FW / 2 + 4, TOP + FW - 4, FW / 2 + 2, 5, 95); }
-    else { b = outside(t, st, FW, s === 3); const i = inside(t, st, FW); o.inn = i.canvas(); o.innFires = i.fire || []; }
+  function make(t, st, size, s, v = 0) {
+    const FW = size * 32, o = {}, key = t === 'zentrum' && st === 0 ? 'zentrum0' : t === 'kraftwerk' && (st < 6 || st > 7) ? null : t; let b;
+    if (key && SPECIAL[key] && key !== 'fusionS') { b = new Buf(FW + 2 * M, FW + TOP + 6); SPECIAL[key](b, FW, st, s, v); if (t !== 'feld' && t !== 'rampe' && key !== 'zentrum0') b.shadow(M + FW / 2 + 4, TOP + FW - 4, FW / 2 + 2, 5, 95); }
+    else { b = outside(t, st, FW, s === 3, v); const i = inside(t, st, FW); o.inn = i.canvas(); o.innFires = i.fire || []; }
     o.out = b.canvas(); o.fires = b.fire || []; o.smoke = b.smoke; o.roofY = b.roofY;
     if (b.win && b.win.length) { const g = new Buf(b.w, b.h); for (const [x, y, w, h, c] of b.win) g.tex(x, y, w, h, c ? [Q.teal[4], Q.teal[5], GLOWM] : [Q.fallO[4], Q.gold[4], GLOW], (a, d) => .95 - d / h * .6); o.glow = g.canvas(); o.wins = b.win; }
     return o;

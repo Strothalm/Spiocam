@@ -1556,4 +1556,5 @@ Lang.add('en', 'English', {
   "Ziel": "Goal",
   "dazu ein Schiff": "plus a ship",
   "Alle besonderen Teile sind freigeschaltet.": "All special parts are unlocked.",
+  "Anderes Aussehen": "Different look",
 });

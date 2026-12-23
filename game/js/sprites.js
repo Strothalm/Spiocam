@@ -48,7 +48,7 @@ const Sprites = (() => {
   const sizeOf = t => BUILD[t].s;
   // Jahreszeit spielt nur bei Feldern (Wuchs) und im Winter (Schnee) eine Rolle
   const sKey = (t, s) => t === 'feld' ? s : s === 3 ? 3 : 1;
-  const house = (t, l, s = 1) => { const st = buildStyle(t, l), q = sKey(t, s); return memo('b' + t + st + '_' + q, () => Houses.make(t, st, sizeOf(t), q)); };
+  const house = (t, l, s = 1, v = 0) => { const st = buildStyle(t, l), q = sKey(t, s); v = v % Forms.N(t) || 0; return memo('b' + t + st + '_' + q + '_' + v, () => Houses.make(t, st, sizeOf(t), q, v)); };
   const tree = (biome, v, s) => memo('t' + biome + v + s, () => Nature.tree(biome, v, s).canvas());
   const S3 = new Set(['stein', 'kalk', 'sand', 'lehm']);
   const node = (k, s = 1, v = 0) => { const q = k === 'busch' || k === 'schilf' ? s : S3.has(k) ? (s === 3 ? 3 : 1) : 1, w = k === 'stein' || k === 'kalk' || k === 'mstein' ? v & 1 : 0; return memo('n' + k + q + w, () => Nature.NODE[k](q, w).canvas()); };
@@ -72,5 +72,5 @@ const Sprites = (() => {
   const GROUND = [Q.water[0], Q.water[2], Q.sand[3], Q.grassU[3], Q.leafU[1], Q.rock[2], Q.snow[4], Q.cave[1], Q.moon[3], Q.mars[3], Q.astro[2], Q.exo[2], C('0d0a16'), Q.stone[2], Q.stone[2], Q.stone[2], Q.rock[1], Q.rock[2], Q.stone[3], Q.stone[1], Q.cave[1], Q.tile[4], Q.marble[4], C('8fb0c0'), Q.tile[2], Q.leafD[2], Q.stone[4], Q.dark[3], Q.marble[5], Q.wood[3]].map(css);
   return { mk, icon, oreHue, node, tree, wall, house, feature, person, portrait, mob, flame, puff, shadow, tool, glow, clouds, hash, GROUND, cache,
     blob: (p, cx, cy, r, c) => { for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y + r * .6)); p(c, cx - w, cy + y, w * 2, 1); } },
-    iconUrl: id => url('i' + id, () => icon(id)), buildUrl: (t, l) => url('b' + t + buildStyle(t, l), () => trim(house(t, l).out)), faceUrl: (era, h) => url('p' + era + h, () => person(era, 0, 0, h)), portraitUrl: (era, look, seed) => url('P' + era + look + seed, () => portrait(era, look, seed)) };
+    iconUrl: id => url('i' + id, () => icon(id)), buildUrl: (t, l, v = 0) => url('b' + t + buildStyle(t, l) + '_' + v, () => trim(house(t, l, 1, v).out)), faceUrl: (era, h) => url('p' + era + h, () => person(era, 0, 0, h)), portraitUrl: (era, look, seed) => url('P' + era + look + seed, () => portrait(era, look, seed)) };
 })();

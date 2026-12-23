@@ -170,8 +170,12 @@ function rebuild() {
     for (const b of G.b) { if (b.t === 'zentrum' || !onMap(b) || (b.c || 0) !== T.id) continue; let x = b.x + (BUILD[b.t].s >> 1), y = b.y + BUILD[b.t].s; const tx = T.x, ty = T.y + 2; add(x, y); while (y !== ty) { y += Math.sign(ty - y); add(x, y); } while (x !== tx) { x += Math.sign(tx - x); add(x, y); } }
     for (let x = T.x - 3; x <= T.x + 3; x++) for (let y = T.y - 2; y <= T.y + 3; y++) if (Math.abs(x - T.x) + Math.abs(y - T.y) < 6) add(x, y);
   }
+  // Spielart je Haus (Form und Farbe), Strassenschmuck
+  for (const b of G.b) if (b.v == null) newLook(b); const st = Math.max(0, Math.min(11, G.age)); OM.putz = [];
+  for (const T of townsOn(OM.id)) OM.putz.push(...Forms.setze(T, townR(T), st, (x, y) => { const k = y * W + x; return x > 1 && y > 1 && x < W - 2 && y < OM.h - 2 && !occ.has(k) && !SOLID.has(OM.g[k]) && (!OM.o[k] || pathTiles.has(k)); }, (x, y) => pathTiles.has(y * W + x)));
   if (window.View) View.paths(old);
 }
+function newLook(b) { const near = []; for (const q of G.b) if (q !== b && q.t === b.t && q.v != null && (q.c || 0) === (b.c || 0)) near.push([q.v, Math.hypot(q.x - b.x, q.y - b.y) / 4]); return b.v = Forms.waehle(b.t, near, b.id); }
 const townR = (t = town()) => t.id ? 13 + Math.ceil(G.age * .8) : 14 + Math.ceil(G.age * 1.3);
 const nodeAt = (x, y) => { if (x < 0 || y < 0 || x >= M.w || y >= M.h) return null; const n = M.o[y * M.w + x]; if (!n || n.dead > now()) return null; if (n.dead) { n.dead = 0; n.hp = NODES[n.k].hp; } return M === OM && (occ.has(y * M.w + x) || pathTiles.has(y * M.w + x)) ? null : n; };
 function solid(x, y) {
@@ -253,9 +257,10 @@ function startBuild(t, move) {
   if (!M.home || !townsOn(M.id).length) goHome(); if (!move && (countB(t) >= capB(t) || !can(disc(levelCost(t, 1))))) return; stop();
   const T = move ? townOf(move) : town(); build = { t, move, x: 0, y: 0, T }; const at = findSpot(t, T, move); build.x = at ? at[0] : T.x + 3; build.y = at ? at[1] : T.y + 4; UI.close(); UI.buildBar();
 }
+const hash2 = (x, y, s) => Art.hash(x, y, s % 9973);
 function findSpot(t, T, move, tight) {
   const s = BUILD[t].s, W = OM.w; let bd = 1e9, at = null;
-  const R = townR(T) + 1; for (let y = T.y - R; y < T.y + R; y++) for (let x = T.x - R; x < T.x + R; x++) { const d = Math.hypot(x + s / 2 - T.x - .5, (y + s / 2 - T.y - .5) * 1.1); if (d < bd && canPlace(t, x, y, move, T)) { let gap = true; if (!tight) for (let a = -1; a <= s && gap; a++) for (let b = -1; b <= s && gap; b++) if (occ.has((y + b) * W + x + a)) gap = false; if (gap) { bd = d; at = [x, y]; } } }
+  const R = townR(T) + 1; for (let y = T.y - R; y < T.y + R; y++) for (let x = T.x - R; x < T.x + R; x++) { let d = Math.hypot(x + s / 2 - T.x - .5, (y + s / 2 - T.y - .5) * 1.1); if ((d += hash2(x, y, G.seed) * 2.6) < bd && canPlace(t, x, y, move, T)) { let gap = true; if (!tight) for (let a = -1; a <= s && gap; a++) for (let b = -1; b <= s && gap; b++) if (occ.has((y + b) * W + x + a)) gap = false; if (gap) { bd = d; at = [x, y]; } } }
   return at;
 }
 /* Alte Spielstaende: die Haeuser sind groesser geworden. Jede Stadt wird einmal neu aufgestellt, moeglichst am alten Platz. */
