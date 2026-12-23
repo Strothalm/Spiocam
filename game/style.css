@@ -46,7 +46,7 @@ h1,h2,h3,p{margin:0;font-weight:400}h2{font:34px/1 Jersey15,monospace}h3{font:25
 #nav button{padding:7px 4px 6px;width:80px;display:grid;justify-items:center;gap:3px;font-size:19px;line-height:1;position:relative;margin:4px 3px}
 #nav button i{position:absolute;top:-7px;right:-3px;background:#c93a1c;color:#fff3dc;font-style:normal;min-width:21px;padding:1px 5px;box-shadow:0 0 0 2px var(--edge)}
 #act{position:absolute;right:calc(16px + var(--r));bottom:calc(100px + var(--b));display:grid;gap:8px;justify-items:end}
-#act .big{width:92px;height:92px;background:linear-gradient(#f0b040,#d57a22 55%,#b9581a);color:#2b0f05;text-shadow:0 1px 0 #ffe0906b;display:grid;place-items:center;align-content:center;gap:4px;touch-action:none;font:23px/1 Jersey15,monospace}
+#act .big{width:92px;height:92px;background:linear-gradient(#f0b040,#d57a22 55%,#b9581a);color:#2b0f05;text-shadow:0 1px 0 #ffe0906b;display:grid;place-items:center;align-content:center;gap:4px;touch-action:none;font:21px/1 Jersey15,monospace;padding:0;overflow:hidden}
 #act .big .ic{width:48px;height:48px}
 #act #auto.on{background:linear-gradient(#f0b040,#d57a22);color:#2b0f05}
 #bb{position:absolute;bottom:calc(18px + var(--b));left:50%;transform:translateX(-50%);padding:12px;text-align:center;width:min(420px,calc((var(--vw,1vw)*100) - 24px));box-shadow:0 0 0 3px var(--edge),inset 0 0 0 3px var(--w3)}
@@ -102,6 +102,7 @@ button.big{font:27px/1 Jersey15,monospace;padding:14px 24px;justify-self:center}
 .pick button.on,.tabs button.on,.card button.on{background:linear-gradient(#f0b040,#d57a22 55%,#b9581a);color:#2b0f05;text-shadow:0 1px 0 #ffe0906b}
 .tabs{display:flex;flex-wrap:wrap;margin:-4px}
 .gq{display:block}#quest .gq{border-top:2px solid var(--w3);margin-top:7px;padding-top:7px;color:#9fe0cc}.card.gq{display:grid;box-shadow:0 0 0 2px #3f8a78,inset 0 2px 0 #fff6d6a0}
+.grid .card .row{flex-wrap:wrap}.grid .card .row>.grow{flex:1 1 110px}.grid .card .row>span{white-space:nowrap}#start nav .pick button{font-size:21px;padding:8px 14px}
 .choice{display:grid;gap:4px;margin-top:8px}.choice button{text-align:left;font-size:23px}
 #boss{position:absolute;left:50%;bottom:calc(112px + var(--b));transform:translateX(-50%);width:min(420px,70%);text-align:center;font:26px/1 Jersey15,monospace;text-shadow:0 2px 0 #140605,0 0 8px #140605;pointer-events:none!important}#boss i{background:linear-gradient(#ff8a5c,#d13a20 60%,#8e1f12)}
 #ask{position:absolute;inset:0;display:grid;place-items:center;background:#140605a8;padding:20px}#ask .mbox{width:min(420px,100%)}

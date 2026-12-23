@@ -1,4 +1,5 @@
 'use strict';
+const DEC = () => Lang.cur() === 'de' ? ',' : '.';
 /* Alle Spieldaten und Balancing-Formeln (ohne DOM, laeuft auch in Node).
    Kosten sind in "Minuten Arbeit" angegeben; rate(stufe) rechnet sie in Mengen um.
    Es gibt KEINEN globalen Epochen-Aufstieg: sieben Zweige (LINES) werden einzeln entwickelt,
@@ -215,11 +216,11 @@ const NAMES = 'Ada Aino Alma Arne Askan Bela Bero Birk Brida Cleo Dario Dela Edd
 
 function fmt(n) {
   n = Math.floor(n + 1e-6); if (n < 10000) return String(n);
-  for (const [v, s] of [[1e12, ' Bio'], [1e9, ' Mrd'], [1e6, ' Mio'], [1e3, 'k']]) if (n >= v) { const x = n / v; return (x < 100 ? x.toFixed(1).replace('.', ',') : Math.floor(x)) + s; }
+  for (const [v, s] of [[1e12, ' Bio'], [1e9, ' Mrd'], [1e6, ' Mio'], [1e3, 'k']]) if (n >= v) { const x = n / v; return (x < 100 ? x.toFixed(1).replace('.', DEC()) : Math.floor(x)) + tr(s); }
 }
 // Kardaschow-Formel nach Sagan: K = (log10(P in Watt) - 6) / 10
 function fmtWatt(k) {
   const p = 10 * k + 6, u = ['W', 'kW', 'MW', 'GW', 'TW', 'PW', 'EW', 'ZW', 'YW', 'RW', 'QW'], i = Math.min(10, Math.floor(p / 3 + 1e-9)), v = Math.pow(10, p - i * 3);
-  return v < 1000 ? (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + ' ' + u[i] : '10^' + Math.round(p) + ' W';
+  return v < 1000 ? (v < 10 ? v.toFixed(1).replace('.', DEC()) : Math.round(v)) + ' ' + u[i] : '10^' + Math.round(p) + ' W';
 }
-const fmtK = k => k.toFixed(2).replace('.', ',');
+const fmtK = k => k.toFixed(2).replace('.', DEC());
