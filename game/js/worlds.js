@@ -13,7 +13,7 @@ const UNIQUE = new Set(['zentrum', 'markt', 'monument', 'werkstatt', 'wissen', '
 Object.assign(MOBINFO, {
   eber: { hp: 1.5, sp: 42, dmg: 1.1, n: 'Eber' }, raeuber: { hp: 1.2, sp: 38, dmg: .9, n: 'Räuber', man: 1 }, bogner: { hp: .8, sp: 32, dmg: .7, rng: 105, n: 'Bogenräuber', man: 1 },
   kaefer: { hp: .35, sp: 52, dmg: .5, n: 'Rostkäfer' }, garde: { hp: 1.5, sp: 34, dmg: 1, n: 'Aschegarde', man: 1 }, lanze: { hp: 1.1, sp: 30, dmg: .9, rng: 125, n: 'Glutlanze', man: 1 },
-  hohler: { hp: 1.3, sp: 33, dmg: 1.2, fly: 1, n: 'Hohler' }, fuerst: { hp: 22, sp: 24, dmg: 1.7, rng: 150, boss: 1, n: 'Aschefürst' }, koloss: { hp: 12, sp: 20, dmg: 1.8, boss: 1, n: 'Rostkoloss' },
+  hohler: { hp: 1.3, sp: 33, dmg: 1.2, fly: 1, n: 'Hohler' }, fuerst: { hp: 19, sp: 24, dmg: 1.35, rng: 150, boss: 1, n: 'Aschefürst' }, koloss: { hp: 10, sp: 20, dmg: 1.3, boss: 1, n: 'Rostkoloss' },
   splitter: { hp: .8, sp: 62, dmg: .7, rng: 135, ship: 1, n: 'Splitterjäger' }, krone: { hp: 11, sp: 22, dmg: 1.4, rng: 190, ship: 1, boss: 1, n: 'Aschekrone' },
   gluthund: { hp: .6, sp: 62, dmg: .7, n: 'Gluthund' }, schmied: { hp: 3.2, sp: 23, dmg: 1.6, n: 'Glutschmied', man: 1 }, bohrer: { hp: 1, sp: 40, dmg: .9, n: 'Rostbohrer' }, dornling: { hp: 1.1, sp: 36, dmg: .9, n: 'Dornling' },
   spinne: { hp: .7, sp: 55, dmg: .8, n: 'Eisspinne' }, qualle: { hp: .7, sp: 24, dmg: .7, rng: 105, fly: 1, n: 'Glasqualle' }, waechter: { hp: 1.7, sp: 36, dmg: 1, rng: 130, fly: 1, n: 'Bronzewächter' }, dorn: { hp: 2.6, sp: 34, dmg: 1, rng: 165, ship: 1, n: 'Dornenschiff' },
