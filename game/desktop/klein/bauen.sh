@@ -4,6 +4,7 @@
 set -e
 D="$(cd "$(dirname "$0")" && pwd)"; G="$D/../.."; Z="$(mkdir -p "$1" && cd "$1" && pwd)"; V="${DEMIURGE_VERSION:-3.1.0}"
 export GOOS= GOARCH=; go build -C "$D" -o "$Z/.winres.exe" github.com/tc-hib/go-winres
+go mod download -C "$D" 2>/dev/null || (cd "$D" && go mod download)
 cp -f "$(go list -C "$D" -m -f '{{.Dir}}' github.com/jchv/go-webview2)/webviewloader/sdk/x64/WebView2Loader.dll" "$D/"; chmod 644 "$D/WebView2Loader.dll"
 for A in ${2:-normal entwickler}; do
   N=Demiurge; X=; T=Demiurge; [ "$A" = entwickler ] && N=Demiurge-Entwickler && X=1 && T="Demiurge Entwickler"
