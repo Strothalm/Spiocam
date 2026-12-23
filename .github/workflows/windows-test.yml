@@ -10,6 +10,7 @@ jobs:
   start:
     runs-on: windows-latest
     timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { art: [klein, gross] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -17,16 +18,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Kleine EXE bauen
+        if: matrix.art == 'klein'
         shell: bash
         run: |
           command -v zip || { mkdir -p "$RUNNER_TEMP/b"; printf '#!/bin/bash\n7z a -tzip -bso0 -bsp0 "${@:2}"\n' > "$RUNNER_TEMP/b/zip"; chmod +x "$RUNNER_TEMP/b/zip"; export PATH="$RUNNER_TEMP/b:$PATH"; }
           bash game/desktop/klein/bauen.sh aus/klein
       - name: Grosse EXE bauen
+        if: matrix.art == 'gross'
         shell: bash
         run: bash game/desktop/bauen.sh aus/gross normal
       - name: Starten und pruefen
         shell: pwsh
-        run: game/desktop/pruefen.ps1
+        run: game/desktop/pruefen.ps1 -nur ${{ matrix.art }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: bilder, path: bilder/, retention-days: 1 }
+        with: { name: 'bilder-${{ matrix.art }}', path: bilder/, retention-days: 1 }

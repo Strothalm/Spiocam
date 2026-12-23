@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -59,6 +61,8 @@ var (
 	rahmen  [44]byte // WINDOWPLACEMENT
 	zu      bool
 	ansicht webview.WebView
+	texte   sync.Map
+	beginn  = time.Now()
 )
 
 type fenster struct {
@@ -67,7 +71,26 @@ type fenster struct {
 }
 
 func ruf(p string, a ...uintptr) uintptr { r, _, _ := user32.NewProc(p).Call(a...); return r }
-func text(s string) uintptr              { p, _ := windows.UTF16PtrFromString(s); return uintptr(unsafe.Pointer(p)) }
+
+// text merkt sich jede Zeichenkette, damit Go sie nicht wegraeumt, solange Windows sie noch liest.
+func text(s string) uintptr {
+	p, ok := texte.Load(s)
+	if !ok {
+		q, _ := windows.UTF16PtrFromString(s)
+		p, _ = texte.LoadOrStore(s, q)
+	}
+	return uintptr(unsafe.Pointer(p.(*uint16)))
+}
+
+// notiz schreibt ein Protokoll, wenn DEMIURGE_PROTOKOLL eine Datei nennt.
+func notiz(a ...any) {
+	if d := os.Getenv("DEMIURGE_PROTOKOLL"); d != "" {
+		if f, err := os.OpenFile(d, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+			fmt.Fprintln(f, append([]any{time.Since(beginn).Milliseconds()}, a...)...)
+			f.Close()
+		}
+	}
+}
 
 func meldung(s string) { ruf("MessageBoxW", 0, text(s), text(name), 0x40) }
 
@@ -146,6 +169,7 @@ func erweiterungen() []string {
 
 // ausweichen startet das Spiel ohne WebView2.
 func ausweichen() {
+	notiz("Ausweg")
 	d := "file:///" + (&url.URL{Path: filepath.ToSlash(filepath.Join(ordner, seite))}).EscapedPath()
 	for _, k := range []struct{ env, pfad string }{
 		{"ProgramFiles(x86)", `Microsoft\Edge\Application\msedge.exe`}, {"ProgramFiles", `Microsoft\Edge\Application\msedge.exe`},
@@ -170,6 +194,7 @@ func ausweichen() {
 type notausgang struct{}
 
 func (notausgang) Write(b []byte) (int, error) {
+	notiz("Bibliothek:", string(b))
 	if !bereit && !zu {
 		zu = true
 		ausweichen()
@@ -230,6 +255,7 @@ func schliessen() {
 		b, _ := json.Marshal(fenster{1280, 800, true, true})
 		_ = os.WriteFile(filepath.Join(daten, "fenster.json"), b, 0o644)
 	}
+	notiz("schliessen")
 	ruf("ShowWindow", hwnd, 0)
 	ansicht.Navigate("about:blank")
 	ruf("SetTimer", hwnd, 77, 900, 0)
@@ -311,7 +337,9 @@ func main() {
 		_ = windows.SetDllDirectory(daten)
 	}
 	liste := erweiterungen()
-	if v, err := webviewloader.GetInstalledVersion(); (v == "" || err != nil) && os.Getenv("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER") == "" {
+	v, err := webviewloader.GetInstalledVersion()
+	notiz("WebView2", v, err)
+	if (v == "" || err != nil) && os.Getenv("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER") == "" {
 		ausweichen()
 		return
 	}
@@ -340,6 +368,7 @@ func main() {
 		}
 		return
 	}
+	notiz("Fenster da")
 	hwnd = uintptr(ansicht.Window())
 	altProc = ruf("SetWindowLongPtrW", hwnd, ^uintptr(3), windows.NewCallback(proc))
 	ansicht.SetSize(640, 480, webview.HintMin)
@@ -349,7 +378,7 @@ func main() {
 	if g.Voll {
 		vollbild(true)
 	}
-	_ = ansicht.Bind("_bereit", func() { bereit = true })
+	_ = ansicht.Bind("_bereit", func() { bereit = true; notiz("bereit") })
 	_ = ansicht.Bind("_ende", func() { ruf("PostMessageW", hwnd, 0x0010, 0, 0) })
 	_ = ansicht.Bind("_voll", func() { vollbild(!voll) })
 	j, _ := json.Marshal(liste)
@@ -365,6 +394,8 @@ func main() {
 	// Der gemeldete Fehler ist nur der letzte Windows-Fehlercode und sagt nichts aus. Kommt das Spiel nicht hoch, greift der Wecker oben.
 	_ = kern.GetICoreWebView2_3().SetVirtualHostNameToFolderMapping(host, ordner, edge.COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS)
 	ansicht.Navigate("https://" + host + "/" + seite + "?v=" + filepath.Base(ordner))
+	notiz("unterwegs")
 	ansicht.Run()
+	notiz("Ende")
 	time.Sleep(150 * time.Millisecond)
 }

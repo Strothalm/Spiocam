@@ -1958,4 +1958,7 @@ Lang.add('en', 'English', {
   "Höhlen": "Caves",
   "weitere": "others",
   "Was antwortest du?": "What do you answer?",
+  "Zu weit weg vom Dorf. Bleib im gestrichelten Kreis.": "Too far from the village. Stay inside the dashed circle.",
+  "Platz vorschlagen": "Suggest a spot",
+  "Im Kreis ist kein Platz mehr frei. Mit dem nächsten Zeitalter wird er größer.": "There is no free space left in the circle. It grows with the next age.",
 });

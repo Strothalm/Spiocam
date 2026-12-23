@@ -255,7 +255,7 @@ const float = (x, y, s, r, c) => { texts.push({ x, y, s, r, c, t: 1 }); if (text
 /* ---------- Bauen ---------- */
 function startBuild(t, move) {
   if (!M.home || !townsOn(M.id).length) goHome(); if (!move && (countB(t) >= capB(t) || !can(disc(levelCost(t, 1))))) return; stop();
-  const T = move ? townOf(move) : town(); build = { t, move, x: 0, y: 0, T }; const at = findSpot(t, T, move); build.x = at ? at[0] : T.x + 3; build.y = at ? at[1] : T.y + 4; UI.close(); UI.buildBar();
+  const T = move ? townOf(move) : town(); build = { t, move, x: 0, y: 0, T, t0: performance.now() }; const at = findSpot(t, T, move); build.x = at ? at[0] : T.x + 3; build.y = at ? at[1] : T.y + 4; UI.close(); UI.buildBar();
 }
 const hash2 = (x, y, s) => Art.hash(x, y, s % 9973);
 function findSpot(t, T, move, tight) {
@@ -275,8 +275,9 @@ function regrow() {
   G.b.sort((a, b) => a.id - b.id); G.bs = 2; M = kM; OM = kO;
 }
 function canPlace(t, x, y, move, T = build && build.T || town()) { const s = BUILD[t].s, r = townR(T), W = OM.w; for (let b = 0; b < s; b++) for (let a = 0; a < s; a++) { const X = x + a, Y = y + b, o = occ.get(Y * W + X); if ((o && o !== move) || X < 1 || Y < 1 || X >= W - 1 || Y >= OM.h - 1 || SOLID.has(OM.g[Y * W + X]) || Math.hypot(X - T.x, Y - T.y) > r) return false; const n = OM.o[Y * W + X]; if (n && n.k === 'block') return false; if (Y > T.y && Y < T.y + 4 && Math.abs(X - T.x) < 2) return false; } return true; }
+function whyNot() { const { t, x, y, T } = build, s = BUILD[t].s, r = townR(T); for (const [a, b] of [[0, 0], [s - 1, 0], [0, s - 1], [s - 1, s - 1]]) if (Math.hypot(x + a - T.x, y + b - T.y) > r) return 'Zu weit weg vom Dorf. Bleib im gestrichelten Kreis.'; return 'Hier ist kein Platz.'; }
 function confirmBuild() {
-  const { t, x, y, move, T } = build; if (!canPlace(t, x, y, move, T)) return UI.toast('Hier ist kein Platz.');
+  const { t, x, y, move, T } = build; if (!canPlace(t, x, y, move, T)) return UI.toast(whyNot());
   if (move) { move.x = x; move.y = y; } else { if (countB(t, T.id) >= capB(t, T.id) || !pay(disc(levelCost(t, 1)))) return; const b = { id: G.nid++, t, x, y, l: 1 }; if (T.id) { b.c = T.id; b.m = T.m; } G.b.push(b); if (isProd(t)) { b.p = pickList(b)[0]; if (G.autoJob) autoAssign(); } if (t === 'bunker') Films.play('bunker'); }
   build = null; rebuild(); refreshAge(); unstick(); burst((x + BUILD[t].s / 2) * 16, (y + BUILD[t].s) * 16, '#d9c39a', 24); snd('build'); UI.buildBar(); save();
 }
@@ -323,7 +324,7 @@ cv.addEventListener('pointermove', e => { if (!joy || joy.id !== e.pointerId) re
 const up = e => { if (!joy || joy.id !== e.pointerId) return; const j = joy; joy = null; if (!j.on && !blocked() && e.type === 'pointerup') tap(...world(e)); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 function tap(x, y) {
   const tx = x >> 4, ty = y >> 4;
-  if (build) { const s = BUILD[build.t].s; build.x = Math.round(x / 16 - s / 2); build.y = Math.round(y / 16 - s / 2); return; }
+  if (build) { if (performance.now() - build.t0 < 450) return; const s = BUILD[build.t].s; build.x = Math.round(x / 16 - s / 2); build.y = Math.round(y / 16 - s / 2); return; }
   stop();
   for (const m of M.mobs) if (Math.hypot(m.x - x, m.y - 6 - y) < 16) { P.hunt = m; P.huntT = 0; return; }
   for (const f of M.f) if (!Gate.hidden(f) && Math.abs(f.x - x) < (f.r ? f.r * .8 : 16) && y < f.y + 8 && y > f.y - (f.r > 30 ? 60 : 28)) { if (nearFeature() === f) return useFeature(f); const gx = f.x >> 4, gy = (f.y >> 4), p = findPath((a, b) => Math.hypot(a * 16 + 8 - f.x, b * 16 + 8 - f.y - (f.t === 'cave' ? 6 : 0)) < (f.r || 22) - 4); if (p) { P.path = p; P.use = f; } return; }

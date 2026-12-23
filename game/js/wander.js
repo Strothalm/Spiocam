@@ -50,7 +50,7 @@ const Wander = (() => {
     if (g.st === 2) return offer(g); if (g.tr) return offer(g);
     if (g.cool > G.time) return say(g, ['Wir überlegen noch. Komm gleich noch mal vorbei.']);
     const ask = [A.f, 'Was antwortest du?'], open = g.told ? [] : A.t; g.told = 1; const ord = [0, 1, 2].sort(() => Math.random() - .5);
-    say(g, [...open, ask[0]], { pick: ord.map(i => [ANTW[i], () => { if (i === A.gut || Math.random() < .25) { g.tr = 1; snd('good'); say(g, [one(JA)], { done: () => offer(g) }); } else { g.cool = G.time + 40; say(g, [one(NEIN)]); } }]) });
+    say(g, [...open, ask[0]], { pick: ord.map(i => [ANTW[i], () => { if (i === A.gut || !W().j || Math.random() < .25) { g.tr = 1; snd('good'); say(g, [one(JA)], { done: () => offer(g) }); } else { g.cool = G.time + 40; say(g, [one(NEIN)]); } }]) });
   }
   function offer(g) {
     const n = g.p.length;

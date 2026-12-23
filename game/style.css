@@ -130,3 +130,4 @@ label{display:grid;gap:6px}
 #ring{position:absolute;pointer-events:none!important;box-shadow:0 0 0 3px #ffcf6a,0 0 0 5px #140605,0 0 22px 6px #ffb340a0;animation:ring 1s steps(6) infinite alternate}@keyframes ring{to{box-shadow:0 0 0 6px #ffe9a8,0 0 0 8px #140605,0 0 34px 12px #ffb340}}
 .panel>header [data-a=hfrage]{width:44px;padding:0;font-size:26px;color:#ffcf6a}
 #tut b{min-width:0;overflow-wrap:anywhere;hyphens:auto}#tut .row{gap:8px}
+#ui.w1.bau #tut,#ui.w2.bau #tut{bottom:calc(168px + var(--b))}#ui.w2.bau #tut{bottom:calc(212px + var(--b));width:calc((var(--vw,1vw)*100) - 24px)}
