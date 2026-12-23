@@ -65,6 +65,7 @@ const Netz = (() => {
   // Haben zwei im selben Augenblick auf denselben Fleck gebaut, bleibt das aeltere Haus. Fuer das andere gibt es alles zurueck.
   function doppelt() {
     const da = new Map(), weg = new Set(); for (const b of G.b) for (let y = 0; y < BUILD[b.t].s; y++) for (let x = 0; x < BUILD[b.t].s; x++) { const k = (b.m || '') + ':' + (b.x + x) + ',' + (b.y + y), o = da.get(k); if (!o) da.set(k, b); else if (o !== b && !weg.has(o)) weg.add(b); }
+    if (weg.size) { HOERT.dop(); ev({ a: 'dop' }); }
     for (const b of weg) if (b.t !== 'zentrum') { const c = levelCost(b.t, b.l); demolish(b); for (const r in c) G.res[r] = (G.res[r] || 0) + c[r] - Math.floor(c[r] / 2); }
   }
 
@@ -107,12 +108,13 @@ const Netz = (() => {
   const treffer = (m, d, vx = 0, vy = 0) => { m.hurt = .12; m.fl = .12; ev({ a: 'tr', nr: m.nr, d, vx: r1(vx), vy: r1(vy) }, { an: m.ow }); };
   const tot = m => { if (m.nr) ev({ a: 'tot', nr: m.nr }, { k: M.nk }); }, knotenWeg = (m, i, dead) => { if (an) ev({ a: 'kn', k: m.nk, i, d: Math.min(1e15, Math.round(dead)) }, m === EARTH ? {} : { k: m.nk }); }, truhe = f => ev({ a: 'ki', x: f.x, y: f.y }, { k: M.nk }), schuss = (x, y, a, sp, o) => { if (an && hier().length) ev({ a: 'sch', x: r1(x), y: r1(y), w: Math.round(a * 100) / 100, sp, c: o.c, f: o.own ? 0 : [o.m.k, o.m.lv] }, { k: M.nk }); };
   const HOERT = {
+    dop: () => UI.toast('Zwei haben zugleich auf denselben Fleck gebaut. Das ältere Haus bleibt, das Material für das andere kommt zurück.', 'build'),
     tr: (d) => { const m = M.mobs.find(m => m.nr === d.nr && !m.ow); if (!m || !(d.d > 0)) return; m.hp -= d.d; m.hurt = m.boss || MOBINFO[m.k].boss ? 0 : .15; m.fl = .12; m.angry = 1; if (d.vx || d.vy) { m.vx = d.vx; m.vy = d.vy; } if (m.hp <= 0) killMob(m); },
     tot: (d) => { const m = M.mobs.find(m => m.nr === d.nr); if (!m) return; M.mobs.splice(M.mobs.indexOf(m), 1); burst(m.x, m.y, '#e8604c', 12); if (P.hunt === m && MOBINFO[m.k].boss) P.hunt = null; },
     gib: (d, q) => { if (M !== EARTH) return; for (const e of d.m) { let m = M.mobs.find(m => m.nr === e[0]); if (!m) { posVon(q, { ...q, k: q.k, x: q.zx, y: q.zy, m: [e] }); m = M.mobs.find(m => m.nr === e[0]); } if (m) m.ow = 0; } },
     kn: (d) => { const m = d.k === 'erde' ? EARTH : M.nk === d.k ? M : null, n = m && m.o[d.i]; if (n && n.k !== 'block') { n.dead = d.d; n.hp = 0; if (m === M) burst((d.i % m.w) * 16 + 8, (d.i / m.w | 0) * 16 + 8, RES[n.res] ? RES[n.res].c[1] : '#d9c39a', 6); } },
     ki: (d) => { const f = M.f.find(f => f.t === 'chest' && Math.abs(f.x - d.x) < 2 && Math.abs(f.y - d.y) < 2); if (f) f.open = true; },
-    sch: (d) => { if (M.shots) M.shots.push({ x: d.x, y: d.y, vx: Math.cos(d.w) * d.sp, vy: Math.sin(d.w) * d.sp, t: 1.6, geist: 1, own: d.f ? 0 : 1, d: 0, c: d.c, m: d.f && MOBINFO[d.f[0]] ? { k: d.f[0], lv: d.f[1] } : null }); if (Math.hypot(d.x - P.x, d.y - P.y) < 220) snd(d.f ? 'fire2' : 'fire'); },
+    sch: (d) => { (M.shots || (M.shots = [])).push({ x: d.x, y: d.y, vx: Math.cos(d.w) * d.sp, vy: Math.sin(d.w) * d.sp, t: 1.6, geist: 1, own: d.f ? 0 : 1, d: 0, c: d.c, m: d.f && MOBINFO[d.f[0]] ? { k: d.f[0], lv: d.f[1] } : null }); if (Math.hypot(d.x - P.x, d.y - P.y) < 220) snd(d.f ? 'fire2' : 'fire'); },
     stand: (d) => { if (M.nk !== d.k) return; for (const [i, t] of d.n) if (M.o[i]) { M.o[i].dead = t; M.o[i].hp = 0; } for (const [x, y] of d.c) HOERT.ki({ x, y }); },
     raid: (d) => { const T = G.towns.find(t => t.id === d.T) || G.towns[0]; Gate.ueberfall(d.gate, T, d.n); }, sieg: () => { if (M.ship) Gate.heimflug(); },
   };

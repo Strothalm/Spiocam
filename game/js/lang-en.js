@@ -2086,4 +2086,5 @@ Lang.add('en', 'English', {
   "Mit T oder dem Knopf rechts oben siehst du deine Mitspieler, kannst ihnen schreiben und zu ihnen springen.": "With T or the button at the top right you see the other players, can write to them and jump to them.",
   "Fenster und Filme halten das Spiel nicht an. Solange du liest, kann dir aber niemand etwas tun.": "Windows and films do not pause the game. But nobody can harm you while you are reading.",
   "Der Server speichert von selbst. Ist niemand da, steht die Welt still.": "The server saves on its own. When nobody is there, the world stands still.",
+  "Zwei haben zugleich auf denselben Fleck gebaut. Das ältere Haus bleibt, das Material für das andere kommt zurück.": "Two of you built on the same spot at once. The older house stays, the material for the other one is returned.",
 });

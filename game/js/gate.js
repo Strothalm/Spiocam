@@ -150,7 +150,7 @@ const Gate = (() => {
   const gun = () => !!(M && (M.ship || room('waffen'))), RNG = 128;
   const hostile = m => m.feind || !MOBINFO[m.k].flee;
   function aim(mb) { const R = M.ship ? 250 : RNG; if (P.hunt && Math.hypot(P.hunt.x - P.x, P.hunt.y - P.y) < R) return P.hunt; let b = null, bd = R; for (const m of M.mobs) if (hostile(m) || m === mb) { const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < bd) { bd = d; b = m; } } return b; }
-  function shot(x, y, a, sp, o) { Netz.schuss(x, y, a, sp, o); M.shots.push(Object.assign({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 1.6 }, o)); if (M.shots.length > 160) M.shots.shift(); }
+  function shot(x, y, a, sp, o) { Netz.schuss(x, y, a, sp, o); (M.shots || (M.shots = [])).push(Object.assign({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 1.6 }, o)); if (M.shots.length > 160) M.shots.shift(); }
   function fire(e, atk) {
     P.swing = M.ship ? .24 : .34; const a = e ? Math.atan2(e.y - P.y, e.x - P.x) : M.ship ? P.a : [1.57, -1.57, 0, 3.14][P.dir]; if (e && !M.ship) face(e.x - P.x, e.y - P.y); if (e && M.ship) P.a = a; const d = atk * (M.ship ? .8 : .6 + .2 * room('waffen')) * (D.god ? 50 : 1);
     for (let i = 0; i < (T_().relics.echo ? 2 : 1); i++) shot(P.x + Math.cos(a) * 8, P.y - (M.ship ? 0 : 6) + Math.sin(a) * 8, a + (i ? .09 : 0), M.ship ? 380 : 270, { d, own: 1, c: '#ffd06a' }); snd('fire');

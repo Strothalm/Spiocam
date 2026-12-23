@@ -5,8 +5,9 @@
 - `index.html` normales Spiel, `dev.html` Entwickler-Version (Zeitraffer, kostenlos bauen, Zeitalter- und Weltensprünge, eigene Spielstände)
 - Im Browser öffnen genügt, kein Build nötig
 - Windows-Programme bauen: `bash game/desktop/bauen.sh ZIELORDNER` erzeugt `Demiurge.exe` und `Demiurge-Entwickler.exe` (rund 90 MB, bringt alles selbst mit)
-- Kleine Windows-Programme: `bash game/desktop/klein/bauen.sh ZIELORDNER` (unter 5 MB, nutzt das WebView2 von Windows 10 und 11; braucht Go)
+- Kleine Windows-Programme: `bash game/desktop/klein/bauen.sh ZIELORDNER` (rund 9 MB, nutzt das WebView2 von Windows 10 und 11; braucht Go)
 - Alles in einer Datei für den Browser: `node game/desktop/eine-datei.js Demiurge.html`
+- Mehrspieler-Server: `bash game/server/bauen.sh ZIELORDNER` baut Programme für Windows und Linux samt Anleitung ([server/LIESMICH.txt](server/LIESMICH.txt)). Er liefert das Spiel selbst aus und setzt dabei `window.MEHRSPIELER`
 - Erweiterungen: siehe `addons/LIESMICH.md`
 - Test: `node game/tests/check.js` prüft, dass jedes Material, jeder Zweig, jedes Ziel und jede Welt erreichbar ist
 
@@ -17,6 +18,7 @@
 | `js/wander.js` | Menschen draußen einladen, Freundschaften, Familien, Feste |
 | `js/tutor.js` | Anleitung zum Mitmachen und Hilfe zum Nachschlagen |
 | `js/game.js`, `js/gate.js`, `js/season.js`, `js/reich.js` | Spiellogik, Tor und Trupps, Jahreszeiten, mehrere Städte |
+| `js/netz.js`, `server/` | Mehrspieler: Abgleich im Spiel und der Server dazu. Ohne Server ist `netz.js` untätig |
 | `js/art.js`, `js/nature.js`, `js/forms.js`, `js/build.js`, `js/worldart.js`, `js/cities.js`, `js/figures.js`, `js/portrait.js` | Grafik, alles im Code gezeichnet |
 | `js/render.js`, `js/ui.js`, `js/menu.js`, `js/films.js` | Darstellung, Oberfläche, Startbild, Filme |
 | `js/options.js`, `js/lang.js`, `js/lang-en.js`, `js/addons.js` | Einstellungen, Ton, Sprachen, Erweiterungen |
