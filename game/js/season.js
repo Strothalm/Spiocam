@@ -20,7 +20,7 @@ const Season = (() => {
   const prep = s => G.sea.free && s === (G.sea.i & 3) ? 1 : INFO[s].need.reduce((a, q, i) => a + Math.min(1, G.sea.d[s][i] || 0), 0) / INFO[s].need.length;
   // Wirkung auf einen Betrieb
   function factor(b) {
-    if (!G.sea) return 1; const s = now(), miss = 1 - prep(s), t = b.t, hit = s === 0 ? ['mine', 'bruch', 'holz', 'pumpe'].includes(t) : s === 1 ? t === 'feld' || t === 'jagd' : true;
+    if (!G.sea || b.m) return 1; const s = now(), miss = 1 - prep(s), t = b.t, hit = s === 0 ? ['mine', 'bruch', 'holz', 'pumpe'].includes(t) : s === 1 ? t === 'feld' || t === 'jagd' : true;
     return (hit ? 1 - INFO[s].max * miss : 1) * (t === 'feld' ? s === 2 ? 1.3 : s === 3 && buildStyle(t, b.l) < 6 ? .5 : 1 : 1);
   }
   const note = b => { const s = now(), f = factor(b); return Math.abs(f - 1) < .005 ? '' : `${INFO[s].n}: ${f > 1 ? '+' : '−'}${Math.round(Math.abs(f - 1) * 100)} %`; };

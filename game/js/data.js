@@ -3,10 +3,10 @@
    Kosten sind in "Minuten Arbeit" angegeben; rate(stufe) rechnet sie in Mengen um.
    Es gibt KEINEN globalen Epochen-Aufstieg: sieben Zweige (LINES) werden einzeln entwickelt,
    das angezeigte Zeitalter ergibt sich aus ihrem Durchschnitt. */
-const GAME_TITLE = 'Funke';                          // Arbeitstitel, nur hier aendern
+const GAME_TITLE = 'Demiurge';                       // Name des Spiels, nur hier aendern
 const GROWTH = 1.55, LV = 5;                         // LV = Gebaeudestufen je Entwicklungsstufe
 const rate = e => 60 * Math.pow(GROWTH, e);          // Standard-Einkommen pro Minute auf Stufe e
-const timeFactor = e => .6 + 1.5 * Math.pow(e, 1.4);  // hoehere Stufen dauern deutlich laenger
+const timeFactor = e => .35 + .9 * Math.pow(e, 1.1) + .14 * Math.pow(e, 2.4);  // Anfang schnell, spaeter dauert alles deutlich laenger
 
 const RES = {}, RECIPES = {};
 const raw = (id, n, r, e, i, ...c) => { RES[id] = { n, r, e, i, c }; };
@@ -99,7 +99,7 @@ const LINES = {
   hand: { n: 'Handwerk', start: 0, i: 'build', d: 'Werkzeug, Schmelzen und Fabriken', st: ['Faustkeile', 'Töpferei', 'Bronzeguss', 'Eisenschmiede', 'Zünfte', 'Fabriken', 'Elektronik', 'Automation', 'Nanotechnik', 'Quantentechnik', 'Antimaterie', 'Raumzeit-Bau'] },
   wiss: { n: 'Wissenschaft', start: 0, i: 'wissen', d: 'Forschung und Bildung', st: ['Mythen', 'Kalender', 'Schrift', 'Philosophie', 'Klöster', 'Aufklärung', 'Informatik', 'Astrophysik', 'Künstliche Intelligenz', 'Quantenphysik', 'Stellarphysik', 'Kosmologie'] },
   ener: { n: 'Energie', start: 5, i: 'star', need: { hand: 5, berg: 4 }, d: 'Strom, Fusion und Dyson-Schwarm', st: [, , , , , 'Dampfkraft', 'Kernkraft', 'Solarkraft', 'Fusion', 'Dyson-Schwarm', 'Sternenkraft', 'Galaktische Energie'] },
-  raum: { n: 'Raumfahrt', start: 7, i: 'rocket', need: { hand: 7, ener: 6, wiss: 6 }, d: 'Raketen, Außenposten und Sternentore', st: [, , , , , , , 'Raketen', 'Marsflüge', 'Asteroidenflüge', 'Sternentore', 'Galaktisches Netz'] },
+  raum: { n: 'Raumfahrt', start: 7, i: 'rocket', need: { hand: 7, ener: 6, wiss: 6 }, d: 'Raketen, Außenposten und Ferntore', st: [, , , , , , , 'Raketen', 'Marsflüge', 'Asteroidenflüge', 'Ferntore', 'Galaktisches Netz'] },
 };
 
 /* line = Zweig, u = Stufe ab der es das Gebaeude gibt, s = Groesse, w = Kostenfaktor, max = Anzahl,
@@ -127,7 +127,7 @@ const BUILD = {
   fusion: { line: 'ener', u: 8, s: 2, w: .8, max: () => 1, boost: .03, names: ['Fusionsreaktor', 'Plasmakern', 'Kunstsonne'], d: 'Sonnenfeuer im Kessel: +3 % Produktion pro Stufe.' },
   dyson: { line: 'ener', u: 9, s: 3, w: 1.1, max: () => 1, boost: .04, names: ['Dyson-Kontrolle'], d: 'Startet Spiegel um die Sonne: +4 % Produktion pro Stufe.' },
   rampe: { line: 'raum', u: 7, s: 3, w: .8, max: () => 1, names: ['Startrampe', 'Raumhafen', 'Sternenhafen'], d: 'Baue Raketen, starte Satelliten und fliege zu anderen Welten.' },
-  tor: { line: 'raum', u: 10, s: 3, w: 1, max: () => 1, names: ['Sternentor'], d: 'Öffnet den Weg zu einem fremden Stern.' },
+  tor: { line: 'raum', u: 10, s: 3, w: 1, max: () => 1, names: ['Ferntor'], d: 'Ein eigenes Tor, gespeist von einem ganzen Stern. Es reicht weiter als das alte: bis nach Kepler-442b.' },
   galaxis: { line: 'raum', u: 11, s: 3, w: 1.4, max: () => 1, boost: .06, names: ['Galaktisches Netz'], d: 'Verbindet Milliarden Sterne: +6 % Produktion pro Stufe.' },
 };
 const REFINER = {}; for (const t in BUILD) for (const r of BUILD[t].pick || []) if (RECIPES[r]) REFINER[r] = t;

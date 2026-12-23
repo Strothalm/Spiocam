@@ -5,7 +5,8 @@ const Nature = (() => {
   const { C, RAMP: Q, lev, hash, rnd, noise, Buf, mixc, dark } = Art, T = 32, CH = 8, CP = CH * T;
   const PATH = 13;
   // Hoehenordnung fuer Kanten
-  const HGT = [0, 0, 2, 4, 4, 3, 4, 1, 1, 1, 1, 1, -1, 1.5];
+  const HGT = [0, 0, 2, 4, 4, 3, 4, 1, 1, 1, 1, 1, -1, 1.5, 1, 1, 1, 1, 1, 1, 2, 0, 3, -1, 2.5, 2.2];
+  const LAVA = [Q.red[1], Q.red[2], Q.fallO[3], Q.gold[3], Q.gold[4]], RUST = [Q.brick[1], Q.brick[2], Q.dirt[4], Q.tile[3], Q.tile[4]];
   const GRASS = [Q.grassS, Q.grassU, Q.grassH, Q.grassW];
   const PATHS = [Q.dirt, Q.dirt, Q.dirt, Q.rock, Q.stone, Q.stone, Q.slate, Q.slate, Q.white, Q.white, Q.marble, Q.marble];
   const cobble = (x, y, sx, sy) => { const r = Math.floor(y / sy), o = (r & 1) * (sx >> 1), c = Math.floor((x + o) / sx), a = ((x + o) % sx + sx) % sx, b = ((y % sy) + sy) % sy, h = hash(c, r, 5); return (a === 0 || b === 0) ? .12 : (a === 1 || b === 1 ? .82 : .45 + h * .3); };
@@ -27,6 +28,12 @@ const Nature = (() => {
       case 9: return lev(Q.mars, .32 + n * .35 + Math.sin(y * .32 + n * 18) * .06, x, y, .5);
       case 10: return lev(Q.astro, .26 + n * .4 + (f - .5) * .3, x, y, .5);
       case 11: return lev(Q.exo, .2 + n * .4 + (f - .5) * .3 + (sp > .985 ? .35 : 0), x, y, .5);
+      case 20: return lev(Q.dark, .34 + n * .4 + (f - .5) * .34 + (sp > .99 ? .4 : 0), x, y, .4);
+      case 21: { const c = Math.abs(noise(x * .06 + n * 2, y * .06) - .5); return lev(LAVA, .95 - c * 4.4 + f * .1, x, y, .6); }
+      case 22: return lev(Q.marble, x % 24 === 0 || y % 24 === 0 ? .5 : .7 + n * .16 + ((x / 24 | 0) + (y / 24 | 0)) % 2 * .06, x, y, .3);
+      case 23: return lev(Q.snow, .12 + n * .62 + f * .2, x, y, .8);
+      case 24: return lev(RUST, .16 + n * .5 + (f - .5) * .3 + (sp > .985 ? .3 : 0), x, y, .4);
+      case 25: return lev(Q.leafD, .14 + n * .34 + (f - .5) * .3 + (sp > .98 ? .24 : 0), x, y, .3);
       case PATH: { const r = PATHS[age]; let v = age < 3 ? .27 + n * .24 + (f - .5) * .3 + (sp > .96 ? .2 : 0) : age < 5 ? cobble(x, y, 9, 7) : age < 6 ? cobble(x, y, 12, 6) : age < 8 ? (y % 32 === 0 || x % 32 === 0 ? .2 : .36 + f * .1) : (x % 16 === 0 || y % 16 === 0 ? .3 : .62 + n * .15); const c = lev(r, v, x, y, .4); return s === 3 && f > .56 ? lev(Q.snow, .5 + n * .3, x, y) : age > 9 && x % 16 === 0 && y % 16 < 8 ? C('7fe0c0') : c; }
       default: { const h = hash(x, y, 9); return h > .9985 ? C('ffe9b0') : h > .997 ? C('8f98b8') : C('0d0a16'); }
     }
@@ -79,7 +86,7 @@ const Nature = (() => {
       if (g === 4 && s !== 3 && q < .06) { const a = px + 14, c = py + 16; b.rect(a, c, 2, 3, Q.plaster[4]).rect(a - 2, c - 2, 6, 2, Q.red[3]).rect(a - 1, c - 3, 4, 1, Q.red[4]).set(a, c - 2, Q.white[5]); }
       if (q > .4 && q < .47) { const a = px + 6 + k(43) * 16 | 0, c = py + 10 + k(44) * 14 | 0; b.ball(a, c, 3, 2, s === 3 ? Q.snow : Q.stone).rect(a - 3, c + 3, 6, 1, dark(rp[2], .8)); }
     } else if (g === 2) { if (k(1) > .7) { const a = px + k(2) * 24 + 3 | 0, c = py + k(3) * 24 + 3 | 0; b.ball(a, c, 2, 1.5, Q.stone); } if (k(4) > .93) { const a = px + 10, c = py + 16; b.set(a, c, Q.blossom[4]).set(a + 1, c, Q.blossom[5]).set(a + 2, c, Q.blossom[3]).set(a + 1, c - 1, Q.blossom[4]); } }
-    else if (g === 5 || g === 7 || g === 10) { for (let i = 0; i < 2; i++) if (k(i) > .55) { const a = px + 4 + k(i + 5) * 22 | 0, c = py + 5 + k(i + 9) * 22 | 0, rp = g === 5 ? (s === 3 ? Q.snow : Q.rock) : g === 7 ? Q.cave : Q.astro; b.ball(a, c, 2 + k(i + 11) * 3, 2, rp).rect(a - 2, c + 3, 5, 1, rp[0]); } if (g === 5 && k(20) > .8) { const a = px + 6, c = py + 12; b.line(a, c, a + 8, c + 5, Q.rock[1]).line(a + 8, c + 5, a + 16, c + 3, Q.rock[1]).line(a, c + 1, a + 8, c + 6, Q.rock[5]); } }
+    else if (g === 5 || g === 7 || g === 10 || g === 20 || g === 24) { for (let i = 0; i < 2; i++) if (k(i) > .55) { const a = px + 4 + k(i + 5) * 22 | 0, c = py + 5 + k(i + 9) * 22 | 0, rp = g === 5 ? (s === 3 ? Q.snow : Q.rock) : g === 7 || g === 20 ? Q.cave : g === 24 ? Q.brick : Q.astro; b.ball(a, c, 2 + k(i + 11) * 3, 2, rp).rect(a - 2, c + 3, 5, 1, rp[0]); } if (g === 5 && k(20) > .8) { const a = px + 6, c = py + 12; b.line(a, c, a + 8, c + 5, Q.rock[1]).line(a + 8, c + 5, a + 16, c + 3, Q.rock[1]).line(a, c + 1, a + 8, c + 6, Q.rock[5]); } }
     else if ((g === 8 || g === 9) && k(1) > .88) { const rp = g === 8 ? Q.moon : Q.mars, r = 6 + k(2) * 7, a = px + 16, c = py + 16; for (let y = -r | 0; y <= r; y++) for (let x = -r - 3 | 0; x <= r + 3; x++) { const q = Math.hypot(x / 1.25, y) / r; if (q > 1) continue; b.set(a + x, c + y, q > .78 ? (y > r * .1 ? rp[5] : rp[1]) : lev(rp, .18 + (y / r + 1) * .16, x, y)); } }
     else if (g === 11 && k(1) > .8) { const a = px + 8 + k(2) * 12 | 0, c = py + 20; for (let i = 0; i < 3; i++) { const h = 5 + k(i + 3) * 7 | 0; b.rect(a + i * 4, c - h, 1, h, Q.teal[4]); b.rect(a + i * 4 - 1, c - h - 2, 3, 2, i % 2 ? C('ff8fb8') : C('ffe08a')); } }
   }

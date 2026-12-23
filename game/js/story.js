@@ -48,7 +48,7 @@ const STORY = [
   { c: 9, w: 'Sato-KI', x: 9, t: ['Guten Tag, {N}. Yuna hat mir ihre Erinnerungen hinterlassen. Sie hat dich gemocht.', 'Die Marstafel zeigt einen Bauplan: Spiegel um die Sonne. Und eine Warnung: „Nehmt nie das ganze Licht.“'], g: 'Baue die Dyson-Kontrolle auf Stufe 3 aus', need: { b: 'dyson', l: 3 }, r: 6 },
   { c: 9, w: 'Sato-KI', x: 9, t: ['Ich verstehe jetzt, was geschah. Die Ersten umhüllten ihren Stern ganz. Ihre Heimatwelt erfror in einer einzigen Nacht.', 'Wir lassen eine Lücke. Für die Erde. Hol Platin für den Rahmen.'], g: 'Fliege zum Asteroidengürtel', need: { dest: 'astro' }, r: 7 },
 
-  { c: 10, w: 'Sato-KI', x: 10, t: ['Ein ganzer Stern gehört dir. Genug Energie, um den Raum zu falten.', 'Die letzte Zeile des Signals ist keine Sprache. Es ist eine Adresse.'], g: 'Baue das Sternentor', need: { b: 'tor', l: 1 }, r: 7 },
+  { c: 10, w: 'Sato-KI', x: 10, t: ['Ein ganzer Stern gehört dir. Genug Energie, um den Raum zu falten.', 'Die letzte Zeile des Signals ist keine Sprache. Es ist eine Adresse. Aber keine, die das alte Tor kennt.', 'Dafür brauchen wir ein eigenes. Größer. Gespeist von der ganzen Sonne.'], g: 'Baue das Ferntor', need: { b: 'tor', l: 1 }, r: 7 },
   { c: 10, w: 'Sato-KI', x: 10, t: ['Das Tor steht. 1.200 Lichtjahre, ein einziger Schritt. Ich habe so etwas wie Angst. Interessant.'], g: 'Reise nach Kepler-442b', need: { dest: 'exo' }, r: 8 },
 
   { c: 11, w: 'Stimme der Ersten', x: 11, t: ['{N}. Du hast lange gebraucht. Das ist gut. Wir waren zu schnell.', 'Wir sind nicht mehr. Aber wir haben auf jeder jungen Welt einen Stein gelassen, und in jedem Stein einen Hüter. Dich.', 'Bau das Netz zu Ende. Diesmal gemeinsam.'], g: 'Baue das Galaktische Netz', need: { b: 'galaxis', l: 1 }, r: 8 },
