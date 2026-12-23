@@ -153,7 +153,7 @@ const Gate = (() => {
     const L = M.shots; if (!L || !L.length) return;
     for (const s of L) {
       s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; if (s.t <= 0) continue; const g = M.g[(s.y >> 4) * M.w + (s.x >> 4)]; if (g === 12 || g === 19 || g === undefined) { s.t = 0; continue; } const n = nodeAt(s.x >> 4, (s.y + 4) >> 4); if (n && n.k !== 'block' && !M.ship) { s.t = 0; burst(s.x, s.y, s.c, 3); continue; }
-      if (s.own) { for (const m of M.mobs) { const r = MOBINFO[m.k].boss ? 24 : M.ship ? 14 : 11, cy = M.ship ? m.y : m.y - (MOBINFO[m.k].boss ? 18 : 7); if (Math.abs(m.x - s.x) < r && Math.abs(cy - s.y) < r) { s.t = 0; burst(s.x, s.y, '#ffd06a', 5); damage(m, s.d); snd('hit'); break; } } }
+      if (s.own) { for (const m of M.mobs) { const r = MOBINFO[m.k].boss ? 24 : M.ship ? 14 : 11, cy = M.ship ? m.y : m.y - (MOBINFO[m.k].boss ? 18 : 7); if (Math.abs(m.x - s.x) < r && Math.abs(cy - s.y) < r) { s.t = 0; burst(s.x, s.y, '#ffd06a', 5); damage(m, s.d); schlag(m, 1); break; } } }
       else if (Math.abs(P.x - s.x) < (M.ship ? 12 : 7) && Math.abs(P.y - (M.ship ? 0 : 7) - s.y) < (M.ship ? 12 : 10)) { s.t = 0; hurt(s.m); }
     }
     M.shots = L.filter(s => s.t > 0);

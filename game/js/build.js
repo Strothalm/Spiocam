@@ -115,7 +115,7 @@ const Houses = (() => {
     furnish(t, st, b, ox + 8, oy + 13, FW - 16); if (FW > 64 && t !== 'zentrum') more(t, st, b, ox + 8, oy + 13, FW - 16);
     const capT = (x, y, w, h) => b.tex(ox + x, oy + y, w, h, cap, (a, c) => (h > w ? a : c) === 0 ? .92 : (h > w ? a === w - 1 : c === h - 1) ? .2 : .62 + (hash(a >> 2, c >> 2, 4) - .5) * .2);
     capT(x0 - 1, -11, x1 - x0 + 2, 5); capT(x0 - 1, -7, 5, FW - 1); capT(x1 - 4, -7, 5, FW - 1);
-    const dw = FW > 64 ? 20 : 14, c = FW / 2; for (const [a, w] of [[x0 - 1, c - dw / 2 - x0 + 1], [c + dw / 2, x1 - c - dw / 2 + 1]]) { b.tex(ox + a, oy + FW - 8, w, 6, S.wr, (x, y) => wt(x, y) * .8 - .1, .3); capT(a, FW - 12, w, 5); }
+    const dw = FW > 64 ? 28 : 14, c = FW / 2; b.dw = dw; for (const [a, w] of [[x0 - 1, c - dw / 2 - x0 + 1], [c + dw / 2, x1 - c - dw / 2 + 1]]) { b.tex(ox + a, oy + FW - 8, w, 6, S.wr, (x, y) => wt(x, y) * .8 - .1, .3); capT(a, FW - 12, w, 5); }
     b.rect(ox + c - dw / 2, oy + FW - 7, dw, 4, cap[1]).rect(ox + c - dw / 2, oy + FW - 7, dw, 1, cap[3]);
     return b.shadow(ox + FW / 2 + 3, oy + FW - 3, FW / 2 + 1, 5, 90);
   }
@@ -220,10 +220,12 @@ const Houses = (() => {
   function make(t, st, size, s, v = 0) {
     const FW = size * 32, o = {}, key = t === 'zentrum' && st === 0 ? 'zentrum0' : t === 'kraftwerk' && (st < 6 || st > 7) ? null : t; let b;
     if (key && SPECIAL[key] && key !== 'fusionS') { b = new Buf(FW + 2 * M, FW + TOP + 6); SPECIAL[key](b, FW, st, s, v); if (t !== 'feld' && t !== 'rampe' && key !== 'zentrum0') b.shadow(M + FW / 2 + 4, TOP + FW - 4, FW / 2 + 2, 5, 95); }
-    else { b = outside(t, st, FW, s === 3, v); const i = inside(t, st, FW); o.inn = i.canvas(); o.innFires = i.fire || []; }
+    else { b = outside(t, st, FW, s === 3, v); const i = inside(t, st, FW); o.inn = i.canvas(); o.innFires = i.fire || []; o.dw = i.dw; }
     o.out = b.canvas(); o.fires = b.fire || []; o.smoke = b.smoke; o.roofY = b.roofY;
     if (b.win && b.win.length) { const g = new Buf(b.w, b.h); for (const [x, y, w, h, c] of b.win) g.tex(x, y, w, h, c ? [Q.teal[4], Q.teal[5], GLOWM] : [Q.fallO[4], Q.gold[4], GLOW], (a, d) => .95 - d / h * .6); o.glow = g.canvas(); o.wins = b.win; }
     return o;
   }
-  return { make, TOP, M, F };
+  // Hat dieses Haus einen Innenraum, in den man hineingehen kann?
+  const hohl = (t, st) => { const key = t === 'zentrum' && st === 0 ? 'zentrum0' : t === 'kraftwerk' && (st < 6 || st > 7) ? null : t; return !(key && SPECIAL[key] && key !== 'fusionS'); };
+  return { make, hohl, TOP, M, F };
 })();

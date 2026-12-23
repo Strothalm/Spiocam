@@ -47,17 +47,28 @@ const View = (() => {
   const busyOf = b => !isProd(b.t) || (!b.off && !b.idle && workers.has(b.id)); let workers = new Map();
   function dBuild(b, h, a) {
     const X = b.x * T - Houses.M, Y = b.y * T - Houses.TOP, FW = BUILD[b.t].s * T, st = buildStyle(b.t, b.l), lit = Math.max(nightV, S === 3 ? .25 : 0);
-    if (h.inn && a > 0) {
-      cx.drawImage(h.inn, X, Y); fires(h.innFires, X, Y, a); if (nightV > .05) light(X + 8 + FW / 2, Y + 64 + FW / 2, FW * 1.05, WARM, a);
-      const w = workers.get(b.id) || [], n = b.t === 'haus' ? homes.get(b.id) || [] : w, spots = FW > 64 ? [[30, 46], [66, 46], [48, 66], [24, 76], [72, 76]] : [[19, 39], [45, 40], [32, 53]];
-      n.slice(0, spots.length).forEach((c, i) => { const hop = b.t !== 'haus' && busyOf(b) ? (tm * 3 + i * 1.7 | 0) % 2 : 0, p = Sprites.person(Math.max(0, G.age), b.t === 'haus' ? [0, 2, 3][(c.id + (tm / 4 | 0)) % 3] : i % 2 ? 0 : 1, hop, lookOf(c), false, false, Season.sick() && c.id % 3 === 0); cx.drawImage(p, X + 8 + spots[i][0] - 13, Y + 64 + spots[i][1] - 34); });
+    if (h.inn && a > 0) { // Vorderwand links und rechts der Tuer: verdeckt die Fuesse, wenn man drinnen davorsteht
+      const w = (FW - h.dw) / 2 + Houses.M | 0, y = Houses.TOP + FW - 12, q = h.inn.height - y, r = h.inn.width - w; cx.drawImage(h.inn, 0, y, w, q, X, Y + y, w, q); cx.drawImage(h.inn, r, y, w, q, X + r, Y + y, w, q);
     }
-    if (a < 1) {
+    if (a < 1) dHaut(b, h, a, X, Y, FW, st, lit);
+    dSchild(b, h, a, X, Y, FW);
+  }
+  function dBoden(b, h, a) {
+    const X = b.x * T - Houses.M, Y = b.y * T - Houses.TOP, FW = BUILD[b.t].s * T; {
+      cx.drawImage(h.inn, X, Y); fires(h.innFires, X, Y, a); if (nightV > .05) light(X + 8 + FW / 2, Y + 64 + FW / 2, FW * 1.05, WARM, a);
+      const w = workers.get(b.id) || [], n = b.t === 'haus' ? homes.get(b.id) || [] : w, spots = FW > 64 ? [[26, 44], [70, 44], [22, 74], [74, 74], [70, 58]] : [[19, 39], [45, 40], [32, 53]];
+      n.slice(0, spots.length).forEach((c, i) => { const hop = b.t !== 'haus' && busyOf(b) ? (tm * 3 + i * 1.7 | 0) % 2 : 0, p = Sprites.person(Math.max(0, G.age), b.t === 'haus' ? [0, 2, 3][(c.id + (tm / 4 | 0)) % 3] : i % 2 ? 0 : 1, hop, lookOf(c), false, false, Season.sick() && c.id % 3 === 0); add(b.y * 16 + spots[i][1] / 2, dImg, p, X + 8 + spots[i][0] - 13, Y + 64 + spots[i][1] - 34); });
+    }
+  }
+  function dHaut(b, h, a, X, Y, FW, st, lit) {
+    {
       cx.globalAlpha = 1 - a; cx.drawImage(h.out, X, Y);
       if (h.glow && lit > .02) { cx.globalAlpha = (1 - a) * lit * (.9 + Math.sin(tm * 3 + b.id * 2) * .06); cx.drawImage(h.glow, X, Y); }
       cx.globalAlpha = 1; fires(h.fires, X, Y, 1 - a); if (h.glow && nightV > .05) light(X + 8 + FW / 2, Y + 60 + FW, FW * .95, st > 5 ? [255, 214, 160] : WARM, (1 - a) * .85, .1);
       if (h.smoke && (busyOf(b) && b.t !== 'haus' || b.t === 'haus' && (S === 3 || nightV > .3))) for (let i = 0; i < 5; i++) { const q = (tm * .22 + i / 5 + b.id * .13) % 1, im = Sprites.puff(q * 5 | 0); cx.globalAlpha = .5 * (1 - q) * (1 - a); cx.drawImage(im, X + h.smoke[0] - (im.width >> 1) + Math.sin(q * 4 + i) * 3 + q * 12 | 0, Y + h.smoke[1] - 4 - q * 42 | 0); } cx.globalAlpha = 1;
     }
+  }
+  function dSchild(b, h, a, X, Y, FW) {
     if (b.t === 'rampe' && Object.values(G.dest).some(d => d.parts)) { const k = Object.keys(G.dest).find(d => G.dest[d].parts), r = Sprites.feature(Figures.FEATURE['rocket_' + k] ? 'rocket_' + k : 'rocket'); cx.drawImage(r, X + 8 + 48 - (r.width >> 1), Y + 64 + 58 - r.height); }
     if (started && isProd(b.t) && !busyOf(b)) { const x = X + 8 + FW / 2 - 8 | 0, y = Y + (h.roofY || 40) * (1 - a) + 40 * a - 20 + (tm * 2 % 2 | 0) * 2 | 0; cx.fillStyle = '#1c0d0a'; cx.fillRect(x - 2, y - 2, 20, 18); cx.fillStyle = b.off ? '#a8968a' : '#f3c648'; cx.fillRect(x, y, 16, 14); cx.fillStyle = '#1c0d0a'; cx.fillRect(x + 7, y + 2, 3, 6); cx.fillRect(x + 7, y + 10, 3, 2); }
   }
@@ -143,7 +154,7 @@ const View = (() => {
       const m = mouse && !build ? world(...mouse) : null;
       for (const b of G.b) {
         if (!onMap(b)) continue; if (build && build.move === b) continue; const s = BUILD[b.t].s, x = b.x * T - 8, y = b.y * T - 64; if (!see(x, y - 60, s * T + 16, s * T + 130)) { roof.delete(b.id); continue; } const h = Sprites.house(b.t, b.l, S, b.v);
-        const l = b.x * 16, u = b.y * 16, z = s * 16, dx = Math.max(l - P.x, 0, P.x - l - z), dy = Math.max(u - P.y, 0, P.y - u - z), near = h.inn && (Math.hypot(dx, dy) < 15 || P.y < u && P.y > u - 34 && dx < 2 || m && m[0] > l && m[0] < l + z && m[1] > u && m[1] < u + z); let a = roof.get(b.id) || 0; a = near ? Math.min(1, a + dt * 5) : Math.max(0, a - dt * 4); roof.set(b.id, a); const e = a * a * (3 - 2 * a);
+        const l = b.x * 16, u = b.y * 16, z = s * 16, dx = Math.max(l - P.x, 0, P.x - l - z), dy = Math.max(u - P.y, 0, P.y - u - z), near = h.inn && (P.in === b || Math.abs(P.x - tuerX(b)) < 12 && P.y >= u + z - 4 && P.y < u + z + 14 || P.y < u && P.y > u - 34 && dx < 2 || m && m[0] > l && m[0] < l + z && m[1] > u && m[1] < u + z); let a = roof.get(b.id) || 0; a = near ? Math.min(1, a + dt * 5) : Math.max(0, a - dt * 4); roof.set(b.id, a); const e = a * a * (3 - 2 * a); if (h.inn && e > 0) dBoden(b, h, e);
         add(b.t === 'feld' || b.t === 'rampe' || (b.t === 'zentrum' && b.l === 1) ? u + 1 : u + z - 3, dBuild, b, h, e);
       }
       for (const n of npcs) if (n.c && see(n.x * 2 - 14, n.y * 2 - 40, 28, 44)) add(n.y, dNpc, n);
