@@ -54,7 +54,7 @@ const ROOMS = {
   tor: { n: 'Torsaal', x: 32, y: 3, w: 14, h: 11, l0: 1, max: 1, d: 'Hier steht das Sternentor.' },
   leit: { n: 'Leitstand', x: 49, y: 5, w: 8, h: 9, l0: 1, max: 1, d: 'Von hier wählst du Adressen an.' },
   kranken: { n: 'Krankenstation', x: 60, y: 5, w: 8, h: 9, w2: .9, d: 'Du erholst dich schneller und bekommst mehr Leben.', eff: l => `+${l * 30} Leben, Erholung +${l * 40} %` },
-  quart: { n: 'Quartiere', x: 21, y: 5, w: 8, h: 9, w2: .8, d: 'Platz für dein Torteam und für Expeditionen.', eff: l => `${Math.min(4, l)} Begleiter, ${l} ${l === 1 ? 'Expedition' : 'Expeditionen'} gleichzeitig` },
+  quart: { n: 'Quartiere', x: 21, y: 5, w: 8, h: 9, w2: .8, d: 'Platz für dein Torteam und für weitere Trupps.', eff: l => `${Math.min(4, l)} Begleiter, ${l} ${l === 1 ? 'zusätzlicher Trupp' : 'zusätzliche Trupps'}` },
   waffen: { n: 'Waffenkammer', x: 11, y: 5, w: 8, h: 9, w2: 1, d: 'Der Funkenwerfer: Du und dein Team schießt auf Abstand.', eff: l => `Fernwaffe mit ${60 + l * 20} % Schaden` },
   archiv: { n: 'Kammer der Ersten', x: 1, y: 5, w: 8, h: 9, w2: 1.1, d: 'Hier lest ihr alte Sternkarten und findet unbekannte Adressen.', eff: l => `${l * 2} unbekannte Adressen gleichzeitig` },
   labor: { n: 'Relikt-Labor', x: 1, y: 21, w: 8, h: 8, w2: 1, d: 'Macht aus Relikten Erfindungen der Ersten.', eff: l => `Erfindungen bis Rang ${l}` },

@@ -1,6 +1,6 @@
 'use strict';
 /* Spiellogik und Steuerung. Gezeichnet wird in render.js, Jahreszeiten stehen in season.js. */
-const DEV = !!window.GAME_DEV, KEY = DEV ? 'funke.dev' : 'funke.save';
+const DEV = !!window.GAME_DEV;
 let G = null, M = null, EARTH = null;                 // Spielstand, aktuelle Karte, Oberflaeche
 const P = { x: 0, y: 0, dir: 0, fr: 0, hp: 100, hurt: 0, swing: 0, path: null, target: null, auto: null, lag: 0, use: null };
 const D = { spd: 1, free: false, god: false };        // Entwickler-Schalter
@@ -13,19 +13,36 @@ function newGame(name, town, hair) {
   return { v: 1, name, town, hair, seed: (Math.random() * 2e9) | 0, time: 0, age: 0, res: { nahrung: 30 }, seen: { holz: 1, stein: 1, nahrung: 1 }, b: [{ id: 1, t: 'zentrum', x: CX - 1, y: CY - 1, l: 1 }], nid: 2, cit: [], citT: 0,
     line: { sied: 0, natur: 0, berg: 0, hand: 0, wiss: 0, ener: -1, raum: -1 }, gear: { tool: 0, weapon: 0, armor: 0 }, tech: {}, ex: '0'.repeat(576), dest: {}, sats: 0, opened: {}, st: { rune: 0, chest: 0, kill: 0, depth: 0 }, q: 0, req: [], reqT: 60, won: false, px: 0, py: 0, last: Date.now(), mute: false };
 }
-function save() { if (!G || !started) return; if (M === EARTH) { G.px = P.x; G.py = P.y; } G.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* Speicher gesperrt: Spielcode bleibt als Sicherung */ } }
-function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
+/* Sechs Plaetze. Der alte Einzelstand (funke.save) wird beim ersten Start auf Platz 1 kopiert und bleibt als Sicherung liegen. */
+const Slots = (() => {
+  const N = 6, pre = DEV ? 'demiurge.d' : 'demiurge.s', old = DEV ? 'funke.dev' : 'funke.save', mem = {}; let now_ = 1, full = false;
+  const rd = k => { try { return localStorage.getItem(k); } catch (e) { return mem[k] || null; } }, wr = (k, v) => { mem[k] = v; try { localStorage.setItem(k, v); full = false; return true; } catch (e) { if (!full && started) { full = true; UI.toast('Speichern klappt gerade nicht. Sichere dich mit dem Spielcode im Menü.'); } return false; } };
+  const ok = s => s && s.v === 1 && s.b && s.line && s.cit ? s : null, get = i => { for (const k of [pre + i, pre + i + '.alt']) try { const s = ok(JSON.parse(rd(k))); if (s) return s; } catch (e) { /* beschaedigt: Sicherung versuchen */ } return null; };
+  function init() { if (!rd(pre + 'mig')) { const o = rd(old); if (o && !rd(pre + 1)) wr(pre + 1, o); wr(pre + 'mig', '1'); } now_ = +rd(pre + 'cur') || 1; }
+  let bak = 0; const put = (i, s) => { const t = JSON.stringify(s); if (Date.now() - bak > 3e5) { bak = Date.now(); const a = rd(pre + i); if (a) wr(pre + i + '.alt', a); } return wr(pre + i, t); };
+  const del = i => { for (const k of [pre + i, pre + i + '.alt']) { delete mem[k]; try { localStorage.removeItem(k); } catch (e) { /* egal */ } } };
+  return { N, init, get, put, del, ok, use: i => { now_ = i; bak = 0; wr(pre + 'cur', String(i)); }, cur: () => now_, all: () => Array.from({ length: N }, (_, i) => get(i + 1)) };
+})();
+function save() { if (!G || !started) return; if (M === EARTH) { G.px = P.x; G.py = P.y; } G.last = Date.now(); G.addons = Addons.active(); Slots.put(Slots.cur(), G); }
+/* Unbekanntes aus nicht geladenen Erweiterungen wird beiseitegelegt und kommt zurueck, sobald sie wieder da sind */
+function tidy(g) {
+  const L = g.lost || { b: [], towns: [], res: {} }; delete g.lost; g.b.push(...L.b.splice(0)); if (g.towns) g.towns.push(...L.towns.splice(0)); for (const r in L.res) { g.res[r] = L.res[r]; } L.res = {};
+  const okT = t => t.m === 'erde' || WELT[t.m] || /^x/.test(t.m); if (g.towns) { L.towns = g.towns.filter(t => !okT(t)); g.towns = g.towns.filter(okT); } const okB = b => BUILD[b.t] && (!b.m || okT({ m: b.m })); L.b = g.b.filter(b => !okB(b)); g.b = g.b.filter(okB);
+  for (const r in g.res) if (!RES[r]) { L.res[r] = g.res[r]; delete g.res[r]; } else if (!isFinite(g.res[r]) || g.res[r] < 0) g.res[r] = 0; for (const r in g.seen) if (!RES[r]) delete g.seen[r]; for (const b of g.b) if (b.p && !RES[b.p]) b.p = null; g.req = (g.req || []).filter(q => RES[q.r] && Object.keys(q.g).every(r => RES[r]));
+  const ids = new Set(g.b.map(b => b.id)); for (const c of g.cit) if (c.j > 0 && !ids.has(c.j)) c.j = null; if (g.gt) { const w = id => id === 'erde' || WELT[id] || /^x/.test(id); g.gt.sq = (g.gt.sq || []).filter(s => w(s.w) && (!s.r || RES[s.r])); for (const k of ['ships']) for (const x in g.gt[k]) if (!SHIPS[x]) delete g.gt[k][x]; if (g.gt.ship && !SHIPS[g.gt.ship]) g.gt.ship = null; const q = new Set(g.gt.sq.map(s => -10 - s.id)); for (const c of g.cit) if (c.j <= -10 && !q.has(c.j)) c.j = null; }
+  if (L.b.length || L.towns.length || Object.keys(L.res).length) g.lost = L; return g;
+}
 function start(state) {
-  G = state; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); started = true; npcs = [];
+  G = tidy(state); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); rebuild();
   const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
-  if (away > 120 && G.cit.length) { const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
+  if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
   unstick(); save();
 }
 
 /* ---------- Wirtschaft ---------- */
 const have = r => G.res[r] || 0;
-function gain(r, n, quiet) { G.res[r] = have(r) + n; if (!G.seen[r]) { G.seen[r] = 1; if (!quiet) UI.toast('Neues Material: ' + RES[r].n, r); } }
+function gain(r, n, quiet) { G.res[r] = have(r) + n; if (!G.seen[r]) { G.seen[r] = 1; if (!quiet) UI.toast(tr('Neues Material: ') + tr(RES[r].n), r); } }
 function effSum(k) { let s = 0; for (const t of TECHS) if (G.tech[t.id] && t.eff && t.eff[k]) s += t.eff[k]; return s + (window.Gate ? Gate.eff(k) : 0); }
 const disc = c => { if (!mult.c) return c; const o = {}; for (const r in c) o[r] = r === 'wissen' ? c[r] : Math.max(1, Math.round(c[r] * (1 - mult.c))); return o; };
 const can = c => D.free || Object.keys(c).every(r => have(r) >= c[r]);
@@ -42,6 +59,8 @@ const townOf = b => G.towns.find(t => t.id === (b.c || 0)) || G.towns[0];
 const lineOf = t => G.line[BUILD[t].line];
 const capB = (t, c = town().id) => { if (lineOf(t) < BUILD[t].u || (t === 'bunker' && G.gt.ring < 2)) return 0; const n = BUILD[t].max(lineOf(t)); return c && !UNIQUE.has(t) ? Math.ceil(n * .6) : n; };
 const capCit = () => G.b.reduce((n, b) => n + (b.t === 'haus' ? homeCap(b.l) : 0), 0);
+/* Aussehen der Buerger: aus der Kennung gewuerfelt, dadurch steht nichts Zusaetzliches im Spielstand */
+const LOOKS = new Map(); function lookOf(c) { if (typeof c.h === 'string') return c.h; const k = (c.id * 7 + strHash(c.n || '')) % 160; let l = LOOKS.get(k); if (!l) { let s = k * 7919 + 13; LOOKS.set(k, l = Figures.randomLook(() => (s = s * 16807 % 2147483647) / 2147483647, true)); } return l; }
 const skill = c => Math.min(10, Math.floor(Math.sqrt(c.xp / 6)));
 const workersOf = b => G.cit.filter(c => c.j === b.id);
 const isProd = t => !!BUILD[t].pick;
@@ -178,7 +197,7 @@ function goAuto() {
   let hit = null; const path = findPath((a, b) => { for (const [dx, dy] of DIRS) { const n = nodeAt(a + dx, b + dy); if (n && n.res === P.auto && n.k !== 'block' && toolOk(n)) { hit = [a + dx, b + dy]; return true; } } return false; }, 16000);
   if (!path) { UI.toast('Hier gibt es nichts mehr davon.'); P.auto = null; return; } P.path = path; P.target = hit;
 }
-function enter(m, x, y) { const wasShip = M && M.ship; if (M && M !== m && !M.home && M.id !== 'bunker') M.chunks.clear(); M = m; if (m.home && OM !== m) { npcs = []; rebuild(); } if (wasShip && !m.ship) P.hp = maxHp(); P.x = x; P.y = y; stop(); parts = []; texts = []; unstick(); cam.x = P.x; cam.y = P.y; Gate.arrive(m); View.fade(); UI.place(); }
+function enter(m, x, y) { const wasShip = M && M.ship; if (M && M !== m && M !== EARTH) M.chunks.clear(); M = m; if (m.home && OM !== m) { npcs = []; rebuild(); } if (wasShip && !m.ship) P.hp = maxHp(); P.x = x; P.y = y; stop(); parts = []; texts = []; unstick(); cam.x = P.x; cam.y = P.y; Gate.arrive(m); View.fade(); UI.place(); }
 function stop() { P.hunt = null; P.path = null; P.target = null; P.auto = null; P.use = null; }
 function goHome() { if (M !== EARTH) P.back = null; enter(EARTH, EARTH.sx, EARTH.sy); }
 function nearFeature() { let b = null, bd = 1; for (const f of M.f) { if (f.t === 'chest' ? f.open || G.opened[f.id] : Gate.hidden(f)) continue; const d = Math.hypot(f.x - P.x, f.y + (f.t === 'cave' ? 6 : 0) - P.y) / (f.r || 22); if (d < bd) { bd = d; b = f; } } return b; }
@@ -232,14 +251,17 @@ const float = (x, y, s, r, c) => { texts.push({ x, y, s, r, c, t: 1 }); if (text
 /* ---------- Bauen ---------- */
 function startBuild(t, move) {
   if (!M.home || !townsOn(M.id).length) goHome(); if (!move && (countB(t) >= capB(t) || !can(disc(levelCost(t, 1))))) return; stop();
-  const T = move ? townOf(move) : town(), W = M.w; build = { t, move, x: 0, y: 0, T }; const s = BUILD[t].s; let bd = 1e9;
-  for (let y = T.y - 22; y < T.y + 22; y++) for (let x = T.x - 22; x < T.x + 22; x++) { const d = Math.hypot(x + s / 2 - T.x - .5, (y + s / 2 - T.y - .5) * 1.1); if (d < bd && canPlace(t, x, y, move, T)) { let gap = true; for (let a = -1; a <= s && gap; a++) for (let b = -1; b <= s && gap; b++) if (occ.has((y + b) * W + x + a)) gap = false; if (gap) { bd = d; build.x = x; build.y = y; } } }
-  if (bd > 1e8) { build.x = T.x + 3; build.y = T.y + 4; } UI.close(); UI.buildBar();
+  const T = move ? townOf(move) : town(); build = { t, move, x: 0, y: 0, T }; const at = findSpot(t, T, move); build.x = at ? at[0] : T.x + 3; build.y = at ? at[1] : T.y + 4; UI.close(); UI.buildBar();
+}
+function findSpot(t, T, move) {
+  const s = BUILD[t].s, W = OM.w; let bd = 1e9, at = null;
+  for (let y = T.y - 22; y < T.y + 22; y++) for (let x = T.x - 22; x < T.x + 22; x++) { const d = Math.hypot(x + s / 2 - T.x - .5, (y + s / 2 - T.y - .5) * 1.1); if (d < bd && canPlace(t, x, y, move, T)) { let gap = true; for (let a = -1; a <= s && gap; a++) for (let b = -1; b <= s && gap; b++) if (occ.has((y + b) * W + x + a)) gap = false; if (gap) { bd = d; at = [x, y]; } } }
+  return at;
 }
 function canPlace(t, x, y, move, T = build && build.T || town()) { const s = BUILD[t].s, r = townR(T), W = OM.w; for (let b = 0; b < s; b++) for (let a = 0; a < s; a++) { const X = x + a, Y = y + b, o = occ.get(Y * W + X); if ((o && o !== move) || X < 1 || Y < 1 || X >= W - 1 || Y >= OM.h - 1 || SOLID.has(OM.g[Y * W + X]) || Math.hypot(X - T.x, Y - T.y) > r) return false; const n = OM.o[Y * W + X]; if (n && n.k === 'block') return false; if (Y > T.y && Y < T.y + 4 && Math.abs(X - T.x) < 2) return false; } return true; }
 function confirmBuild() {
   const { t, x, y, move, T } = build; if (!canPlace(t, x, y, move, T)) return UI.toast('Hier ist kein Platz.');
-  if (move) { move.x = x; move.y = y; } else { if (countB(t, T.id) >= capB(t, T.id) || !pay(disc(levelCost(t, 1)))) return; const b = { id: G.nid++, t, x, y, l: 1 }; if (T.id) { b.c = T.id; b.m = T.m; } G.b.push(b); if (isProd(t)) { b.p = pickList(b)[0]; if (G.autoJob) autoAssign(); } }
+  if (move) { move.x = x; move.y = y; } else { if (countB(t, T.id) >= capB(t, T.id) || !pay(disc(levelCost(t, 1)))) return; const b = { id: G.nid++, t, x, y, l: 1 }; if (T.id) { b.c = T.id; b.m = T.m; } G.b.push(b); if (isProd(t)) { b.p = pickList(b)[0]; if (G.autoJob) autoAssign(); } if (t === 'bunker') Films.play('bunker'); }
   build = null; rebuild(); refreshAge(); unstick(); burst((x + BUILD[t].s / 2) * 16, (y + BUILD[t].s) * 16, '#d9c39a', 24); snd('build'); UI.buildBar(); save();
 }
 function demolish(b) { if (b.t === 'zentrum') return; for (const c of G.cit) if (c.j === b.id) c.j = null; G.b.splice(G.b.indexOf(b), 1); const c = levelCost(b.t, b.l); for (const r in c) gain(r, Math.floor(c[r] / 2)); rebuild(); while (G.cit.length > Math.max(capCit(), 0)) { const i = G.cit.findIndex(c => !c.j); G.cit.splice(i < 0 ? 0 : i, 1); } }
@@ -253,19 +275,11 @@ function launch(d) {
   if (!destOpen(d) || (DEST[d].via === 'rampe' && D_(d).parts < 3) || !pay(fuelCost(d))) return; UI.close(); scene = { k: DEST[d].via === 'tor' ? 'warp' : 'launch', t: 0, d };
 }
 function endScene() {
-  const s = scene; scene = null; if (s.k === 'end') { checkQuest(); UI.ending(); return; }
+  const s = scene; scene = null; if (s.film) { if (s.done) s.done(); if (!scene) Films.next(); return; } if (s.k === 'end') { checkQuest(); UI.ending(); return; }
   if (s.d === 'sat') { G.sats++; recalc(); UI.toast('Satellit ' + G.sats + ' ist im Orbit: +1 % Produktion', 'rocket'); return; }
   D_(s.d).visited = 1; const m = genPlanet(G.seed, s.d); enter(m, m.sx, m.sy);
 }
 function buyPost(d) { const o = D_(d), mx = (11 - DEST[d].e + 1) * LV; if (!o.visited || o.post >= mx || !pay(disc(postCost(d, o.post + 1)))) return; o.post++; snd('build'); }
-
-/* ---------- Klang ---------- */
-let AC = null;
-function snd(k) {
-  if (!G || G.mute) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { return; }
-  const n = { chop: [[180, .05, 'triangle']], mine: [[320, .04, 'square']], hit: [[140, .07, 'sawtooth']], ouch: [[110, .15, 'sawtooth']], door: [[200, .08, 'triangle'], [150, .1, 'triangle']], craft: [[500, .05, 'square'], [650, .06, 'square']], build: [[220, .06, 'square'], [330, .06, 'square'], [440, .1, 'square']], good: [[523, .08, 'square'], [659, .08, 'square'], [784, .14, 'square']], level: [[392, .07, 'square'], [523, .07, 'square'], [659, .12, 'square']], era: [[392, .14, 'square'], [523, .14, 'square'], [659, .14, 'square'], [784, .3, 'square']] }[k];
-  let t = AC.currentTime; for (const [f, d, w] of n) { const o = AC.createOscillator(), g = AC.createGain(); o.type = w; o.frequency.value = f * (.96 + Math.random() * .08); g.gain.setValueAtTime(.035, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); t += d * .9; }
-}
 
 /* ---------- Eingabe ---------- */
 const keys = {}, cv = document.getElementById('game'); let joy = null, act = false;
@@ -274,7 +288,7 @@ const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
 const blocked = () => !started || scene || UI.modal();
 addEventListener('keydown', e => {
   if (typing(e) || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase();
-  if (k === 'escape') { if (build) { build = null; UI.buildBar(); } else UI.close(); return; }
+  if (k === 'escape') { if (!started) return Menu.back(); if (scene) { scene.t = 99; return; } if (!UI.modal() && !build) return UI.open('menu'); if (build) { build = null; UI.buildBar(); } else UI.close(); return; }
   if (!started) return; if (scene && (k === ' ' || k === 'enter')) { scene.t = 99; e.preventDefault(); return; }
   if (UI.talking() && (k === ' ' || k === 'enter')) { e.preventDefault(); if (!e.repeat) UI.nextLine(); return; }
   if (UI.modal()) return; if (/^arrow| $/.test(k) || k === ' ') e.preventDefault();
@@ -305,7 +319,7 @@ function tap(x, y) {
 
 /* ---------- Simulation ---------- */
 function update(dt) {
-  G.time += dt; P.swing -= dt * (D.spd > 1 ? 3 : 1); P.hurt -= dt; let vx = 0, vy = 0;
+  G.time += dt; G.play = (G.play || 0) + dt; P.swing -= dt * (D.spd > 1 ? 3 : 1); P.hurt -= dt; let vx = 0, vy = 0;
   if (keys.w || keys.arrowup) vy--; if (keys.s || keys.arrowdown) vy++; if (keys.a || keys.arrowleft) vx--; if (keys.d || keys.arrowright) vx++;
   if (joy && joy.on) { vx = joy.dx; vy = joy.dy; }
   const manual = vx || vy; if (manual) stop(); const sp = (M.ship ? 125 * SHIPS[M.ship].sp : 74 * mult.s) * (D.spd > 1 ? 2 : 1);
@@ -313,7 +327,7 @@ function update(dt) {
   if (P.path && P.path.length) { const k = P.path[0], X = (k % M.w) * 16 + 8, Y = (k / M.w | 0) * 16 + 9, d = Math.hypot(X - P.x, Y - P.y); if (d < Math.max(1.5, sp * dt)) { P.x = X; P.y = Y; P.path.shift(); P.lag = 0; } else { vx = (X - P.x) / d; vy = (Y - P.y) / d; P.lag += dt; if (P.lag > 1.5) { P.lag = 0; const a = P.auto; stop(); P.auto = a; if (a) goAuto(); } } }
   else if (P.path) { P.path = null; if (P.use) { const f = P.use; P.use = null; if (nearFeature() === f) useFeature(f); } }
   const l = Math.hypot(vx, vy); if (l > 1) { vx /= l; vy /= l; }
-  if (l) { face(vx, vy); const nx = P.x + vx * sp * dt, ny = P.y + vy * sp * dt; if (!hits(nx, P.y)) P.x = nx; else if (manual && Math.abs(vx) > .5 && !vy) slide('y', nx, dt * sp); if (!hits(P.x, ny)) P.y = ny; else if (manual && Math.abs(vy) > .5 && !vx) slide('x', ny, dt * sp); P.fr += dt * 9; } else P.fr = 0;
+  if (l) { face(vx, vy); P.vx = vx; P.vy = vy; const nx = P.x + vx * sp * dt, ny = P.y + vy * sp * dt; if (!hits(nx, P.y)) P.x = nx; else if (manual && Math.abs(vx) > .5 && !vy) slide('y', nx, dt * sp); if (!hits(P.x, ny)) P.y = ny; else if (manual && Math.abs(vy) > .5 && !vx) slide('x', ny, dt * sp); P.fr += dt * 9; } else P.fr = 0;
   P.moving = !!l; if (!l && P.target && !P.path) { if (nodeAt(...P.target)) strike(); else { P.target = null; if (P.auto) goAuto(); } }
   if (act) strike(); if (P.hurt < -4) P.hp = Math.min(maxHp(), P.hp + dt * maxHp() * .05 * (1 + .4 * Gate.room('kranken'))); Gate.update(dt);
   if (M === EARTH) { const i = (P.y >> 7) * 24 + (P.x >> 7); for (const d of [0, 1, -1, 24, -24, 25, 23, -25, -23]) { const j = i + d; if (j >= 0 && j < 576 && G.ex[j] === '0') G.ex = G.ex.slice(0, j) + '1' + G.ex.slice(j + 1); } animals(); }
@@ -351,11 +365,11 @@ function walkers(dt) {
 /* ---------- Hauptschleife ---------- */
 let lastT = 0, ecoT = 0, saveT = 0;
 function loop(ms) {
+  requestAnimationFrame(loop); const cap = Opt.get('fps'); if (cap && ms - lastT < 1000 / cap - 3) return;
   const dt = Math.min(.05, (ms - lastT) / 1000) || 0; lastT = ms;
   if (started) {
-    if (scene) scene.t += dt * (D.spd > 1 ? 2 : 1); else if (!UI.pause()) update(dt);
+    Sound.tick(dt); if (scene) scene.t += dt * (D.spd > 1 ? 2 : 1); else if (!UI.pause()) update(dt);
     if ((ecoT += dt) > .25) { economy(ecoT * D.spd); Season.tick(ecoT); Gate.tick(ecoT); ecoT = 0; if (!scene && !UI.talking()) checkQuest(); UI.tick(); } if ((saveT += dt) > 10) { saveT = 0; save(); } View.render(ms / 1000, dt);
   }
-  requestAnimationFrame(loop);
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
