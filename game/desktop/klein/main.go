@@ -350,7 +350,7 @@ func main() {
 	*(*uint32)(unsafe.Pointer(&rahmen[0])) = 44
 	g := lies()
 	// Wecker: Meldet sich das Spiel nicht, oeffnet es sich im Browser.
-	time.AfterFunc(40*time.Second, func() {
+	time.AfterFunc(90*time.Second, func() {
 		if !bereit && !zu {
 			zu = true
 			ausweichen()
@@ -378,7 +378,16 @@ func main() {
 	if g.Voll {
 		vollbild(true)
 	}
-	_ = ansicht.Bind("_bereit", func() { bereit = true; notiz("bereit") })
+	_ = ansicht.Bind("_bereit", func() {
+		bereit = true
+		notiz("bereit")
+		if d := os.Getenv("DEMIURGE_PRUEFEN"); d != "" { // nur fuer den Test auf Windows
+			if b, err := os.ReadFile(d); err == nil {
+				ansicht.Eval(string(b))
+			}
+		}
+	})
+	_ = ansicht.Bind("_notiz", func(s string) { notiz("Spiel:", s) })
 	_ = ansicht.Bind("_ende", func() { ruf("PostMessageW", hwnd, 0x0010, 0, 0) })
 	_ = ansicht.Bind("_voll", func() { vollbild(!voll) })
 	j, _ := json.Marshal(liste)

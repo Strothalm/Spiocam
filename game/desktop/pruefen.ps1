@@ -8,13 +8,14 @@ $L = @(@('klein', 'aus/klein/Demiurge.exe', 9333), @('klein-entwickler', 'aus/kl
 function Klein($f) { if (!(Test-Path $f)) { return }; $a = [System.Drawing.Image]::FromFile((Resolve-Path $f)); $b = New-Object System.Drawing.Bitmap $a, 640, ([int](640 * $a.Height / $a.Width)); $m = New-Object System.IO.MemoryStream; $b.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg); Write-Host "BILD $(Split-Path $f -Leaf) $([Convert]::ToBase64String($m.ToArray()))"; $a.Dispose(); $b.Dispose() }
 foreach ($e in $L | Where-Object { $_[0] -like "$nur*" }) {
   foreach ($lauf in 1, 2) {
-    $env:DEMIURGE_PROTOKOLL = "$PWD/bilder/$($e[0])-$lauf.txt"; $env:DEMIURGE_ARGUMENTE = "--remote-debugging-port=$($e[2]) --remote-allow-origins=*"; $arg = if ($e[0] -eq 'gross') { @("--remote-debugging-port=$($e[2])", '--remote-allow-origins=*') } else { @('-') }
+    $env:DEMIURGE_PROTOKOLL = "$PWD/bilder/$($e[0])-$lauf.txt"; $env:DEMIURGE_PRUEFEN = "$PWD/game/desktop/pruefen-klein.js"; $env:DEMIURGE_ARGUMENTE = "--remote-debugging-port=$($e[2]) --remote-allow-origins=*"; $arg = if ($e[0] -eq 'gross') { @("--remote-debugging-port=$($e[2])", '--remote-allow-origins=*') } else { @('-') }
     $t = Get-Date; $p = Start-Process (Resolve-Path $e[1]) -ArgumentList $arg -PassThru; Start-Sleep -Milliseconds 700; Bild "$($e[0])-$lauf-start"
-    node game/desktop/pruefen.js $e[2] $lauf "bilder/$($e[0])-$lauf-spiel.png"; if ($LASTEXITCODE) { $schlecht++; Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ForEach-Object { Write-Host $_.CommandLine.Substring(0, [Math]::Min(700, $_.CommandLine.Length)) } }
+    if ($e[0] -eq 'gross') { node game/desktop/pruefen.js $e[2] $lauf "bilder/$($e[0])-$lauf-spiel.png"; if ($LASTEXITCODE) { $schlecht++ } }
+    else { foreach ($i in 1..80) { Start-Sleep 1; if ((Test-Path $env:DEMIURGE_PROTOKOLL) -and (Select-String 'fertig|FEHLER' $env:DEMIURGE_PROTOKOLL -Quiet)) { break } } }
     Bild "$($e[0])-$lauf-schirm"; Write-Host "$($e[0]) Lauf $lauf nach $([int]((Get-Date) - $t).TotalSeconds) s"
     Get-Process | Where-Object { $_.ProcessName -like 'Demiurge*' -and $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host "Fenster: $($_.MainWindowTitle)"; [void]$_.CloseMainWindow() }
     Start-Sleep 4; $rest = Get-Process | Where-Object { $_.ProcessName -like 'Demiurge*' }; if ($rest) { Write-Host 'Beendet sich nicht'; $schlecht++; $rest | Stop-Process -Force; Start-Sleep 2 }
-    if (Test-Path $env:DEMIURGE_PROTOKOLL) { Get-Content $env:DEMIURGE_PROTOKOLL | ForEach-Object { Write-Host "  $_" } }
+    if (Test-Path $env:DEMIURGE_PROTOKOLL) { Get-Content $env:DEMIURGE_PROTOKOLL | ForEach-Object { Write-Host "  $_" }; if (-not (Select-String 'fertig' $env:DEMIURGE_PROTOKOLL -Quiet) -or (Select-String 'FEHLER' $env:DEMIURGE_PROTOKOLL -Quiet) -or ($lauf -eq 2 -and -not (Select-String 'Laden 4\d\d\d' $env:DEMIURGE_PROTOKOLL -Quiet))) { Write-Host 'NICHT BESTANDEN'; $schlecht++ } }
     Klein "bilder/$($e[0])-$lauf-start.png"; Klein "bilder/$($e[0])-$lauf-schirm.png"
   }
 }
