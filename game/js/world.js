@@ -57,8 +57,8 @@ function genEarth(seed) {
   return m;
 }
 
-function genCave(seed, depth) {
-  const W = 56, D = DEPTH[depth], m = blank('hoehle', W, W, 7), r = rng(seed * 31 + depth * 977 + (Math.random() * 1e9 | 0));
+function genCave(seed, depth, salz = Math.random() * 1e9 | 0) {   // salz: im Mehrspieler fuer alle gleich
+  const W = 56, D = DEPTH[depth], m = blank('hoehle', W, W, 7), r = rng(seed * 31 + depth * 977 + salz);
   let a = new Uint8Array(W * W); for (let i = 0; i < a.length; i++) a[i] = r() < .46 ? 1 : 0;
   for (let s = 0; s < 4; s++) { const b = new Uint8Array(W * W); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { let n = 0; for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) { const X = x + w, Y = y + q; n += X < 0 || Y < 0 || X >= W || Y >= W ? 1 : a[Y * W + X]; } b[y * W + x] = n > 4 ? 1 : 0; } a = b; }
   const sx = 28, sy = 28; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (Math.hypot(x, y) < 3.6) a[(sy + y) * W + sx + x] = 0;

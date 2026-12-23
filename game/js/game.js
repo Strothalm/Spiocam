@@ -23,7 +23,7 @@ const Slots = (() => {
   const del = i => { for (const k of [pre + i, pre + i + '.alt']) { delete mem[k]; try { localStorage.removeItem(k); } catch (e) { /* egal */ } } };
   return { N, init, get, put, del, ok, use: i => { now_ = i; bak = 0; wr(pre + 'cur', String(i)); }, cur: () => now_, all: () => Array.from({ length: N }, (_, i) => get(i + 1)) };
 })();
-function save() { if (!G || !started) return; if (M === EARTH) { G.px = P.x; G.py = P.y; } G.last = Date.now(); G.addons = Addons.active(); Slots.put(Slots.cur(), G); }
+function save() { if (!G || !started) return; if (Netz.an) return Netz.ich(); if (M === EARTH) { G.px = P.x; G.py = P.y; } G.last = Date.now(); G.addons = Addons.active(); Slots.put(Slots.cur(), G); }
 /* Unbekanntes aus nicht geladenen Erweiterungen wird beiseitegelegt und kommt zurueck, sobald sie wieder da sind */
 function tidy(g) {
   const L = g.lost || { b: [], towns: [], res: {} }; delete g.lost; g.b.push(...L.b.splice(0)); if (g.towns) g.towns.push(...L.towns.splice(0)); for (const r in L.res) { g.res[r] = L.res[r]; } L.res = {};
@@ -35,7 +35,7 @@ function tidy(g) {
 function start(state) {
   G = tidy(state); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Tutor.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); regrow(); rebuild();
-  const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
+  Netz.betrete(EARTH); const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
   unstick(); save();
 }
@@ -106,7 +106,7 @@ function autoAssign() {
 function addRequest() {
   const opts = Object.keys(RES).filter(r => G.seen[r] && r !== 'wissen' && RES[r].e <= G.age), c = G.cit[Math.random() * G.cit.length | 0]; if (!opts.length || !c) return;
   const r = opts[Math.random() * opts.length | 0], min = (1 + Math.random() * 2) * Math.sqrt(timeFactor(G.age)); let o = opts.filter(x => x !== r)[Math.random() * (opts.length - 1) | 0] || 'holz';
-  G.req.push({ who: c.n, h: lookOf(c), r, n: amount(r, min, G.age), g: { wissen: amount('wissen', min * .8, G.age), [o]: amount(o, min * 1.1, G.age) } });
+  G.req.push({ id: G.nid++, who: c.n, h: lookOf(c), r, n: amount(r, min, G.age), g: { wissen: amount('wissen', min * .8, G.age), [o]: amount(o, min * 1.1, G.age) } });
   UI.toast(c.n + ' hat eine Bitte an dich', 'scroll');
 }
 function doRequest(i, drop) { const q = G.req[i]; if (!q) return; if (!drop) { if (!pay({ [q.r]: q.n })) return; for (const r in q.g) gain(r, q.g[r]); G.reqs = (G.reqs || 0) + 1; snd('good'); } G.req.splice(i, 1); }
@@ -153,7 +153,7 @@ function qProg(n) {
 }
 function checkQuest() {
   const q = STORY[G.q]; if (!q) return; const [a, b] = qProg(q.need); if (a < b) return;
-  const e = Math.max(0, G.age), k = Math.sqrt(timeFactor(e)) * 1.6, rew = { wissen: amount('wissen', q.r * k, e) }; for (const [r, w] of Object.entries(MATS[e]).slice(0, 2)) rew[r] = amount(r, q.r * w * k, e);
+  if (!Netz.leiter()) return; const e = Math.max(0, G.age), k = Math.sqrt(timeFactor(e)) * 1.6, rew = { wissen: amount('wissen', q.r * k, e) }; for (const [r, w] of Object.entries(MATS[e]).slice(0, 2)) rew[r] = amount(r, q.r * w * k, e);
   for (const r in rew) gain(r, rew[r], true); G.q++; snd('good'); UI.questDone(q, rew);
   if (STORY[G.q]) UI.story(STORY[G.q]);
 }
@@ -208,7 +208,7 @@ function goAuto() {
   let hit = null; const path = findPath((a, b) => { for (const [dx, dy] of DIRS) { const n = nodeAt(a + dx, b + dy); if (n && n.res === P.auto && n.k !== 'block' && toolOk(n)) { hit = [a + dx, b + dy]; return true; } } return false; }, 16000);
   if (!path) { UI.toast('Hier gibt es nichts mehr davon.'); P.auto = null; return; } P.path = path; P.target = hit;
 }
-function enter(m, x, y) { const wasShip = M && M.ship; if (M && M !== m && M !== EARTH) M.chunks.clear(); M = m; if (m.home && OM !== m) { npcs = []; rebuild(); } if (wasShip && !m.ship) P.hp = maxHp(); P.x = x; P.y = y; stop(); parts = []; texts = []; unstick(); cam.x = P.x; cam.y = P.y; Gate.arrive(m); View.fade(); UI.place(); }
+function enter(m, x, y) { const wasShip = M && M.ship; if (M && M !== m && M !== EARTH) M.chunks.clear(); M = m; if (m.home && OM !== m) { npcs = []; rebuild(); } if (wasShip && !m.ship) P.hp = maxHp(); P.x = x; P.y = y; stop(); parts = []; texts = []; Netz.betrete(m); unstick(); cam.x = P.x; cam.y = P.y; Gate.arrive(m); View.fade(); UI.place(); }
 function stop() { P.hunt = null; P.path = null; P.target = null; P.auto = null; P.use = null; P.haus = null; }
 // Zu einem Gebaeude laufen, hineingehen und es dort bedienen
 function geheZu(b) {
@@ -234,9 +234,9 @@ function useFeature(f) {
   else if (f.t === 'chest') openChest(f);
   else goHome();
 }
-function toCave(d) { if (G.gear.tool < DEPTH[d].tier) return UI.toast('Du brauchst zuerst: ' + GEAR.tool.names[DEPTH[d].tier], 'pick'); G.st.depth = Math.max(G.st.depth, d); const m = genCave(G.seed + P.cave.id, d); m.theme = d - 1; enter(m, m.sx, m.sy); }
+function toCave(d) { if (G.gear.tool < DEPTH[d].tier) return UI.toast('Du brauchst zuerst: ' + GEAR.tool.names[DEPTH[d].tier], 'pick'); G.st.depth = Math.max(G.st.depth, d); const m = Netz.an ? genCave(G.seed + P.cave.id, d, strHash(P.cave.id + '.' + d)) : genCave(G.seed + P.cave.id, d); m.theme = d - 1; enter(m, m.sx, m.sy); }
 function openChest(f) {
-  if (f.id) G.opened[f.id] = 1; f.open = true; G.st.chest++; const e = M === EARTH ? G.age : Math.min(11, M.lv), k = 1.2 + Math.random(), l = { wissen: amount('wissen', k * 1.5, e), ...(M.welt ? { sonnenerz: amount('sonnenerz', k, e), relikt: 1 + (Math.random() * 3 | 0) } : {}) };
+  if (f.id) G.opened[f.id] = 1; f.open = true; Netz.truhe(f); G.st.chest++; const e = M === EARTH ? G.age : Math.min(11, M.lv), k = 1.2 + Math.random(), l = { wissen: amount('wissen', k * 1.5, e), ...(M.welt ? { sonnenerz: amount('sonnenerz', k, e), relikt: 1 + (Math.random() * 3 | 0) } : {}) };
   const pool = M.depth ? Object.keys(DEPTH[M.depth].ores) : DEST[M.kind] ? DEST[M.kind].res : M.welt ? weltOf(M.id).res : Object.keys(MATS[e]).filter(r => G.seen[r]); for (let i = 0; i < 2 && pool.length; i++) { const r = pool[Math.random() * pool.length | 0]; l[r] = amount(r, k, e); }
   let i = 0; for (const r in l) { gain(r, l[r]); float(f.x, f.y - 10 - i++ * 9, '+' + fmt(l[r]), r); } snd('good'); burst(f.x, f.y - 6, '#ffd45c', 16);
 }
@@ -251,7 +251,7 @@ function strike() {
   if (P.swing > 0) return; const atk = 4 * Math.pow(1.5, G.gear.weapon) * mult.a * (M.ship ? SHIPS[M.ship].dmg : 1);
   let mb = null, bd = 27; for (const m of M.mobs) { const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < bd) { bd = d; mb = m; } }
   if (Gate.gun() && !(P.target && !P.hunt)) { const e = Gate.aim(mb); if (e) return Gate.fire(e, atk); }
-  if (mb) { P.swing = .32; face(mb.x - P.x, mb.y - P.y); mb.hp -= atk * (D.god ? 50 : 1); mb.hurt = .15; const d = Math.hypot(mb.x - P.x, mb.y - P.y) || 1; mb.vx = (mb.x - P.x) / d * 130; mb.vy = (mb.y - P.y) / d * 130; mb.angry = 1; float(mb.x, mb.y - 12, fmt(Math.max(1, atk)), null, '#ffd45c'); schlag(mb); if (mb.hp <= 0) killMob(mb); return; }
+  if (mb) { P.swing = .32; face(mb.x - P.x, mb.y - P.y); const d = Math.hypot(mb.x - P.x, mb.y - P.y) || 1; if (mb.ow) Netz.treffer(mb, atk, (mb.x - P.x) / d * 130, (mb.y - P.y) / d * 130); else { mb.hp -= atk * (D.god ? 50 : 1); mb.hurt = .15; mb.vx = (mb.x - P.x) / d * 130; mb.vy = (mb.y - P.y) / d * 130; mb.angry = 1; } float(mb.x, mb.y - 12, fmt(Math.max(1, atk)), null, '#ffd45c'); schlag(mb); if (mb.hp <= 0 && !mb.ow) killMob(mb); return; }
   let t = P.target && nodeAt(...P.target) && Math.hypot(P.target[0] * 16 + 8 - P.x, P.target[1] * 16 + 8 - P.y) < 27 ? P.target : null;
   if (!t) { let b = 1e9; const px = P.x >> 4, py = P.y >> 4, fd = [[0, 1], [0, -1], [1, 0], [-1, 0]][P.dir]; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const n = nodeAt(px + x, py + y); if (!n || n.k === 'block') continue; const c = Math.hypot((px + x) * 16 + 8 - P.x, (py + y) * 16 + 8 - P.y) - (x * fd[0] + y * fd[1]) * 9 + (toolOk(n) ? 0 : 20); if (c < b) { b = c; t = [px + x, py + y]; } } }
   if (M.ship && !t) return Gate.fire(null, atk); P.swing = .36; if (!t) { P.hitting = false; return; }
@@ -261,14 +261,14 @@ function strike() {
   let g = whole(n.res, hitGain(n.res) * (n.res === 'wissen' ? 2 : n.k === 'fels' ? .6 : 1)); if (g) { gain(n.res, g); float(X, Y - 10, '+' + fmt(g), n.res); }
   if (I.extra) { g = whole(I.extra[0], hitGain(I.extra[0]) * I.extra[1] * 1.6); if (g) { gain(I.extra[0], g); float(X + 6, Y - 18, '+' + fmt(g), I.extra[0]); } }
   burst(X, Y, RES[n.res].c[0], 4);
-  if (n.hp <= 0) { n.dead = I.wall ? 1e15 : now() + 70 + Math.random() * 50; if (n.k === 'rune') { G.st.rune++; n.dead = now() + 400; } burst(X, Y, RES[n.res].c[1], 9); if (P.target) { P.target = null; if (P.auto) goAuto(); } }
+  if (n.hp <= 0) { n.dead = I.wall ? 1e15 : now() + 70 + Math.random() * 50; if (n.k === 'rune') { G.st.rune++; n.dead = now() + 400; } Netz.knotenWeg(M, t[1] * M.w + t[0], n.dead); burst(X, Y, RES[n.res].c[1], 9); if (P.target) { P.target = null; if (P.auto) goAuto(); } }
 }
 function killMob(m) {
-  if (!M.mobs.includes(m)) return; M.mobs.splice(M.mobs.indexOf(m), 1); G.st.kill++; if (P.hunt === m && MOBINFO[m.k].boss) P.hunt = null; if (Gate.kill(m)) return; burst(m.x, m.y, '#e8604c', 12); const e = Math.min(11, Math.max(M.lv, 0)), drop = (r, k, i) => { const n = Math.max(1, Math.round(hitGain(r) * k)); gain(r, n); float(m.x, m.y - 8 - i * 9, '+' + fmt(n), r); };
+  if (!M.mobs.includes(m) || m.ow) return; M.mobs.splice(M.mobs.indexOf(m), 1); Netz.tot(m); G.st.kill++; if (P.hunt === m && MOBINFO[m.k].boss) P.hunt = null; if (Gate.kill(m)) return; burst(m.x, m.y, '#e8604c', 12); const e = Math.min(11, Math.max(M.lv, 0)), drop = (r, k, i) => { const n = Math.max(1, Math.round(hitGain(r) * k)); gain(r, n); float(m.x, m.y - 8 - i * 9, '+' + fmt(n), r); };
   if (M === EARTH) { drop('nahrung', m.k === 'hase' ? 3 : 6, 0); drop('fell', m.k === 'hase' ? 3 : 7, 1); } else { drop(M.res, 6, 0); if (Math.random() < .4) drop('wissen', 6, 1); }
 }
 function hurt(m) {
-  if (P.hurt > 0 || D.god) return; const d = MOBINFO[m.k].dmg * 9 * Math.pow(1.28, m.lv) / Math.pow(1.28, G.gear.armor); P.hp -= d; P.hurt = .7; float(P.x, P.y - 18, '-' + Math.ceil(d), null, '#ff7d6b'); snd('ouch'); if (!/^(garde|lanze|raeuber|bogner|fuerst|krone|splitter|golem)$/.test(m.k)) snd('knurr', { maus: 210, spinne: 170, wolf: 70 }[m.k] || 95);
+  if (P.hurt > 0 || P.sicher || D.god) return; const d = MOBINFO[m.k].dmg * 9 * Math.pow(1.28, m.lv) / Math.pow(1.28, G.gear.armor); P.hp -= d; P.hurt = .7; float(P.x, P.y - 18, '-' + Math.ceil(d), null, '#ff7d6b'); snd('ouch'); if (!/^(garde|lanze|raeuber|bogner|fuerst|krone|splitter|golem)$/.test(m.k)) snd('knurr', { maus: 210, spinne: 170, wolf: 70 }[m.k] || 95);
   if (P.hp <= 0) { if (Gate.down()) return; P.hp = maxHp(); UI.toast('Du bist umgekippt. Deine Leute haben dich nach Hause getragen.', 'home'); goHome(); }
 }
 function face(dx, dy) { P.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 3) : dy > 0 ? 0 : 1; }
@@ -335,7 +335,7 @@ addEventListener('keydown', e => {
   if (build) { const d = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] }[k]; if (d) { build.x += d[0]; build.y += d[1]; } if ((k === 'enter' || k === ' ') && !e.repeat) confirmBuild(); return; }
   if (k === '+' || k === '-') return View.zoom(k === '+' ? 1 : -1);
   if (!e.repeat && (k === 'e' || k === 'enter')) return interact(); if (!e.repeat && k === ' ') pressAct(true);
-  const m = { b: 'bauen', f: 'fort', c: 'leute', m: 'karte', q: 'story', j: 'jahr', v: 'reich', h: 'hilfe' }[k]; if (m && !e.repeat) UI.open(m); keys[k] = true;
+  const m = { b: 'bauen', f: 'fort', c: 'leute', m: 'karte', q: 'story', j: 'jahr', v: 'reich', h: 'hilfe', ...(Netz.an ? { t: 'mehr' } : {}) }[k]; if (m && !e.repeat) { UI.open(m); if (m === 'mehr') { e.preventDefault(); const l = UI.kit.$('#plaud'); if (l) l.focus(); return; } } keys[k] = true;
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') act = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; act = false; joy = null; });
@@ -360,7 +360,7 @@ function tap(x, y) {
 
 /* ---------- Simulation ---------- */
 function update(dt) {
-  G.time += dt; G.play = (G.play || 0) + dt; P.swing -= dt * (D.spd > 1 ? 3 : 1); P.hurt -= dt; let vx = 0, vy = 0;
+  G.time += dt; G.play = (G.play || 0) + dt; P.swing -= dt * (D.spd > 1 ? 3 : 1); P.hurt -= dt; let vx = 0, vy = 0; P.sicher = Netz.an && (!!scene || UI.pause()); if (P.sicher) { act = false; joy = null; for (const k in keys) keys[k] = false; }
   if (keys.w || keys.arrowup) vy--; if (keys.s || keys.arrowdown) vy++; if (keys.a || keys.arrowleft) vx--; if (keys.d || keys.arrowright) vx++;
   if (joy && joy.on) { vx = joy.dx; vy = joy.dy; }
   const manual = vx || vy; if (manual) stop(); const sp = (M.ship ? 125 * SHIPS[M.ship].sp : 74 * mult.s) * (D.spd > 1 ? 2 : 1);
@@ -372,7 +372,7 @@ function update(dt) {
   { const h = drin(); if (h !== P.in) { if (h || P.in) snd('door'); P.in = h; } } P.moving = !!l; if (!l && P.target && !P.path) { if (nodeAt(...P.target)) strike(); else { P.target = null; if (P.auto) goAuto(); } }
   if (act) strike(); if (P.hurt < -4) P.hp = Math.min(maxHp(), P.hp + dt * maxHp() * .05 * (1 + .4 * Gate.room('kranken'))); Gate.update(dt);
   if (M === EARTH) { const i = (P.y >> 7) * 24 + (P.x >> 7); for (const d of [0, 1, -1, 24, -24, 25, 23, -25, -23]) { const j = i + d; if (j >= 0 && j < 576 && G.ex[j] === '0') G.ex = G.ex.slice(0, j) + '1' + G.ex.slice(j + 1); } animals(); }
-  for (const m of [...M.mobs]) mobAI(m, dt);
+  Netz.takt(dt); if (!Netz.wartet()) for (const m of [...M.mobs]) m.ow ? Netz.geist(m, dt) : mobAI(m, dt);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0); for (const t of texts) { t.y -= 16 * dt; t.t -= dt * 1.1; } texts = texts.filter(t => t.t > 0);
   Wander.update(dt); if (M === OM) { walkers(dt); Wander.chat(dt); }
   if (build) { const s = BUILD[build.t].s; cam.x += ((build.x + s / 2) * 16 - cam.x) * Math.min(1, dt * 5); cam.y += ((build.y + s / 2) * 16 - cam.y) * Math.min(1, dt * 5); } else { cam.x += (P.x - cam.x) * Math.min(1, dt * 9); cam.y += (P.y - 6 - Gate.pan() - cam.y) * Math.min(1, dt * 9); }
@@ -386,14 +386,14 @@ function chase(dt) {
 function slide(ax, v, st) { for (const d of [st, -st]) { const o = 9 * Math.sign(d); if (ax === 'y' ? !hits(v, P.y + o) && !hits(P.x, P.y + d) : !hits(P.x + o, v) && !hits(P.x + d, P.y)) { P[ax] += d; return; } } }
 let spawnT = 0;
 function animals() {
-  if ((spawnT += 1) % 50) return; M.mobs = M.mobs.filter(m => { const d = Math.hypot(m.x - P.x, m.y - P.y); return m.feind && !(m.wd && d > 900) || d < 420 && !(m.an > 45 && d > 110); }); if (M.mobs.length > 8) return;
+  if ((spawnT += 1) % 50) return; M.mobs = M.mobs.filter(m => { const d = Math.hypot(m.x - P.x, m.y - P.y); return m.ow || m.feind && !(m.wd && d > 900) || d < 420 && !(m.an > 45 && d > 110); }); if (M.mobs.length > 8) return;
   const a = Math.random() * 6.283, r = 190 + Math.random() * 120, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, tx = x >> 4, ty = y >> 4; if (solid(tx, ty) || G.towns.some(t => t.m === 'erde' && Math.hypot(tx - t.x, ty - t.y) < 10)) return; const g = M.g[ty * WORLD + tx];
   M.mobs.push(mkMob(g === 6 ? 'wolf' : g !== 2 && G.gear.weapon && Math.random() < .14 ? 'eber' : g === 4 && Math.random() < .55 ? 'hirsch' : Math.random() < .3 ? 'hirsch' : 'hase', x, y, g === 6 ? 1 : 0)); const nm = M.mobs[M.mobs.length - 1]; if (nm.k === 'eber') { nm.lv = 1; nm.hp = nm.max = MOBINFO.eber.hp * 15; }
 }
 function mobAI(m, dt) {
-  const I = MOBINFO[m.k], dx = P.x - m.x, dy = P.y - m.y, d = Math.hypot(dx, dy) || 1; m.hurt -= dt; m.t -= dt; m.an = (m.an || 0) + dt; if (Gate.ai(m, dt, dx, dy, d)) return; if (d > 330) return;
+  const I = MOBINFO[m.k], Z = Netz.ziel(m), dx = Z.x - m.x, dy = Z.y - m.y, d = Math.hypot(dx, dy) || 1; m.hurt -= dt; m.t -= dt; m.an = (m.an || 0) + dt; if (Gate.ai(m, dt, dx, dy, d, Z === P)) return; if (d > 330) return;
   if (m.hurt > 0) { /* Rueckstoss laeuft aus */ } else if (I.flee && d < 58) { m.vx = -dx / d * I.sp; m.vy = -dy / d * I.sp; m.t = .5; } else if (!I.flee && (d < 95 || m.angry && d < 170)) { m.vx = dx / d * I.sp; m.vy = dy / d * I.sp; } else if (m.t <= 0) { m.t = 1 + Math.random() * 2; const a = Math.random() * 6.283, s = Math.random() < .5 ? 0 : I.sp * .4; m.vx = Math.cos(a) * s; m.vy = Math.sin(a) * s; }
-  if (m.vx) m.flip = m.vx < 0; const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt; if (!solid(nx >> 4, m.y >> 4)) m.x = nx; else m.t = 0; if (!solid(m.x >> 4, ny >> 4)) m.y = ny; else m.t = 0; if (I.dmg && d < 13) hurt(m);
+  if (m.vx) m.flip = m.vx < 0; const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt; if (!solid(nx >> 4, m.y >> 4)) m.x = nx; else m.t = 0; if (!solid(m.x >> 4, ny >> 4)) m.y = ny; else m.t = 0; if (I.dmg && d < 13 && Z === P) hurt(m);
 }
 let wT = 0, wPool = [], wTown = null;
 function walkers(dt) {
@@ -409,8 +409,8 @@ function loop(ms) {
   requestAnimationFrame(loop); const cap = Opt.get('fps'); if (cap && ms - lastT < 1000 / cap - 3) return;
   const dt = Math.min(.05, (ms - lastT) / 1000) || 0; lastT = ms;
   if (started) {
-    Sound.tick(dt); if (scene) Films.step(dt * (D.spd > 1 ? 2 : 1)); else if (!UI.pause()) update(dt);
-    if ((ecoT += dt) > .25) { economy(ecoT * D.spd); Season.tick(ecoT); Gate.tick(ecoT); Wander.tick(ecoT); Tutor.tick(ecoT); ecoT = 0; if (!scene && !UI.talking()) checkQuest(); UI.tick(); } if ((saveT += dt) > 10) { saveT = 0; save(); } View.render(ms / 1000, dt);
+    Sound.tick(dt); if (scene) Films.step(dt * (D.spd > 1 ? 2 : 1)); if (Netz.an ? started && Netz.laeuft() : !scene && !UI.pause()) update(dt); if (!started) return;
+    if ((ecoT += dt) > .25) { const L = Netz.leiter(); if (!Netz.an || Netz.laeuft()) { if (L) economy(ecoT * D.spd); Season.tick(ecoT); Gate.tick(ecoT); if (L) Wander.tick(ecoT); Tutor.tick(ecoT); if (Netz.an || !scene && !UI.talking()) checkQuest(); } ecoT = 0; UI.tick(); } if ((saveT += dt) > 10) { saveT = 0; save(); } View.render(ms / 1000, dt);
   }
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });

@@ -16,7 +16,7 @@ const Gate = (() => {
 
   /* ---------- Karten ---------- */
   function mapOf(id) {
-    if (id === 'erde') return EARTH; let m = worlds.get(id); if (!m) { m = genWelt(G.seed, id, W(id), townsOn(id)); for (const k of [...worlds.keys()]) if (worlds.size > 3 && worlds.get(k) !== M && worlds.get(k) !== OM) worlds.delete(k); } worlds.delete(id); worlds.set(id, m); return m;
+    if (id === 'erde') return EARTH; let m = worlds.get(id); if (!m) { m = genWelt(G.seed, id, W(id), townsOn(id)); if (W(id).free) m.frei_ = 1; for (const k of [...worlds.keys()]) if (worlds.size > 3 && worlds.get(k) !== M && worlds.get(k) !== OM) worlds.delete(k); } worlds.delete(id); worlds.set(id, m); return m;
   }
   function bunker() { const s = JSON.stringify(T_().rooms); if (!bunkerMap || bunkerMap.sig !== s) { bunkerMap = genBunker(T_().rooms); bunkerMap.sig = s; } return bunkerMap; }
   function toBunker(gate) { if (!best('bunker')) return; for (const r in RACES) if (RACES[r].ship && relLv(r) === 3 && !T_().ships[RACES[r].ship]) T_().ships[RACES[r].ship] = 1; const m = bunker(); UI.close(); enter(m, gate ? m.gx * 16 + 8 : m.sx, gate ? (m.gy + 2) * 16 : m.sy); snd('door'); }
@@ -95,7 +95,7 @@ const Gate = (() => {
   const goal = id => { const t = weltOf(id).task; return t.kill || t.relikt || 1; }, done = id => { const w = W(id), t = weltOf(id).task; return w.free ? goal(id) : t.kill ? w.kill : t.relikt ? Object.keys(w.teile).length : 0; };
   function progress(id, i) { const w = W(id), t = weltOf(id).task; if (w.free) return; if (t.kill) w.kill++; else if (t.relikt) { if (i == null) for (i = 0; w.teile[i]; i++); w.teile[i] = 1; const m = worlds.get(id); if (m) m.f = m.f.filter(f => f.t !== 'teil' || f.i !== i); } if (done(id) >= goal(id)) liberate(id); }
   function liberate(id) {
-    const w = W(id), d = weltOf(id); if (w.free) return; w.free = 1; const m = worlds.get(id); if (m) { m.mobs = m.mobs.filter(b => !b.feind); m.shots = []; m.deco = m.deco.filter(x => x.k !== 'lager'); }
+    const w = W(id), d = weltOf(id); if (w.free) return; w.free = 1; const m = worlds.get(id); if (m) { m.frei_ = 1; m.mobs = m.mobs.filter(b => !b.feind); m.shots = []; m.deco = m.deco.filter(x => x.k !== 'lager'); }
     const e = Math.min(11, d.lv), k = Math.sqrt(timeFactor(G.age)); for (const r of d.res) gain(r, amount(r, 4 * k, e), true); gain('sonnenerz', amount('sonnenerz', 3 * k, e), true); gain('relikt', 6 + d.lv, true); if (d.race) addRel(d.race, 30);
     if (d.rnd) { T_().rndFree++; } recalc(); snd('era'); const last = id === 'aschenthron', msg = () => UI.toast(d.sieg, 'star'); if (M.id === id) Films.play(last ? 'sieg' : d.boss ? 'boss' : 'frei', { id }, msg); else msg();
   }
@@ -123,43 +123,50 @@ const Gate = (() => {
   function sortie(id) { const s = SECTORS.find(s => s.id === id), k = T_().ship && T_().ships[T_().ship] ? T_().ship : Object.keys(T_().ships)[0]; if (!s || !k) return; UI.close(); Films.play('start', { ship: k }, () => { const m = genRaum(G.seed + (T_().sec[id] || 0), s); m.ship = k; enter(m, m.sx, m.sy); P.hp = maxHp(); P.a = -1.57; }); }
   function sectorWon() { const s = SECTORS.find(s => s.id === M.sector), n = T_().sec[s.id] = (T_().sec[s.id] || 0) + 1, k = Math.sqrt(timeFactor(G.age)) * (n > 1 ? .5 : 1.5); gain('sonnenerz', amount('sonnenerz', (s.erz ? 6 : 3) * k, Math.min(11, s.lv)), true); gain('relikt', 2 + s.lv / 2 | 0, true); if (s.race) addRel(s.race, n > 1 ? 4 : 15); const f = () => { toBunker(); UI.toast(s.n + ': gewonnen!', 'rocket'); }; if (s.boss && n === 1) Films.play('schlacht', { sec: s.id, ship: M.ship }, f); else f(); }
 
+  const heimflug = () => { const s = SECTORS.find(s => s.id === M.sector); toBunker(); UI.toast(s.n + ': gewonnen!', 'rocket'); };
+
   /* ---------- Ueberfaelle ---------- */
   let raid = null;
   const guards = T => T_().sq.filter(s => s.o === 'wache' && s.c === T.id && !(s.trav > 0)).reduce((a, s) => a + force(s), 0);
+  const da_ = (gate, T) => gate ? M.id === 'bunker' : M.id === T.m && !!M.home && Math.hypot(P.x / 16 - T.x, P.y / 16 - T.y) < 30;
+  function ueberfall(gate, T, n) {   // hier und jetzt, beim Spieler
+    if (!da_(gate, T)) return; if (gate) { M.gate = { o: 1, lit: 6, on: 1, shut: 5 }; for (let i = 0; i < n; i++) spawn(i % 3 === 2 ? 'lanze' : i % 4 === 3 ? 'gluthund' : 'garde', M.gx * 16 + 8 + (i % 5 - 2) * 12, (M.gy + 1.5) * 16 + (i / 5 | 0) * 12, Math.min(G.age, G.gear.weapon)); raid = { t: 120, gate: 1 }; UI.toast('Alarm! Aschegarde kommt durch das Tor!', 'star'); snd('ouch'); return; }
+    { const a = Math.random() * 6.283; let k = 0; for (let i = 0; i < 80 && k < n; i++) { const x = T.x + Math.cos(a + (Math.random() - .5) * .7) * (17 + i / 8), y = T.y + Math.sin(a + (Math.random() - .5) * .7) * (17 + i / 8); if (!solid(x | 0, y | 0)) { spawn(M.welt ? 'garde' : k % 3 === 2 ? 'bogner' : 'raeuber', x * 16, y * 16, Math.min(G.age, G.gear.weapon), { raid: 1 }); k++; } } if (k) { raid = { t: 100, T }; UI.toast(`Räuber überfallen ${T.n}!`, 'star'); snd('ouch'); } return; }
+  }
   function raids(dt) {
-    if (!Opt.get('raids') || G.age < 1 || G.cit.length < 6 || D.god) return; if ((T_().raidT -= dt) > 0 || raid || scene || dialing || UI.modal()) return; T_().raidT = 800 + Math.random() * 600;
+    if (!Opt.get('raids') || G.age < 1 || G.cit.length < 6 || D.god) return; if ((T_().raidT -= dt) > 0 || raid || !Netz.an && (scene || dialing || UI.modal())) return; T_().raidT = 800 + Math.random() * 600;
     const gate = best('bunker') && Object.values(T_().w).some(w => w.free) && Math.random() < .5, T = G.towns[rnd(G.towns.length)], n = Math.max(1, Math.round((3 + G.age * .7) * (gate ? 1 - .15 * room('schild') : 1)));
-    if (gate && M.id === 'bunker') { M.gate = { o: 1, lit: 6, on: 1, shut: 5 }; for (let i = 0; i < n; i++) spawn(i % 3 === 2 ? 'lanze' : i % 4 === 3 ? 'gluthund' : 'garde', M.gx * 16 + 8 + (i % 5 - 2) * 12, (M.gy + 1.5) * 16 + (i / 5 | 0) * 12, Math.min(G.age, G.gear.weapon)); raid = { t: 120, gate: 1 }; UI.toast('Alarm! Aschegarde kommt durch das Tor!', 'star'); snd('ouch'); return; }
-    if (!gate && M.id === T.m && M.home && Math.hypot(P.x / 16 - T.x, P.y / 16 - T.y) < 30) { const a = Math.random() * 6.283; let k = 0; for (let i = 0; i < 80 && k < n; i++) { const x = T.x + Math.cos(a + (Math.random() - .5) * .7) * (17 + i / 8), y = T.y + Math.sin(a + (Math.random() - .5) * .7) * (17 + i / 8); if (!solid(x | 0, y | 0)) { spawn(M.welt ? 'garde' : k % 3 === 2 ? 'bogner' : 'raeuber', x * 16, y * 16, Math.min(G.age, G.gear.weapon), { raid: 1 }); k++; } } if (k) { raid = { t: 100, T }; UI.toast(`Räuber überfallen ${T.n}!`, 'star'); snd('ouch'); } return; }
+    if (Netz.an && !da_(gate, T)) { const q = [...Netz.leute.values()].find(q => q.id !== Netz.id() && q.x != null && (gate ? q.k === 'bunker' : q.k === T.m && Math.hypot(q.x / 16 - T.x, q.y / 16 - T.y) < 30)); if (q) return Netz.ev({ a: 'raid', gate: gate ? 1 : 0, T: T.id, n }, { an: q.id }); }
+    if (da_(gate, T)) return ueberfall(gate, T, n);
     const def = (gate ? room('schild') * 2 + guards(G.towns[0]) * 2 + team().length * 2 : countB('wache', T.id) * 3 + guards(T) * 2) + 1.5, where_ = gate ? 'den Torbunker' : T.n;
     if (def >= n) return UI.toast(`Ein Überfall auf ${where_} wurde abgewehrt.`, 'home'); const L = Object.keys(G.res).filter(r => RES[r] && r !== 'wissen' && have(r) > 40).sort(() => Math.random() - .5).slice(0, 2); if (!L.length) return; for (const r of L) G.res[r] *= .97; UI.toast(`Überfall auf ${where_}: Etwas ${L.map(r => RES[r].n).join(' und ')} ist weg. Wachtürme und Trupps helfen dagegen.`, 'home');
   }
   function spawn(k, x, y, lv, o) { const m = Object.assign(mkMob(k, x, y, Math.max(0, lv)), { feind: 1 }, o); M.mobs.push(m); return m; }
   function camps() { // Raeuberlager auf der Heimatwelt fuellen sich, wenn man in die Naehe kommt
-    for (const f of EARTH.f) if (f.t === 'camp') { const d = Math.hypot(f.x - P.x, f.y - P.y); if (d < 330 && !f.on && G.age > 0 && (T_().camps[f.id] || 0) < G.time) { f.on = 1; const lv = Math.min(G.age, G.gear.weapon); for (let i = 0; i < 3 + Math.min(4, G.age >> 1); i++) for (let t = 0; t < 12; t++) { const x = f.x + (Math.random() - .5) * 90, y = f.y + (Math.random() - .3) * 70; if (!solid(x >> 4, y >> 4)) { spawn(i % 3 === 2 ? 'bogner' : 'raeuber', x, y, lv, { camp: f.id }); break; } } } else if (f.on && d > 700) { f.on = 0; M.mobs = M.mobs.filter(m => m.camp !== f.id); } }
+    for (const f of EARTH.f) if (f.t === 'camp') { const d = Math.hypot(f.x - P.x, f.y - P.y); if (d < 330 && !f.on && G.age > 0 && (T_().camps[f.id] || 0) < G.time) { f.on = 1; if (M.mobs.some(m => m.camp === f.id)) continue; const lv = Math.min(G.age, G.gear.weapon); for (let i = 0; i < 3 + Math.min(4, G.age >> 1); i++) for (let t = 0; t < 12; t++) { const x = f.x + (Math.random() - .5) * 90, y = f.y + (Math.random() - .3) * 70; if (!solid(x >> 4, y >> 4)) { spawn(i % 3 === 2 ? 'bogner' : 'raeuber', x, y, lv, { camp: f.id }); break; } } } else if (f.on && d > 700) { f.on = 0; M.mobs = M.mobs.filter(m => m.camp !== f.id || m.ow); } }
   }
 
   /* ---------- Kampf ---------- */
   const gun = () => !!(M && (M.ship || room('waffen'))), RNG = 128;
   const hostile = m => m.feind || !MOBINFO[m.k].flee;
   function aim(mb) { const R = M.ship ? 250 : RNG; if (P.hunt && Math.hypot(P.hunt.x - P.x, P.hunt.y - P.y) < R) return P.hunt; let b = null, bd = R; for (const m of M.mobs) if (hostile(m) || m === mb) { const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < bd) { bd = d; b = m; } } return b; }
-  function shot(x, y, a, sp, o) { M.shots.push(Object.assign({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 1.6 }, o)); if (M.shots.length > 160) M.shots.shift(); }
+  function shot(x, y, a, sp, o) { Netz.schuss(x, y, a, sp, o); M.shots.push(Object.assign({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 1.6 }, o)); if (M.shots.length > 160) M.shots.shift(); }
   function fire(e, atk) {
     P.swing = M.ship ? .24 : .34; const a = e ? Math.atan2(e.y - P.y, e.x - P.x) : M.ship ? P.a : [1.57, -1.57, 0, 3.14][P.dir]; if (e && !M.ship) face(e.x - P.x, e.y - P.y); if (e && M.ship) P.a = a; const d = atk * (M.ship ? .8 : .6 + .2 * room('waffen')) * (D.god ? 50 : 1);
     for (let i = 0; i < (T_().relics.echo ? 2 : 1); i++) shot(P.x + Math.cos(a) * 8, P.y - (M.ship ? 0 : 6) + Math.sin(a) * 8, a + (i ? .09 : 0), M.ship ? 380 : 270, { d, own: 1, c: '#ffd06a' }); snd('fire');
   }
-  function damage(m, d) { m.hp -= d; m.hurt = m.boss || MOBINFO[m.k].boss ? 0 : .12; m.fl = .12; m.angry = 1; float(m.x, m.y - 14, fmt(Math.max(1, d)), null, '#ffd45c'); if (m.hp <= 0) killMob(m); }
+  function damage(m, d) { if (m.ow) { Netz.treffer(m, d); float(m.x, m.y - 14, fmt(Math.max(1, d)), null, '#ffd45c'); return; } m.hp -= d; m.hurt = m.boss || MOBINFO[m.k].boss ? 0 : .12; m.fl = .12; m.angry = 1; float(m.x, m.y - 14, fmt(Math.max(1, d)), null, '#ffd45c'); if (m.hp <= 0) killMob(m); }
   function shots(dt) {
     const L = M.shots; if (!L || !L.length) return;
     for (const s of L) {
       s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; if (s.t <= 0) continue; const g = M.g[(s.y >> 4) * M.w + (s.x >> 4)]; if (g === 12 || g === 19 || g === undefined) { s.t = 0; continue; } const n = nodeAt(s.x >> 4, (s.y + 4) >> 4); if (n && n.k !== 'block' && !M.ship) { s.t = 0; burst(s.x, s.y, s.c, 3); continue; }
-      if (s.own) { for (const m of M.mobs) { const r = MOBINFO[m.k].boss ? 24 : M.ship ? 14 : 11, cy = M.ship ? m.y : m.y - (MOBINFO[m.k].boss ? 18 : 7); if (Math.abs(m.x - s.x) < r && Math.abs(cy - s.y) < r) { s.t = 0; burst(s.x, s.y, '#ffd06a', 5); damage(m, s.d); schlag(m, 1); break; } } }
-      else if (Math.abs(P.x - s.x) < (M.ship ? 12 : 7) && Math.abs(P.y - (M.ship ? 0 : 7) - s.y) < (M.ship ? 12 : 10)) { s.t = 0; hurt(s.m); }
+      if (s.own) { for (const m of M.mobs) { const r = MOBINFO[m.k].boss ? 24 : M.ship ? 14 : 11, cy = M.ship ? m.y : m.y - (MOBINFO[m.k].boss ? 18 : 7); if (Math.abs(m.x - s.x) < r && Math.abs(cy - s.y) < r) { s.t = 0; burst(s.x, s.y, '#ffd06a', 5); if (!s.geist) damage(m, s.d); schlag(m, 1); break; } } }
+      else if (Math.abs(P.x - s.x) < (M.ship ? 12 : 7) && Math.abs(P.y - (M.ship ? 0 : 7) - s.y) < (M.ship ? 12 : 10)) { s.t = 0; if (s.m) hurt(s.m); }
     }
     M.shots = L.filter(s => s.t > 0);
   }
   function move(m, dt, fly) { const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt; if (m.vx) m.flip = m.vx < 0; const bad = (x, y) => fly ? x < 24 || y < 24 || x > M.w * 16 - 24 || y > M.h * 16 - 24 : solid(x >> 4, y >> 4); let hit = false; if (!bad(nx, m.y)) m.x = nx; else hit = true; if (!bad(m.x, ny)) m.y = ny; else hit = true; return hit; }
-  function ai(m, dt, dx, dy, d) {
+  function ai(m, dt, dx, dy, d, ich) {
     const I = MOBINFO[m.k]; if (!(m.feind || I.rng || I.boss)) return false; m.fl = (m.fl || 0) - dt; if (d > 560 && !m.raid) return true; const fly = I.ship || I.fly, see = d < (M.ship ? 400 : I.boss ? 200 : 145) || (m.angry && d < 320); m.cd -= dt;
     let vx = 0, vy = 0; const ux = dx / d, uy = dy / d;
     if (m.hurt > 0) { vx = m.vx * .8; vy = m.vy * .8; }
@@ -169,7 +176,7 @@ const Gate = (() => {
       else { vx = ux * I.sp; vy = uy * I.sp; if (I.boss) { m.rush = (m.rush == null ? 3 : m.rush) - dt; if (m.rush < 0) { vx *= 4.5; vy *= 4.5; if (m.rush < -.7) m.rush = 2.4 + Math.random() * 2; } } }
       if (I.boss && !m.half && m.hp < m.max * .5) { m.half = 1; for (let i = 0; i < 4; i++) { const a = i * 1.57, x = m.x + Math.cos(a) * 34, y = m.y + Math.sin(a) * 34; if (fly || !solid(x >> 4, y >> 4)) spawn(I.brut || 'garde', x, y, m.lv); } UI.toast((m.name || I.n) + ' ruft Verstärkung!', 'star'); }
     } else { if ((m.t -= dt) <= 0) { m.t = 1.5 + Math.random() * 2; const a = Math.random() * 6.283, s = Math.random() < .5 ? 0 : I.sp * .35; m.wx = Math.cos(a) * s; m.wy = Math.sin(a) * s; } vx = m.wx || 0; vy = m.wy || 0; }
-    m.vx = vx; m.vy = vy; if (move(m, dt, fly)) { m.t = 0; if (m.raid && !(m.side > 0)) { m.side = .7; m.sg = Math.random() < .5 ? 1 : -1; } } if (d < (I.boss ? 26 : M.ship ? 16 : 13)) hurt(m); return true;
+    m.vx = vx; m.vy = vy; if (move(m, dt, fly)) { m.t = 0; if (m.raid && !(m.side > 0)) { m.side = .7; m.sg = Math.random() < .5 ? 1 : -1; } } if (ich && d < (I.boss ? 26 : M.ship ? 16 : 13)) hurt(m); return true;
   }
   function steal(m) { M.mobs.splice(M.mobs.indexOf(m), 1); const L = Object.keys(G.res).filter(r => RES[r] && r !== 'wissen' && have(r) > 60), r = L[rnd(L.length)]; if (r) { G.res[r] *= .99; UI.toast(`Ein Räuber ist mit etwas ${RES[r].n} entkommen.`, r); } }
   function kill(m) {   // true: Beute ist hier schon vergeben
@@ -180,7 +187,7 @@ const Gate = (() => {
     if (M.ship) { drop('sonnenerz', amount('sonnenerz', MOBINFO[m.k].boss ? 3 : .3, e)); return true; }
     if (M.welt) { drop(M.res, hitGain(M.res) * 5 / D.spd); if (Math.random() < .3) drop('relikt', 1, 1); if (m.mini) { W(M.id).mini = 1; const n = 5 + M.lv; gain('relikt', n); float(m.x, m.y - 26, '+' + n, 'relikt'); gain('wissen', amount('wissen', 6, G.age)); burst(m.x, m.y - 10, '#ffd45c', 40); UI.toast((m.name || MOBINFO[m.k].n) + ' ist besiegt!', 'star'); if (weltOf(M.id).task.kill) progress(M.id); } else if (MOBINFO[m.k].boss) { if (weltOf(M.id).task.boss && m.boss) liberate(M.id); } else if (weltOf(M.id).task.kill) progress(M.id); return true; } return true;
   }
-  function down() { if (M.ship) { UI.toast('Dein Schiff ist schwer getroffen. Der Autopilot bringt dich heim.', 'rocket'); toBunker(); P.hp = maxHp(); return true; } if (M.welt) { UI.toast('Dein Team hat dich durch das Tor zurückgezogen.', 'home'); toBunker(true); P.hp = maxHp(); return true; } if (M.id === 'bunker') { P.hp = maxHp(); M.mobs = []; raid = null; toBunker(); UI.toast('Deine Leute haben die Angreifer zurückgedrängt.', 'home'); return true; } return false; }
+  function down() { if (M.ship) { UI.toast('Dein Schiff ist schwer getroffen. Der Autopilot bringt dich heim.', 'rocket'); toBunker(); P.hp = maxHp(); return true; } if (M.welt) { UI.toast('Dein Team hat dich durch das Tor zurückgezogen.', 'home'); toBunker(true); P.hp = maxHp(); return true; } if (M.id === 'bunker') { P.hp = maxHp(); M.mobs = M.mobs.filter(m => m.ow); raid = null; toBunker(); UI.toast('Deine Leute haben die Angreifer zurückgedrängt.', 'home'); return true; } return false; }
 
   /* ---------- Benutzen ---------- */
   const NEAR = { stor: 'Tor', harfe: 'Wählen', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager', wander: 'Reden' };
@@ -208,20 +215,27 @@ const Gate = (() => {
   }
   const quest = () => { const q = GSTORY[T_().q]; return q && G.age >= q.age ? q : null; };
   function checkQuest_() {
-    const q = quest(); if (!q) return; if (T_().told !== T_().q) { T_().told = T_().q; UI.story(q); return; } const [a, b] = prog(q.need); if (a < b || (q.need.g === 'free' && !W(q.need.w).free)) return;
+    const q = quest(); if (!q) return; if (T_().told !== T_().q) { T_().told = T_().q; UI.story(q); return; } const [a, b] = prog(q.need); if (a < b || (q.need.g === 'free' && !W(q.need.w).free) || !Netz.leiter()) return;
     const e = Math.max(0, G.age), k = Math.sqrt(timeFactor(e)) * 1.6, rew = { wissen: amount('wissen', q.r * k, e) }; if (e > 5) { rew.sonnenerz = amount('sonnenerz', q.r * .4 * k, e); rew.relikt = 1 + Math.round(q.r); } for (const r in rew) gain(r, rew[r], true); T_().q++; snd('good'); UI.questDone(q, rew);
   }
 
+  /* Mehrspieler: ein anderer hat etwas an den Welten veraendert */
+  let sig = '';
+  function abgleich() {
+    recalc(); for (const m of new Set([...worlds.values(), M])) { if (!m.welt) continue; const w = W(m.id); m.f = m.f.filter(f => f.t !== 'teil' || !w.teile[f.i] && !w.free); if (w.free && !m.frei_) { m.frei_ = 1; m.mobs = m.mobs.filter(b => !b.feind); m.shots = []; m.deco = m.deco.filter(x => x.k !== 'lager'); if (m === M) { const d = weltOf(m.id), msg = () => UI.toast(d.sieg, 'star'); Films.play(m.id === 'aschenthron' ? 'sieg' : d.boss ? 'boss' : 'frei', { id: m.id }, msg); } } }
+    const s = JSON.stringify(T_().rooms); if (s !== sig) { sig = s; if (M.id === 'bunker' && bunkerMap && bunkerMap.sig !== s) { const x = P.x, y = P.y; enter(bunker(), x, y); } }
+  }
+
   /* ---------- Takt ---------- */
-  function tick(dt) { raids(dt); if (M === EARTH) camps(); if (!scene && !UI.talking()) checkQuest_(); if (raid && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid); raid = null; } }
+  function tick(dt) { if (Netz.leiter()) raids(dt); if (M === EARTH) camps(); if (Netz.an || !scene && !UI.talking()) checkQuest_(); if (raid && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid || m.ow); raid = null; } }
   function update(dt) {
     shots(dt); const g = M.gate; if (g) { if (dialing) { dialing.t += dt * (D.spd > 1 ? 2 : 1); const t = dialing.t; const l = Math.min(6, t / .3 | 0); if (l > g.lit) snd('lamp'); g.lit = Math.max(g.lit, l); g.o = Math.max(g.o, Math.min(1, (t - 1.6) * 1.1)); if (t > 2.3) g.on = Math.min(1, (t - 2.3) * 1.1); if (t > 2.1 && !dialing.sn) { dialing.sn = 1; snd('gate'); } if (t > 3.6) { const id = dialing.id; dialing = null; go(id); return; } } else if (g.shut > 0) g.shut -= dt; else if (g.lit || g.o > 0) { g.on = Math.max(0, g.on - dt); g.o = Math.max(0, g.o - dt * .6); if (g.o <= 0) g.lit = 0; } }
-    if (M.ship) { if (P.moving) P.a = turn(P.a, Math.atan2(P.vy || 0, P.vx || 1), dt * 7); if (!M.mobs.some(m => m.feind)) { if ((winT += dt) > 1.6) { winT = -1e9; sectorWon(); return; } } }
+    if (M.ship) { if (P.moving) P.a = turn(P.a, Math.atan2(P.vy || 0, P.vx || 1), dt * 7); if (!M.mobs.some(m => m.feind) && Netz.wirt() && !Netz.wartet()) { if ((winT += dt) > 1.6) { winT = -1e9; Netz.ev({ a: 'sieg' }, { k: M.nk }); sectorWon(); return; } } }
     const atk = 4 * Math.pow(1.5, G.gear.weapon) * mult.a; mates.forEach((a, i) => {
       const sh = !!a.k, tx = P.x + (sh ? Math.cos(P.a + 2.3 + (i % 2) * 1.7) * (54 + (i >> 1) * 34) : [-16, 16, -26, 26][i]), ty = P.y + (sh ? Math.sin(P.a + 2.3 + (i % 2) * 1.7) * (54 + (i >> 1) * 34) : 8 + (i >> 1) * 8), d = Math.hypot(tx - a.x, ty - a.y); a.mv = d > 5; if (d > 260) { a.x = tx; a.y = ty; } else if (a.mv) { const s = Math.min(d / dt, (sh ? 110 : 60) + d * 1.4), vx = (tx - a.x) / d, vy = (ty - a.y) / d; a.x += vx * s * dt; a.y += vy * s * dt; if (sh) a.a = turn(a.a, Math.atan2(vy, vx), dt * 5); else { a.d = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 2 : 3) : vy > 0 ? 0 : 1; a.fr += dt * 9; } }
       if ((a.cd -= dt) <= 0) { let b = null, bd = sh ? 230 : 125; for (const m of M.mobs) if (m.feind) { const q = Math.hypot(m.x - a.x, m.y - a.y); if (q < bd) { bd = q; b = m; } } a.cd = b ? .9 + Math.random() * .4 : .3; if (b) { const an = Math.atan2(b.y - a.y, b.x - a.x); if (sh) a.a = an; shot(a.x, a.y - (sh ? 0 : 6), an, sh ? 360 : 240, { own: 1, d: atk * (sh ? .25 * SHIPS[a.k].dmg : .3), c: '#9fe8dc' }); } }
     });
-    if (M === OM && (towT -= dt) <= 0) { towT = 1.1; if (M.mobs.some(m => m.feind)) for (const b of G.b) if (b.t === 'wache' && onMap(b)) { const x = b.x * 16 + 16, y = b.y * 16 - 6; let t = null, bd = 180; for (const m of M.mobs) if (m.feind) { const q = Math.hypot(m.x - x, m.y - y); if (q < bd) { bd = q; t = m; } } if (t) shot(x, y, Math.atan2(t.y - 6 - y, t.x - x), 250, { own: 1, d: t.max * .24, c: '#ffd06a' }); } }
+    if (M === OM && (towT -= dt) <= 0) { towT = 1.1; if (M.mobs.some(m => m.feind)) for (const b of G.b) if (b.t === 'wache' && onMap(b)) { const x = b.x * 16 + 16, y = b.y * 16 - 6; let t = null, bd = 180; for (const m of M.mobs) if (m.feind && !m.ow) { const q = Math.hypot(m.x - x, m.y - y); if (q < bd) { bd = q; t = m; } } if (t) shot(x, y, Math.atan2(t.y - 6 - y, t.x - x), 250, { own: 1, d: t.max * .24, c: '#ffd06a' }); } }
     for (const n of M.folk || []) { if (n.w > 0) { n.w -= dt; n.vx = n.vy = 0; if (n.w <= 0) { const a = Math.random() * 6.283; n.vx = Math.cos(a) * 16; n.vy = Math.sin(a) * 16; n.go = 1 + Math.random() * 1.5; } continue; } const x = n.x + n.vx * dt, y = n.y + n.vy * dt; if ((n.go -= dt) < 0 || solid(x >> 4, y >> 4) || Math.hypot(x - n.hx, y - n.hy) > (n.mensch && Math.abs(n.hy - 288) < 4 ? 120 : 62)) { n.w = .6 + Math.random() * 4; continue; } n.x = x; n.y = y; n.fr += dt * 6; n.d = Math.abs(n.vx) > Math.abs(n.vy) ? (n.vx > 0 ? 2 : 3) : n.vy > 0 ? 0 : 1; }
   }
   const turn = (a, b, k) => { let d = (b - a + 9.4248) % 6.2832 - 3.1416; return a + Math.max(-k, Math.min(k, d)); };
@@ -229,6 +243,6 @@ const Gate = (() => {
 
   // Kamera hebt sich zum Tor, solange es offen ist und du davor stehst
   const pan = () => M.gate && (dialing || M.gate.on > .3) && Math.abs(P.x - M.gx * 16 - 8) < 90 && P.y - M.gy * 16 < 110 && P.y > M.gy * 16 - 20 ? 46 : 0;
-  return { pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, raidNow: () => { T_().raidT = 0; } };
+  return { heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, raidNow: () => { T_().raidT = 0; } };
 })();
 window.Gate = Gate;

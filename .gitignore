@@ -9,3 +9,4 @@ game/desktop/klein/*.dll
 *.exe
 aus/
 bilder/
+game/server/cmd/demiurge-server/spiel.zip

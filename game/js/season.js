@@ -28,8 +28,8 @@ const Season = (() => {
   function deposit(s, i, share) { const q = needs(s)[i]; if (!q.rest) return; const n = D.free ? q.rest : Math.min(Math.floor(have(q.r)), Math.ceil(q.rest * share)); if (n < 1) return; if (!D.free) G.res[q.r] -= n; G.sea.d[s][i] = n >= q.rest ? 1 : Math.min(1, q.f + n / q.full); snd(prep(s) >= .999 ? 'good' : 'craft'); }
   function tell(k, w, t, g) { G.sea.told |= k; UI.story({ w: G.age < 2 ? 'Ura' : w, x: G.age, t, g }); }
   function tick(dt) {
-    const a = abs(), S = G.sea; if (a !== S.i) roll(a);
-    if (S.auto && G.cit.length > 1) for (const s of [now(), next()]) needs(s).forEach((q, i) => { if (q.f >= .6 || (S.free && s === now())) return; const n = Math.min(q.full * dt / 700, have(q.r) - reserve(q.r) * 1.5); if (n > 0) { G.res[q.r] -= n; S.d[s][i] = Math.min(.6, q.f + n / q.full); } });
+    const a = abs(), S = G.sea, L = Netz.leiter(); if (a !== S.i && L) roll(a);
+    if (L && S.auto && G.cit.length > 1) for (const s of [now(), next()]) needs(s).forEach((q, i) => { if (q.f >= .6 || (S.free && s === now())) return; const n = Math.min(q.full * dt / 700, have(q.r) - reserve(q.r) * 1.5); if (n > 0) { G.res[q.r] -= n; S.d[s][i] = Math.min(.6, q.f + n / q.full); } });
     if (UI.modal() || scene) return;
     if (!(S.told & 1) && G.cit.length && (frac() > .3 || a > 0)) tell(1, 'Bero', ['Das Jahr hat vier Gesichter, {N}. Tauwasser im Frühling, Dürre im Sommer, Stürme im Herbst. Und dann der Winter.', 'Wir müssen uns auf jedes davon vorbereiten. Oben siehst du die Jahreszeit und wie gut wir für die nächste gewappnet sind.', 'Die Leute legen von selbst etwas zurück, aber nur gut die Hälfte. Den Rest musst du beisteuern.'], 'Öffne „Jahr“ und bereite dich auf den Sommer vor');
     else if (!(S.told & 2) && now() === 2) tell(2, 'Bero', ['Riechst du das? So riecht die Luft, bevor der Schnee kommt.', 'Im Winter wächst fast nichts. Wer dann kein Brennholz, keine warmen Felle und keine Vorräte hat, wird krank.', 'Noch ist Zeit. Fülle den Wintervorrat, {N}.'], 'Fülle den Wintervorrat, bevor der Winter kommt');

@@ -1,0 +1,638 @@
+// Package server haelt eine gemeinsame Spielwelt, liefert das Spiel aus und verteilt Aenderungen an alle Mitspieler.
+//
+// Gerechnet wird in den Spielen selbst: Wer etwas aendert, schickt nur die Aenderung (siehe js/netz.js). Der Server ist die
+// einzige Stelle mit fester Reihenfolge. Er wendet alles nacheinander an, speichert und sagt allen das Ergebnis.
+package server
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// Einstellungen fuer Neu.
+type Einstellungen struct {
+	Dateien  fs.FS        // das Spiel (index.html, js, ...)
+	Ordner   string       // hier liegen Welt und Sicherungen
+	Passwort string       // leer: jeder darf rein
+	Max      int          // hoechstens so viele Mitspieler
+	Log      func(string) // Meldungen fuer den Betreiber
+}
+
+type spieler struct {
+	id, eintritt      int
+	n, h, karte, ich  string
+	sicht, da         bool
+	aus               chan []byte
+	schluss           context.CancelFunc
+	konto             float64
+	zuletzt, gemeldet time.Time
+}
+
+// Server ist ein http.Handler.
+type Server struct {
+	e       Einstellungen
+	mux     *http.ServeMux
+	mu      sync.Mutex
+	welt    map[string]any
+	leute   map[string]any // Eigenes je Mitspieler: Name, Aussehen, Ort, gezeigte Hilfen
+	nr      int            // zaehlt Verbindungen, daraus entstehen eindeutige Kennungen im Spiel
+	schritt int
+	ende    time.Time // seit wann niemand mehr da ist
+	da      map[int]*spieler
+	leiter  int
+	neu     bool // ungespeicherte Aenderungen
+	fehl    map[string]*versuch
+	stopp   chan struct{}
+	datei   sync.Mutex
+}
+type versuch struct {
+	n   int
+	bis time.Time
+}
+type ablage struct {
+	V     int             `json:"v"`
+	Nr    int             `json:"nr"`
+	Ende  int64           `json:"ende"`
+	Welt  json.RawMessage `json:"welt"`
+	Leute json.RawMessage `json:"leute"`
+}
+
+// Neu laedt die Welt aus dem Ordner oder beginnt leer.
+func Neu(e Einstellungen) (*Server, error) {
+	if e.Max < 1 {
+		e.Max = 8
+	}
+	if e.Log == nil {
+		e.Log = func(string) {}
+	}
+	if err := os.MkdirAll(filepath.Join(e.Ordner, "sicherung"), 0o700); err != nil {
+		return nil, err
+	}
+	s := &Server{e: e, mux: http.NewServeMux(), leute: map[string]any{}, da: map[int]*spieler{}, fehl: map[string]*versuch{}, stopp: make(chan struct{})}
+	if err := s.laden(); err != nil {
+		return nil, err
+	}
+	index, err := fs.ReadFile(e.Dateien, "index.html")
+	if err != nil {
+		return nil, err
+	}
+	marke := []byte(`<script src="addons/liste.js">`)
+	if !bytes.Contains(index, marke) {
+		return nil, errors.New("index.html passt nicht zum Server")
+	}
+	index = bytes.Replace(index, marke, append([]byte("<script>window.MEHRSPIELER=1</script>\n"), marke...), 1)
+	dateien := http.FileServerFS(e.Dateien)
+	s.mux.HandleFunc("/ws", s.verbinden)
+	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		k := w.Header()
+		k.Set("Cache-Control", "no-cache")
+		k.Set("X-Content-Type-Options", "nosniff")
+		k.Set("Referrer-Policy", "no-referrer")
+		k.Set("Content-Security-Policy", "default-src 'self' 'unsafe-inline' data: blob:; connect-src 'self' ws: wss:; frame-ancestors 'none'")
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "nur GET", http.StatusMethodNotAllowed)
+			return
+		}
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			k.Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(index)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		dateien.ServeHTTP(w, r)
+	})
+	go s.takt()
+	return s, nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
+
+// Schluss trennt alle und speichert ein letztes Mal.
+func (s *Server) Schluss() error {
+	s.mu.Lock()
+	select {
+	case <-s.stopp:
+		s.mu.Unlock()
+		return nil
+	default:
+	}
+	close(s.stopp)
+	for _, p := range s.da {
+		p.schluss()
+	}
+	s.neu = s.neu || s.welt != nil
+	if len(s.da) > 0 {
+		s.ende = time.Now()
+	}
+	s.mu.Unlock()
+	return s.speichern()
+}
+
+/* ---------- Speichern ---------- */
+
+func (s *Server) laden() error {
+	b, err := os.ReadFile(filepath.Join(s.e.Ordner, "welt.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var a ablage
+	if err = json.Unmarshal(b, &a); err == nil {
+		var w, l any
+		if err = errors.Join(json.Unmarshal(a.Welt, &w), json.Unmarshal(a.Leute, &l)); err == nil {
+			s.welt, _ = packe(w).(map[string]any)
+			if m, ok := packe(l).(map[string]any); ok {
+				s.leute = m
+			}
+			s.nr, s.ende = a.Nr, time.Unix(a.Ende, 0)
+			return nil
+		}
+	}
+	return fmt.Errorf("welt.json ist beschaedigt (%v). Kopiere eine Datei aus dem Ordner sicherung darueber", err)
+}
+
+func (s *Server) speichern() error {
+	s.datei.Lock()
+	defer s.datei.Unlock()
+	s.mu.Lock()
+	if !s.neu || s.welt == nil {
+		s.mu.Unlock()
+		return nil
+	}
+	ende := s.ende
+	if len(s.da) > 0 {
+		ende = time.Now()
+	}
+	w, err1 := json.Marshal(s.welt)
+	l, err2 := json.Marshal(s.leute)
+	b, err3 := json.Marshal(ablage{1, s.nr, ende.Unix(), w, l})
+	s.neu = false
+	s.mu.Unlock()
+	if err := errors.Join(err1, err2, err3); err != nil {
+		return err
+	}
+	ziel := filepath.Join(s.e.Ordner, "welt.json")
+	stunde := filepath.Join(s.e.Ordner, "sicherung", "welt-"+time.Now().Format("2006-01-02-15")+".json")
+	if _, err := os.Stat(stunde); err != nil {
+		if alt, err := os.ReadFile(ziel); err == nil {
+			_ = os.WriteFile(stunde, alt, 0o600)
+			s.aufraeumen()
+		}
+	}
+	err := schreibe(ziel, b)
+	if err != nil {
+		s.mu.Lock()
+		s.neu = true
+		s.mu.Unlock()
+	}
+	return err
+}
+
+// schreibe legt die Datei erst daneben ab. So bleibt nach einem Stromausfall immer eine ganze Datei uebrig.
+func schreibe(ziel string, b []byte) error {
+	f, err := os.OpenFile(ziel+".neu", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
+		return err
+	}
+	return os.Rename(ziel+".neu", ziel)
+}
+
+func (s *Server) aufraeumen() {
+	l, _ := filepath.Glob(filepath.Join(s.e.Ordner, "sicherung", "welt-*.json"))
+	sort.Strings(l)
+	for len(l) > 24 {
+		_ = os.Remove(l[0])
+		l = l[1:]
+	}
+}
+
+func (s *Server) takt() {
+	t := time.NewTicker(20 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.stopp:
+			return
+		case <-t.C:
+			if err := s.speichern(); err != nil {
+				s.e.Log("Speichern ging nicht: " + err.Error())
+			}
+			s.mu.Lock()
+			for k, v := range s.fehl {
+				if time.Now().After(v.bis) {
+					delete(s.fehl, k)
+				}
+			}
+			s.mu.Unlock()
+		}
+	}
+}
+
+/* ---------- Verbindungen ---------- */
+
+type botschaft struct {
+	T     string          `json:"t"`
+	Pass  string          `json:"pass"`
+	Ich   string          `json:"ich"`
+	N     json.RawMessage `json:"n"`
+	H     string          `json:"h"`
+	K     string          `json:"k"`
+	S     string          `json:"s"`
+	An    int             `json:"an"`
+	V     bool            `json:"v"`
+	O     [][]any         `json:"o"`
+	D     json.RawMessage `json:"d"`
+	Welt  json.RawMessage `json:"welt"`
+	Sicht bool            `json:"sicht"`
+}
+type j = map[string]any
+
+func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	// Der Browser nennt die Herkunft der Seite. Fremde Seiten weist die Bibliothek ab.
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionContextTakeover, CompressionThreshold: 512})
+	if err != nil {
+		return
+	}
+	defer c.CloseNow()
+	ctx, schluss := context.WithCancel(context.Background())
+	defer schluss()
+	c.SetReadLimit(4096)
+	var b botschaft
+	if err := lies(ctx, c, &b, 10*time.Second); err != nil || b.T != "hallo" {
+		return
+	}
+	nein := func(grund string) {
+		m, _ := json.Marshal(j{"t": "nein", "s": grund})
+		k, f := context.WithTimeout(ctx, 5*time.Second)
+		defer f()
+		_ = c.Write(k, websocket.MessageText, m)
+		_ = c.Close(websocket.StatusPolicyViolation, "")
+	}
+	s.mu.Lock()
+	v := s.fehl[ip]
+	if v != nil && v.n >= 8 && time.Now().Before(v.bis) {
+		s.mu.Unlock()
+		nein("warten")
+		return
+	}
+	if s.e.Passwort != "" && subtle.ConstantTimeCompare([]byte(b.Pass), []byte(s.e.Passwort)) != 1 {
+		if b.Pass != "" { // die erste Anfrage ohne Passwort ist kein Rateversuch
+			if v == nil || time.Now().After(v.bis) {
+				v = &versuch{}
+				s.fehl[ip] = v
+			}
+			v.n++
+			v.bis = time.Now().Add(10 * time.Minute)
+		}
+		s.mu.Unlock()
+		if b.Pass != "" {
+			time.Sleep(700 * time.Millisecond)
+			nein("falsch")
+		} else {
+			nein("passwort")
+		}
+		return
+	}
+	delete(s.fehl, ip)
+	if len(s.da) >= s.e.Max {
+		s.mu.Unlock()
+		nein("voll")
+		return
+	}
+	if !schluessel(b.Ich) || len(b.Ich) < 16 {
+		s.mu.Unlock()
+		nein("kennung")
+		return
+	}
+	s.nr++
+	p := &spieler{id: s.nr, ich: b.Ich, sicht: true, aus: make(chan []byte, 1024), schluss: schluss, konto: 400, zuletzt: time.Now(), n: "?"}
+	weg := 0.0
+	if len(s.da) == 0 && !s.ende.IsZero() {
+		weg = time.Since(s.ende).Seconds()
+	}
+	for _, q := range s.da { // derselbe Mensch in einem zweiten Fenster: das alte geht zu
+		if q.ich == p.ich {
+			q.sende(j{"t": "nein", "s": "doppelt"})
+			delete(s.da, q.id)
+			time.AfterFunc(time.Second, q.schluss)
+		}
+	}
+	s.da[p.id] = p
+	s.neu = true
+	s.waehle()
+	var welt any
+	if s.welt != nil {
+		welt = s.welt
+	}
+	p.sende(j{"t": "will", "id": p.id, "welt": welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": int(weg), "max": s.e.Max})
+	s.mu.Unlock()
+	c.SetReadLimit(8 << 20)
+
+	go func() { // Schreiber
+		t := time.NewTicker(20 * time.Second)
+		defer t.Stop()
+		defer schluss()
+		for {
+			select {
+			case <-ctx.Done():
+				_ = c.Close(websocket.StatusGoingAway, "")
+				return
+			case m := <-p.aus:
+				k, f := context.WithTimeout(ctx, 15*time.Second)
+				err := c.Write(k, websocket.MessageText, m)
+				f()
+				if err != nil {
+					return
+				}
+			case <-t.C:
+				k, f := context.WithTimeout(ctx, 20*time.Second)
+				err := c.Ping(k)
+				f()
+				if err != nil {
+					return
+				}
+			}
+		}
+	}()
+	for {
+		var b botschaft
+		if err := lies(ctx, c, &b, 0); err != nil {
+			break
+		}
+		s.mu.Lock()
+		if s.da[p.id] != p {
+			s.mu.Unlock()
+			break
+		}
+		if !p.darf() {
+			s.mu.Unlock()
+			s.e.Log(p.n + " schickt zu viel und wurde getrennt")
+			break
+		}
+		s.nimm(p, &b)
+		s.mu.Unlock()
+	}
+	s.mu.Lock()
+	if s.da[p.id] == p {
+		delete(s.da, p.id)
+	}
+	if len(s.da) == 0 {
+		s.ende = time.Now()
+	}
+	s.neu = true
+	s.waehle()
+	s.alle(j{"t": "leute", "l": s.liste(), "leiter": s.leiter}, 0)
+	leer := len(s.da) == 0
+	s.mu.Unlock()
+	if p.da {
+		s.e.Log(p.n + " ist gegangen")
+	}
+	if leer {
+		if err := s.speichern(); err != nil {
+			s.e.Log("Speichern ging nicht: " + err.Error())
+		}
+	}
+}
+
+func lies(ctx context.Context, c *websocket.Conn, b *botschaft, frist time.Duration) error {
+	if frist > 0 {
+		k, f := context.WithTimeout(ctx, frist)
+		defer f()
+		ctx = k
+	}
+	a, m, err := c.Read(ctx)
+	if err != nil {
+		return err
+	}
+	if a != websocket.MessageText {
+		return errors.New("nur Text")
+	}
+	return json.Unmarshal(m, b)
+}
+
+// darf bremst: im Schnitt 150 Nachrichten je Sekunde, kurz auch mehr.
+func (p *spieler) darf() bool {
+	t := time.Now()
+	p.konto = min(400, p.konto+t.Sub(p.zuletzt).Seconds()*150)
+	p.zuletzt = t
+	p.konto--
+	return p.konto > 0
+}
+
+func (p *spieler) sende(v any) {
+	b, err := json.Marshal(v)
+	if err == nil {
+		p.roh(b, false)
+	}
+}
+
+// roh stellt eine Nachricht an. Kommt jemand nicht hinterher, fallen zuerst Bewegungen weg, dann die Verbindung.
+func (p *spieler) roh(b []byte, egal bool) {
+	if egal && len(p.aus) > cap(p.aus)/4 {
+		return
+	}
+	select {
+	case p.aus <- b:
+	default:
+		p.schluss()
+	}
+}
+
+func (s *Server) alle(v any, ausser int) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return
+	}
+	for _, p := range s.da {
+		if p.id != ausser {
+			p.roh(b, false)
+		}
+	}
+}
+
+func (s *Server) liste() []j {
+	l := []j{}
+	for _, p := range s.da {
+		if p.da {
+			l = append(l, j{"id": p.id, "n": p.n, "h": p.h, "k": p.karte, "e": p.eintritt})
+		}
+	}
+	sort.Slice(l, func(a, b int) bool { return l[a]["id"].(int) < l[b]["id"].(int) })
+	return l
+}
+
+// waehle bestimmt, wessen Spiel die Wirtschaft rechnet: der Dienstaelteste, der das Spiel gerade sichtbar offen hat.
+func (s *Server) waehle() {
+	best, wert := 0, 0
+	for _, p := range s.da {
+		w := 1
+		if p.da {
+			w += 2
+		}
+		if p.sicht {
+			w += 4
+		}
+		if w > wert || w == wert && p.id < best {
+			best, wert = p.id, w
+		}
+	}
+	s.leiter = best
+}
+
+func (s *Server) melde() {
+	s.waehle()
+	s.alle(j{"t": "leute", "l": s.liste(), "leiter": s.leiter}, 0)
+}
+
+func (s *Server) nimm(p *spieler, b *botschaft) {
+	switch b.T {
+	case "neu": // die erste Welt auf diesem Server
+		if s.welt != nil {
+			p.sende(j{"t": "will", "id": p.id, "welt": s.welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": 0, "max": s.e.Max})
+			return
+		}
+		var v any
+		if json.Unmarshal(b.Welt, &v) != nil {
+			return
+		}
+		w, ok := rein(v, 0)
+		m, ist := w.(map[string]any)
+		if !ok || !ist || m["b"] == nil || m["cit"] == nil {
+			p.sende(j{"t": "nein", "s": "welt"})
+			return
+		}
+		s.welt, s.neu = packe(m).(map[string]any), true
+		s.e.Log("Eine neue Welt beginnt")
+		p.sende(j{"t": "angelegt"})
+		for _, q := range s.da {
+			if q != p {
+				q.sende(j{"t": "will", "id": q.id, "welt": s.welt, "ich": s.leute[q.ich], "leute": s.liste(), "leiter": s.leiter, "weg": 0, "max": s.e.Max})
+			}
+		}
+	case "da": // Name und Aussehen, danach gehoert man dazu
+		var n string
+		_ = json.Unmarshal(b.N, &n)
+		if n = kurz(n, 16); n == "" {
+			n = "?"
+		}
+		erst := !p.da
+		p.n, p.h, p.da = n, kurz(b.H, 80), true
+		if b.K != "" {
+			s.ort(p, b.K)
+		}
+		s.melde()
+		if erst {
+			s.e.Log(p.n + " ist da")
+			s.alle(j{"t": "kommt", "n": p.n, "id": p.id}, p.id)
+		}
+	case "karte":
+		s.ort(p, b.K)
+		s.melde()
+	case "sicht":
+		p.sicht = b.V
+		s.melde()
+	case "op":
+		if s.welt == nil || !p.da || len(b.O) > 20000 {
+			return
+		}
+		aus := make([][]any, 0, len(b.O))
+		for _, o := range b.O {
+			if r := s.op(o); r != nil {
+				aus = append(aus, r)
+			}
+		}
+		s.schritt++
+		s.neu = true
+		s.alle(j{"t": "op", "von": p.id, "n": b.N, "o": aus}, 0)
+	case "pos", "ev": // Bewegung und Ereignisse reicht der Server nur weiter
+		if !p.da {
+			return
+		}
+		var d any
+		if json.Unmarshal(b.D, &d) != nil {
+			return
+		}
+		d, ok := rein(d, 0)
+		if !ok {
+			return
+		}
+		m, err := json.Marshal(j{"t": b.T, "von": p.id, "d": d})
+		if err != nil {
+			return
+		}
+		for _, q := range s.da {
+			if q != p && q.da && (b.An == 0 || b.An == q.id) && (b.K == "" || b.K == q.karte) {
+				q.roh(m, b.T == "pos")
+			}
+		}
+	case "ich":
+		var v any
+		if len(b.D) > 256<<10 || json.Unmarshal(b.D, &v) != nil {
+			return
+		}
+		if w, ok := rein(v, 0); ok && (s.leute[p.ich] != nil || len(s.leute) < 1000) {
+			s.leute[p.ich], s.neu = packe(w), true
+		}
+	case "chat":
+		if t := kurz(b.S, 200); t != "" && p.da && time.Since(p.gemeldet) > 300*time.Millisecond {
+			p.gemeldet = time.Now()
+			s.alle(j{"t": "chat", "von": p.id, "n": p.n, "s": t}, 0)
+		}
+	}
+}
+
+func (s *Server) ort(p *spieler, k string) {
+	if k = kurz(k, 60); k != p.karte {
+		s.schritt++
+		p.karte, p.eintritt = k, s.schritt
+	}
+}
+
+// Wuerfel liefert ein gut lesbares Zufallspasswort.
+func Wuerfel() string {
+	const z = "abcdefghkmnpqrstuvwxyz23456789"
+	b := make([]byte, 10)
+	_, _ = rand.Read(b)
+	for i := range b {
+		b[i] = z[int(b[i])%len(z)]
+	}
+	return string(b[:5]) + "-" + string(b[5:])
+}
+
+// Adressen nennt alle Adressen dieses Rechners, unter denen Mitspieler ihn finden koennten.
+func Adressen(port string) []string {
+	l := []string{}
+	a, _ := net.InterfaceAddrs()
+	for _, x := range a {
+		if n, ok := x.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLoopback() && !n.IP.IsLinkLocalUnicast() {
+			l = append(l, "http://"+n.IP.String()+":"+port)
+		}
+	}
+	return l
+}

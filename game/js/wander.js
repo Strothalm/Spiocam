@@ -20,9 +20,12 @@ const Wander = (() => {
   const era = () => Math.max(0, G.age), feat = g => EARTH.f.find(f => f.g === g);
   function init() {
     G.wd = Object.assign({ t: 25, n: 1, L: [], j: 0, z: 30, fr: [], log: [], fest: 0, still: false }, G.wd); trail = []; lifeT = 0;
-    EARTH.f = EARTH.f.filter(f => f.t !== 'wander'); for (const g of W().L) { if (g.st === 1) g.st = 3, g.an = G.time + 20; put(g); }
+    EARTH.f = EARTH.f.filter(f => f.t !== 'wander'); for (const g of W().L) { if (g.st === 1 && !Netz.an) g.st = 3, g.an = G.time + 20; if (Netz.an && g.go) stell(g); else put(g); }
   }
   const put = g => { if (!feat(g)) EARTH.f.push({ t: 'wander', g, x: g.x, y: g.y, r: 34 }); }, drop = g => { EARTH.f = EARTH.f.filter(f => f.g !== g); W().L = W().L.filter(q => q !== g); };
+  const stell = g => g.p.forEach((p, i) => { if (p.x == null) { p.x = g.x + i * 8; p.y = g.y + 6; p.fr = 0; } });
+  /* Mehrspieler: Gruppen am Feuer zeigen, die ein anderer gefunden, abgeholt oder heimgebracht hat */
+  function abgleich() { EARTH.f = EARTH.f.filter(f => f.t !== 'wander' || W().L.includes(f.g) && !f.g.go); for (const g of W().L) if (g.go) stell(g); else if (!feat(g)) { put(g); if (!g.seen) rauch(g); } }
   const log = t => { W().log.unshift(t); W().log.length = Math.min(8, W().log.length); };
 
   /* ---------- Neue Gruppen ---------- */
@@ -37,7 +40,10 @@ const Wander = (() => {
     const first = !W().j && W().n === 1, at = (first && place(1)) || place(); if (!at) return null; const k = kind || (first ? 'familie' : one(Object.keys(ART).filter(a => a !== 'flucht' || G.age > 0))), A = ART[k], n = first ? 2 : A.min + rnd(A.max - A.min + 1);
     const g = { id: W().n++, k, x: at[0] * 16 + 8, y: at[1] * 16 + 8, st: 0, end: G.time + 1100, tr: 0, p: names(n).map((nm, i) => ({ id: G.nid++, n: nm, h: rnd(4), xp: i && k === 'familie' ? 0 : Math.round((A.xp || 10) * (.6 + Math.random() * .8) * (1 + era() * .4)), kid: k === 'familie' && i > 1 ? 1 : 0 })) };
     g.w = first ? null : k === 'flucht' && Opt.get('raids') && Math.random() < .7 ? 'schutz' : Math.random() < .45 ? 'essen' : null; W().L.push(g); put(g);
-    const T = G.towns[0], a = Math.atan2(at[1] - T.y, at[0] - T.x), dir = ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'][Math.round(a / 6.283 * 8 + 8) % 8]; UI.toast(`Rauch im ${dir}. Dort rasten Menschen.`, 'people'); return g;
+    rauch(g); return g;
+  }
+  function rauch(g) {
+    const T = G.towns[0], a = Math.atan2(g.y / 16 - T.y, g.x / 16 - T.x), dir = ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'][Math.round(a / 6.283 * 8 + 8) % 8]; UI.toast(`Rauch im ${dir}. Dort rasten Menschen.`, 'people');
   }
 
   /* ---------- Gespraeche ---------- */
@@ -56,7 +62,7 @@ const Wander = (() => {
     const n = g.p.length;
     if (g.w === 'essen') { const q = wish(g); return say(g, [`Wir haben seit Tagen nichts Richtiges gegessen. Hättest du ${fmt(q.n)} Nahrung für uns?`], { pick: [[`${fmt(q.n)} Nahrung geben`, () => { if (!pay({ [q.r]: q.n })) return say(g, ['Du hast selbst kaum etwas. Trotzdem danke. Wir warten hier.']); g.w = null; snd('good'); bond(4); say(g, ['Warm. Und genug für alle. Danke.'], { done: () => offer(g) }); }], later] }); }
     if (cap() + (g.st ? n : 0) < n) { const neu = g.st !== 2; g.st = 2; g.end = G.time + 1e6; return say(g, [neu ? 'Wir würden sofort mitkommen. Aber wo sollen wir schlafen?' : 'Habt ihr jetzt ein Dach für uns?', `Baue in {S} Wohnraum für ${n} Leute. Wir warten hier und lassen das Feuer brennen.`], { g: 'Schaffe Platz und hol die Leute ab' }); }
-    say(g, [n > 1 ? 'Wir sind bereit. Nimmst du uns mit?' : 'Ich bin bereit. Nimmst du mich mit?'], { pick: [['Kommt mit mir!', () => { g.st = 1; g.end = G.time + 1e6; follow(g); snd('good'); UI.toast('Führe sie nach Hause zum Dorfplatz.', 'home'); }], ['Geht schon vor, immer dem Weg nach.', () => { g.st = 3; const T = G.towns[0]; g.an = G.time + Math.hypot(g.x / 16 - T.x, g.y / 16 - T.y) * 16 / 30; g.end = G.time + 1e6; follow(g); UI.toast('Sie machen sich auf den Weg.', 'people'); }], later] });
+    say(g, [n > 1 ? 'Wir sind bereit. Nimmst du uns mit?' : 'Ich bin bereit. Nimmst du mich mit?'], { pick: [['Kommt mit mir!', () => { g.st = 1; if (Netz.an) g.ow = Netz.id(); g.end = G.time + 1e6; follow(g); snd('good'); UI.toast('Führe sie nach Hause zum Dorfplatz.', 'home'); }], ['Geht schon vor, immer dem Weg nach.', () => { g.st = 3; const T = G.towns[0]; g.an = G.time + Math.hypot(g.x / 16 - T.x, g.y / 16 - T.y) * 16 / 30; g.end = G.time + 1e6; follow(g); UI.toast('Sie machen sich auf den Weg.', 'people'); }], later] });
   }
   function raiders(g) { const n = 2 + (era() > 3) + (era() > 7), lv = Math.max(0, Math.min(G.age, G.gear.weapon)); for (let i = 0; i < n; i++) for (let t = 0; t < 14; t++) { const a = Math.random() * 6.283, x = g.x + Math.cos(a) * 80, y = g.y + Math.sin(a) * 70; if (solid(x >> 4, y >> 4)) continue; M.mobs.push(Object.assign(mkMob('raeuber', x, y, lv), { feind: 1, wd: g.id, angry: 1 })); break; } }
 
@@ -69,18 +75,20 @@ const Wander = (() => {
     if (A.wissen) { const n = amount('wissen', 4, era()); gain('wissen', n, true); UI.toast(`${g.p[0].n} bringt alte Schriften mit: +${fmt(n)} Wissen`, 'wissen'); } else if (A.ware) { const L = Object.keys(MATS[era()]).filter(r => G.seen[r]); const r = L.length ? one(L) : 'holz', n = amount(r, 4, era()); gain(r, n, true); UI.toast(`${g.p[0].n} bringt Ware mit: +${fmt(n)} ${RES[r].n}`, r); } else UI.toast(`${list(g.p)} ${g.p.length > 1 ? 'wohnen' : 'wohnt'} jetzt in ${G.town}`, 'home');
   }
   const list = p => p.length < 2 ? p[0].n : p.length < 4 ? p.map(x => x.n).join(` ${tr('und')} `) : `${p[0].n} ${tr('und')} ${p.length - 1} ${tr('weitere')}`;
+  const fuehre = g => !Netz.an || g.ow === Netz.id();
   function step(p, x, y, dt, sp) { const d = Math.hypot(x - p.x, y - p.y); p.mv = d > 3; if (!p.mv) return d; const s = Math.min(d, sp * dt), vx = (x - p.x) / d, vy = (y - p.y) / d; p.x += vx * s; p.y += vy * s; p.d = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 2 : 3) : vy > 0 ? 0 : 1; p.fr = (p.fr || 0) + dt * 8; return d; }
   function update(dt) {   // jedes Bild, nur wenn das Spiel laeuft
-    if (M !== EARTH) return; const mit = W().L.filter(g => g.st === 1); if (mit.length) { const l = trail[0]; if (!l || Math.hypot(l[0] - P.x, l[1] - P.y) > 6) { trail.unshift([P.x, P.y]); if (trail.length > 120) trail.pop(); } }
+    if (M !== EARTH) return; const mit = W().L.filter(g => g.st === 1 && fuehre(g)); if (mit.length) { const l = trail[0]; if (!l || Math.hypot(l[0] - P.x, l[1] - P.y) > 6) { trail.unshift([P.x, P.y]); if (trail.length > 120) trail.pop(); } }
     let i = 2; const T = G.towns[0];
     for (const g of W().L) if (g.go) {
-      if (g.st === 1) { for (const p of g.p) { const q = trail[Math.min(trail.length - 1, i)] || [P.x, P.y]; i += 2; const far = Math.hypot(P.x - p.x, P.y - p.y); if (far > 420) { p.x = q[0]; p.y = q[1]; } step(p, q[0], q[1], dt, 70 + far * .7); } const near = G.towns.some(t => t.m === 'erde' && Math.hypot(P.x / 16 - t.x, P.y / 16 - t.y) < 7); if (near && !UI.talking()) { home(g); break; } }
+      if (g.st === 1 && !fuehre(g)) { const q = Netz.leute.get(g.ow); if (q && q.k === 'erde' && q.x != null) g.p.forEach((p, k) => { const far = Math.hypot(q.x - p.x, q.y - p.y); if (far > 420) { p.x = q.x; p.y = q.y; } step(p, q.x + [-14, 14, -8, 10][k % 4], q.y + [8, 10, 18, 20][k % 4], dt, 70 + far * .7); }); }
+      else if (g.st === 1) { for (const p of g.p) { const q = trail[Math.min(trail.length - 1, i)] || [P.x, P.y]; i += 2; const far = Math.hypot(P.x - p.x, P.y - p.y); if (far > 420) { p.x = q[0]; p.y = q[1]; } step(p, q[0], q[1], dt, 70 + far * .7); } const near = G.towns.some(t => t.m === 'erde' && Math.hypot(P.x / 16 - t.x, P.y / 16 - t.y) < 7); if (near && !UI.talking()) { home(g); break; } }
       else for (const p of g.p) step(p, T.x * 16 + 8, T.y * 16 + 40, dt, 30);
     }
   }
   function tick(dt) {   // viermal je Sekunde
-    if (!W()) return; const w = W(); for (const g of [...w.L]) { if (g.st === 3 && G.time > (g.an || 0)) home(g); else if (g.st === 1 && M !== EARTH) { g.st = 3; g.an = G.time + 40; } else if (!g.st && G.time > g.end && !(UI.talking())) { if (Math.hypot(g.x - P.x, g.y - P.y) > 200 || M !== EARTH) { if (g.seen) UI.toast('Die Leute am Feuer sind weitergezogen.', 'people'); drop(g); } } }
-    if (scene || UI.talking()) return; if (capCit() > 0 && (w.t -= dt) <= 0) { w.t = 260 + Math.random() * 220; if (w.L.filter(g => !g.st || g.st === 2).length < 2 + (G.age > 4)) { if (!spawn()) w.t = 60; } }
+    if (!W()) return; const w = W(); for (const g of [...w.L]) { if (g.st === 3 && G.time > (g.an || 0)) home(g); else if (g.st === 1 && (Netz.an ? Netz.ort(g.ow) !== 'erde' : M !== EARTH)) { g.st = 3; g.an = G.time + 40; } else if (!g.st && G.time > g.end && !(UI.talking())) { if ((Math.hypot(g.x - P.x, g.y - P.y) > 200 || M !== EARTH) && !Netz.hier().some(q => Math.hypot(g.x - q.x, g.y - q.y) < 200)) { if (g.seen) UI.toast('Die Leute am Feuer sind weitergezogen.', 'people'); drop(g); } } }
+    if (!Netz.an && (scene || UI.talking())) return; if (capCit() > 0 && (w.t -= dt) <= 0) { w.t = 260 + Math.random() * 220; if (w.L.filter(g => !g.st || g.st === 2).length < 2 + (G.age > 4)) { if (!spawn()) w.t = 60; } }
     if ((lifeT += dt) > 38) { lifeT = 0; life(); }
   }
 
@@ -121,6 +129,6 @@ const Wander = (() => {
   const nearNpc = () => { if (M !== OM) return null; const n = npcAt(P.x, P.y - 7, 18); return n && n.c; };
   const info = c => { const o = []; if (c.kid) o.push('Kind'); const pa = c.pa && byId(c.pa); if (pa) o.push(`lebt mit ${pa.n}`); const f = W().fr.filter(f => f[2] > 1 && (f[0] === c.id || f[1] === c.id)).length; if (f) o.push(f === 1 ? '1 Freundschaft' : f + ' Freundschaften'); return o; };
   const walk = g => { const f = feat(g); if (!f) return; if (M !== EARTH) goHome(); stop(); const p = findPath((a, b) => Math.hypot(a * 16 + 8 - f.x, b * 16 + 8 - f.y) < 28, 26000); if (p) { P.path = p; P.use = f; } else UI.toast('Von hier führt kein Weg dorthin.'); };
-  return { init, tick, update, spawn, talk, hold, cap, boost, chat, tapNpc, nearNpc, villager, info, feast, feasting, festCost, festWait, walk, KIND, ART, L: () => W() ? W().L : [], z: () => W().z, wait: () => W().L.filter(g => !g.st || g.st === 2) };
+  return { init, abgleich, tick, update, spawn, talk, hold, cap, boost, chat, tapNpc, nearNpc, villager, info, feast, feasting, festCost, festWait, walk, KIND, ART, L: () => W() ? W().L : [], z: () => W().z, wait: () => W().L.filter(g => !g.st || g.st === 2) };
 })();
 window.Wander = Wander;
