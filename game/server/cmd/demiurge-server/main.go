@@ -47,13 +47,15 @@ func main() {
 	pass := flag.String("passwort", os.Getenv("DEMIURGE_PASSWORT"), "Passwort für Mitspieler (leer: wird erfunden und gemerkt)")
 	offen := flag.Bool("offen", false, "ohne Passwort, jeder mit der Adresse darf rein")
 	viele := flag.Int("max", 8, "höchstens so viele Mitspieler")
+	eine := flag.Bool("eine-welt", false, "nur eine Welt mit Adresse und Passwort, ohne Runden und Codes")
 	flag.Parse()
+	einzeln := *eine || *offen || *pass != ""
 	if err := os.MkdirAll(*ordner, 0o700); err != nil {
 		halt("Der Ordner lässt sich nicht anlegen:", err)
 	}
 	if *offen {
 		*pass = ""
-	} else if *pass == "" {
+	} else if einzeln && *pass == "" {
 		var err error
 		if *pass, err = server.Gemerkt(*ordner); err != nil {
 			halt("Das Passwort lässt sich nicht speichern:", err)
@@ -64,7 +66,16 @@ func main() {
 		halt("Die Spieldateien sind beschädigt:", err)
 	}
 	log := func(t string) { fmt.Println(time.Now().Format("02.01. 15:04"), t) }
-	s, err := server.Neu(server.Einstellungen{Dateien: z, Ordner: *ordner, Passwort: *pass, Max: *viele, Log: log})
+	e := server.Einstellungen{Dateien: z, Ordner: *ordner, Passwort: *pass, Max: *viele, Log: log}
+	var s interface {
+		http.Handler
+		Schluss() error
+	}
+	if einzeln {
+		s, err = server.Neu(e)
+	} else {
+		s, err = server.NeuRaeume(e)
+	}
 	if err != nil {
 		halt(err)
 	}
@@ -80,14 +91,16 @@ func main() {
 			fmt.Println("  Für Mitspieler:       " + a)
 		}
 	}
-	if *pass == "" {
+	if !einzeln {
+		fmt.Println("  Runden:               jeder legt im Spiel eine an und gibt den Code weiter")
+	} else if *pass == "" {
 		fmt.Println("  Passwort:             keins")
 	} else {
 		fmt.Println("  Passwort:             " + *pass)
 	}
-	fmt.Println("  Welt liegt in:        " + *ordner)
+	fmt.Println("  Gespeichert in:       " + *ordner)
 	fmt.Println()
-	fmt.Println("Beenden mit Strg+C. Die Welt wird laufend gespeichert.")
+	fmt.Println("Beenden mit Strg+C. Gespeichert wird laufend von selbst.")
 	h := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
 	aus, stopp := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stopp()

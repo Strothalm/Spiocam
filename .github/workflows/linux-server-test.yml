@@ -1,0 +1,34 @@
+# Richtet den Mehrspieler-Server auf einem echten Linux mit systemd ein und prueft Runden und Webseiten daneben.
+name: Linux-Server-Test
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['game/server/**', '.github/workflows/linux-server-test.yml']
+permissions:
+  contents: read
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: game/server/go.mod, cache-dependency-path: game/server/go.sum }
+      - run: bash game/server/bauen.sh aus/server
+      - name: Einrichten wie in der Anleitung, zweimal
+        run: |
+          mkdir p && unzip -q aus/server/Demiurge-Server.zip -d p/demiurge
+          sudo bash p/demiurge/installieren.sh
+          C=$(curl -sf -X POST -H 'X-Demiurge: 1' http://localhost:7777/runde | jq -r .code); echo "Code hat ${#C} Zeichen"; [ ${#C} = 6 ]
+          sudo bash p/demiurge/installieren.sh
+          curl -sf "http://localhost:7777/runde?code=$C" | jq -e .code >/dev/null; systemctl is-active demiurge
+      - name: Webseiten daneben
+        run: |
+          sudo seite spiel spiel.localhost; sudo seite neu blog.localhost; mkdir -p x; echo hallo > x/index.html; (cd x && nohup python3 -m http.server 3000 >/dev/null 2>&1 &); sudo seite port app.localhost 3000; seite liste; sleep 4
+          hol() { curl -skf --resolve "$1:443:127.0.0.1" "https://$1/"; }
+          hol spiel.localhost | grep MEHRSPIELER && echo "Spiel ok"
+          hol blog.localhost | grep "Hier entsteht" && echo "Webseite ok"
+          hol app.localhost | grep hallo && echo "Programm ok"
+          sudo seite weg blog.localhost; if hol blog.localhost; then exit 1; fi; ls /srv/www/blog.localhost
+      - if: failure()
+        run: journalctl -u demiurge -u caddy -n 40 --no-pager

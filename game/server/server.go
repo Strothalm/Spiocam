@@ -32,6 +32,7 @@ type Einstellungen struct {
 	Passwort string       // leer: jeder darf rein
 	Max      int          // hoechstens so viele Mitspieler
 	Log      func(string) // Meldungen fuer den Betreiber
+	Code     string       // so heisst die Runde, wenn es mehrere gibt (siehe Raeume)
 }
 
 type spieler struct {
@@ -57,7 +58,8 @@ type Server struct {
 	da      map[int]*spieler
 	leiter  int
 	neu     bool // ungespeicherte Aenderungen
-	fehl    map[string]*versuch
+	fehl    bremse
+	dick    bool // zu gross geworden, nimmt nichts mehr an
 	stopp   chan struct{}
 	datei   sync.Mutex
 }
@@ -84,11 +86,23 @@ func Neu(e Einstellungen) (*Server, error) {
 	if err := os.MkdirAll(filepath.Join(e.Ordner, "sicherung"), 0o700); err != nil {
 		return nil, err
 	}
-	s := &Server{e: e, mux: http.NewServeMux(), leute: map[string]any{}, da: map[int]*spieler{}, fehl: map[string]*versuch{}, stopp: make(chan struct{})}
+	s := &Server{e: e, mux: http.NewServeMux(), leute: map[string]any{}, da: map[int]*spieler{}, fehl: bremse{max: 8, dauer: 10 * time.Minute}, stopp: make(chan struct{})}
 	if err := s.laden(); err != nil {
 		return nil, err
 	}
-	index, err := fs.ReadFile(e.Dateien, "index.html")
+	seite, err := seiten(e.Dateien)
+	if err != nil {
+		return nil, err
+	}
+	s.mux.HandleFunc("/ws", s.verbinden)
+	s.mux.Handle("/", seite)
+	go s.takt()
+	return s, nil
+}
+
+// seiten liefert das Spiel aus und sagt ihm dabei, dass es von einem Server kommt.
+func seiten(spiel fs.FS) (http.Handler, error) {
+	index, err := fs.ReadFile(spiel, "index.html")
 	if err != nil {
 		return nil, err
 	}
@@ -97,9 +111,8 @@ func Neu(e Einstellungen) (*Server, error) {
 		return nil, errors.New("index.html passt nicht zum Server")
 	}
 	index = bytes.Replace(index, marke, append([]byte("<script>window.MEHRSPIELER=1</script>\n"), marke...), 1)
-	dateien := http.FileServerFS(e.Dateien)
-	s.mux.HandleFunc("/ws", s.verbinden)
-	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	dateien := http.FileServerFS(spiel)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		k := w.Header()
 		k.Set("Cache-Control", "no-cache")
 		k.Set("X-Content-Type-Options", "nosniff")
@@ -119,9 +132,7 @@ func Neu(e Einstellungen) (*Server, error) {
 			return
 		}
 		dateien.ServeHTTP(w, r)
-	})
-	go s.takt()
-	return s, nil
+	}), nil
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
@@ -188,6 +199,7 @@ func (s *Server) speichern() error {
 	l, err2 := json.Marshal(s.leute)
 	b, err3 := json.Marshal(ablage{1, s.nr, ende.Unix(), w, l})
 	s.neu = false
+	s.dick = len(b) > 6<<20 // eine echte Welt hat weit unter einem Megabyte
 	s.mu.Unlock()
 	if err := errors.Join(err1, err2, err3); err != nil {
 		return err
@@ -242,13 +254,7 @@ func (s *Server) takt() {
 			if err := s.speichern(); err != nil {
 				s.e.Log("Speichern ging nicht: " + err.Error())
 			}
-			s.mu.Lock()
-			for k, v := range s.fehl {
-				if time.Now().After(v.bis) {
-					delete(s.fehl, k)
-				}
-			}
-			s.mu.Unlock()
+			s.fehl.putze()
 		}
 	}
 }
@@ -272,15 +278,85 @@ type botschaft struct {
 }
 type j = map[string]any
 
-func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
+// herkunft nennt die Adresse des Besuchers.
+func herkunft(r *http.Request) string {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	if x := net.ParseIP(ip); x != nil && x.IsLoopback() { // hinter einem Webserver auf demselben Rechner nennt der die echte Adresse
 		if v := strings.Split(r.Header.Get("X-Forwarded-For"), ","); strings.TrimSpace(v[len(v)-1]) != "" {
 			ip = kurz(v[len(v)-1], 60)
 		}
 	}
+	return ip
+}
+
+// bremse zaehlt Fehlversuche je Adresse. Wer zu oft daneben liegt, wartet.
+type bremse struct {
+	mu    sync.Mutex
+	m     map[string]*versuch
+	max   int
+	dauer time.Duration
+}
+
+func (b *bremse) zu(ip string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	v := b.m[ip]
+	return v != nil && v.n >= b.max && time.Now().Before(v.bis)
+}
+
+func (b *bremse) mehr(ip string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.m == nil {
+		b.m = map[string]*versuch{}
+	}
+	v := b.m[ip]
+	if v == nil || time.Now().After(v.bis) {
+		v = &versuch{}
+		b.m[ip] = v
+	}
+	v.n++
+	v.bis = time.Now().Add(b.dauer)
+}
+
+func (b *bremse) vergiss(ip string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	delete(b.m, ip)
+}
+
+func (b *bremse) putze() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for k, v := range b.m {
+		if time.Now().After(v.bis) {
+			delete(b.m, k)
+		}
+	}
+}
+
+func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
+	empfange(w, r, false, func(ip, pass string) (*Server, func(), string) {
+		if s.fehl.zu(ip) {
+			return nil, nil, "warten"
+		}
+		if s.e.Passwort != "" && subtle.ConstantTimeCompare([]byte(pass), []byte(s.e.Passwort)) != 1 {
+			if pass == "" { // die erste Anfrage ohne Passwort ist kein Rateversuch
+				return nil, nil, "passwort"
+			}
+			s.fehl.mehr(ip)
+			return nil, nil, "falsch"
+		}
+		s.fehl.vergiss(ip)
+		return s, func() {}, ""
+	})
+}
+
+// empfange nimmt eine Verbindung an, liest die Begruessung und laesst waehle entscheiden, in welche Welt sie gehoert.
+func empfange(w http.ResponseWriter, r *http.Request, raum bool, waehle func(ip, pass string) (*Server, func(), string)) {
+	ip := herkunft(r)
 	var adr []string // wer am Rechner des Servers selbst spielt, bekommt die Adressen fuer seine Freunde genannt
-	if h, port, err := net.SplitHostPort(r.Host); err == nil && (h == "localhost" || h == "127.0.0.1") {
+	if h, port, err := net.SplitHostPort(r.Host); !raum && err == nil && (h == "localhost" || h == "127.0.0.1") {
 		adr = Adressen(port)
 	}
 	// Der Browser nennt die Herkunft der Seite. Fremde Seiten weist die Bibliothek ab.
@@ -297,38 +373,27 @@ func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nein := func(grund string) {
-		m, _ := json.Marshal(j{"t": "nein", "s": grund})
+		m, _ := json.Marshal(j{"t": "nein", "s": grund, "raum": raum})
 		k, f := context.WithTimeout(ctx, 5*time.Second)
 		defer f()
 		_ = c.Write(k, websocket.MessageText, m)
 		_ = c.Close(websocket.StatusPolicyViolation, "")
 	}
-	s.mu.Lock()
-	v := s.fehl[ip]
-	if v != nil && v.n >= 8 && time.Now().Before(v.bis) {
-		s.mu.Unlock()
-		nein("warten")
-		return
-	}
-	if s.e.Passwort != "" && subtle.ConstantTimeCompare([]byte(b.Pass), []byte(s.e.Passwort)) != 1 {
-		if b.Pass != "" { // die erste Anfrage ohne Passwort ist kein Rateversuch
-			if v == nil || time.Now().After(v.bis) {
-				v = &versuch{}
-				s.fehl[ip] = v
-			}
-			v.n++
-			v.bis = time.Now().Add(10 * time.Minute)
-		}
-		s.mu.Unlock()
-		if b.Pass != "" {
+	s, fertig, grund := waehle(ip, b.Pass)
+	if grund != "" {
+		if grund == "falsch" {
 			time.Sleep(700 * time.Millisecond)
-			nein("falsch")
-		} else {
-			nein("passwort")
 		}
+		nein(grund)
 		return
 	}
-	delete(s.fehl, ip)
+	defer fertig()
+	s.spiele(ctx, schluss, c, &b, nein, adr)
+}
+
+// spiele laeuft, solange ein Mitspieler da ist.
+func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *websocket.Conn, b *botschaft, nein func(string), adr []string) {
+	s.mu.Lock()
 	if len(s.da) >= s.e.Max {
 		s.mu.Unlock()
 		nein("voll")
@@ -359,7 +424,7 @@ func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
 	if s.welt != nil {
 		welt = s.welt
 	}
-	p.sende(j{"t": "will", "id": p.id, "welt": welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": int(weg), "max": s.e.Max, "adr": adr})
+	p.sende(j{"t": "will", "id": p.id, "welt": welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": int(weg), "max": s.e.Max, "adr": adr, "code": s.e.Code})
 	s.mu.Unlock()
 	c.SetReadLimit(8 << 20)
 
@@ -528,7 +593,7 @@ func (s *Server) nimm(p *spieler, b *botschaft) {
 	switch b.T {
 	case "neu": // die erste Welt auf diesem Server
 		if s.welt != nil {
-			p.sende(j{"t": "will", "id": p.id, "welt": s.welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": 0, "max": s.e.Max})
+			p.sende(j{"t": "will", "id": p.id, "welt": s.welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": 0, "max": s.e.Max, "code": s.e.Code})
 			return
 		}
 		var v any
@@ -546,7 +611,7 @@ func (s *Server) nimm(p *spieler, b *botschaft) {
 		p.sende(j{"t": "angelegt"})
 		for _, q := range s.da {
 			if q != p {
-				q.sende(j{"t": "will", "id": q.id, "welt": s.welt, "ich": s.leute[q.ich], "leute": s.liste(), "leiter": s.leiter, "weg": 0, "max": s.e.Max})
+				q.sende(j{"t": "will", "id": q.id, "welt": s.welt, "ich": s.leute[q.ich], "leute": s.liste(), "leiter": s.leiter, "weg": 0, "max": s.e.Max, "code": s.e.Code})
 			}
 		}
 	case "da": // Name und Aussehen, danach gehoert man dazu
@@ -572,7 +637,7 @@ func (s *Server) nimm(p *spieler, b *botschaft) {
 		p.sicht = b.V
 		s.melde()
 	case "op":
-		if s.welt == nil || !p.da || len(b.O) > 20000 {
+		if s.welt == nil || !p.da || s.dick || len(b.O) > 20000 {
 			return
 		}
 		aus := make([][]any, 0, len(b.O))
@@ -607,10 +672,10 @@ func (s *Server) nimm(p *spieler, b *botschaft) {
 		}
 	case "ich":
 		var v any
-		if len(b.D) > 256<<10 || json.Unmarshal(b.D, &v) != nil {
+		if len(b.D) > 64<<10 || s.dick || json.Unmarshal(b.D, &v) != nil {
 			return
 		}
-		if w, ok := rein(v, 0); ok && (s.leute[p.ich] != nil || len(s.leute) < 1000) {
+		if w, ok := rein(v, 0); ok && (s.leute[p.ich] != nil || len(s.leute) < 200) {
 			s.leute[p.ich], s.neu = packe(w), true
 		}
 	case "chat":

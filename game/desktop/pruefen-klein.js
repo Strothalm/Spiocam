@@ -2,8 +2,12 @@
 (async () => {
   const zz = m => new Promise(r => setTimeout(r, m)); window.onerror = m => { _notiz('FEHLER ' + m); };
   // Beim ersten Start geht es danach auf den eigenen Server und wieder zurueck
-  if (window.MEHRSPIELER) { for (let i = 0; i < 80 && Netz.stand() !== 'bereit'; i++) await zz(100); UI.kit.A['n-figur'](); await zz(300); UI.kit.A['m-go'](); for (let i = 0; i < 80 && !Netz.laeuft(); i++) await zz(100); await zz(2500); _notiz(`Mehrspieler ${Netz.laeuft() ? 'laeuft' : 'FEHLER ' + Netz.stand()} ${location.origin} Spieler ${Netz.leute.size} Leiter ${Netz.leiter()}`); return window.demiurge.heim(); }
-  if (localStorage.getItem('probe') === '1') { localStorage.setItem('probe', '2'); _notiz('wieder daheim'); return _notiz('fertig'); }
+  if (window.MEHRSPIELER) { for (let i = 0; i < 80 && Netz.stand() !== 'bereit'; i++) await zz(100); const alt = !Netz.frei(); UI.kit.A['n-figur'](); await zz(300); UI.kit.A['m-go'](); for (let i = 0; i < 80 && !Netz.laeuft(); i++) await zz(100); await zz(2500); _notiz(`Mehrspieler ${Netz.laeuft() ? 'laeuft' : 'FEHLER ' + Netz.stand()} ${location.origin} Spieler ${Netz.leute.size} Leiter ${Netz.leiter()}${Netz.code() ? ` mit Code (${Netz.code().length} Zeichen), Welt ${alt ? 'wiedergefunden' : 'neu'}` : ''}`); return window.demiurge.heim(); }
+  // Danach mit Code: falscher Code, Spiel erstellen, verlassen und ueber den gemerkten Code zurueck
+  const probe = localStorage.getItem('probe'), A = UI.kit.A;
+  if (probe === '1') { localStorage.setItem('probe', '2'); _notiz('wieder daheim'); const h = Menu.runde; let r = null; window.demiurge.runde('ZZZZZZ'); for (let i = 0; i < 100 && !r; i++) { await zz(100); if (/gibt es nicht|doesn.t exist/.test(document.querySelector('#start').textContent)) r = 1; } _notiz('Falscher Code ' + (r ? 'gemeldet' : 'FEHLER nicht gemeldet')); return A['r-neu'](); }
+  if (probe === '2') { localStorage.setItem('probe', '3'); const c = Opt.get('runden'); if (c.length !== 1) return _notiz('FEHLER kein Code gemerkt'); return A['r-alt'](c[0]); }
+  if (probe === '3') { localStorage.setItem('probe', '4'); return _notiz('fertig'); }
   const voll = Slots.all().filter(Boolean);
   _notiz(JSON.stringify({ ort: location.href, staende: voll.length, spielzeit: voll[0] && Math.round(voll[0].time), breite: innerWidth, hoehe: innerHeight, erweiterungen: Addons.all().map(a => a.name + (a.fehler || '')), schrift: document.fonts.size }));
   if (!voll.length) { [...document.querySelectorAll('button')].find(b => /Neues Spiel|New game/.test(b.textContent)).click(); await zz(400); UI.kit.A['m-go'](); await zz(6000); G.res.holz = 4321; }

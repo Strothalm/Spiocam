@@ -15,11 +15,11 @@ import (
 	"github.com/coder/websocket"
 )
 
-var seiten = fstest.MapFS{"index.html": {Data: []byte(`<html><script src="addons/liste.js"></script>`)}, "js/game.js": {Data: []byte("1")}}
+var seiten_ = fstest.MapFS{"index.html": {Data: []byte(`<html><script src="addons/liste.js"></script>`)}, "js/game.js": {Data: []byte("1")}}
 
 func auf(t *testing.T, pass string) (*Server, *httptest.Server) {
 	t.Helper()
-	s, err := Neu(Einstellungen{Dateien: seiten, Ordner: t.TempDir(), Passwort: pass, Max: 2})
+	s, err := Neu(Einstellungen{Dateien: seiten_, Ordner: t.TempDir(), Passwort: pass, Max: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestAendern(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(s.e.Ordner, "welt.json")); err != nil {
 		t.Fatal(err)
 	}
-	z, err := Neu(Einstellungen{Dateien: seiten, Ordner: s.e.Ordner})
+	z, err := Neu(Einstellungen{Dateien: seiten_, Ordner: s.e.Ordner})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,5 +182,84 @@ func TestVollUndFremd(t *testing.T) {
 		if r.StatusCode != c {
 			t.Errorf("%s: %d", p, r.StatusCode)
 		}
+	}
+}
+
+func TestRunden(t *testing.T) {
+	d := t.TempDir()
+	_ = os.WriteFile(filepath.Join(d, "welt.json"), []byte(`{"v":1,"nr":3,"ende":0,"welt":`+welt+`,"leute":{}}`), 0o600)
+	_ = os.WriteFile(filepath.Join(d, "passwort.txt"), []byte("ab3cd-ef4gh\n"), 0o600)
+	r, err := NeuRaeume(Einstellungen{Dateien: seiten_, Ordner: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := httptest.NewServer(r)
+	defer h.Close()
+	neu := func(kopf string) (int, string) {
+		q, _ := http.NewRequest("POST", h.URL+"/runde", nil)
+		if kopf != "" {
+			q.Header.Set("X-Demiurge", kopf)
+		}
+		a, err := http.DefaultClient.Do(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer a.Body.Close()
+		var m map[string]string
+		_ = json.NewDecoder(a.Body).Decode(&m)
+		return a.StatusCode, m["code"]
+	}
+	if n, _ := neu(""); n != 403 {
+		t.Error("fremde Seite legt Runden an", n)
+	}
+	_, c1 := neu("1")
+	_, c2 := neu("1")
+	if len(c1) != 6 || c1 == c2 {
+		t.Fatal(c1, c2)
+	}
+	x := rein_(t, h, c1, a)
+	if v := x.hoert("will"); v["code"] != c1 || v["welt"] != nil {
+		t.Error(v)
+	}
+	x.sag(`{"t":"neu","welt":` + welt + `}`)
+	x.hoert("angelegt")
+	x.sag(`{"t":"da","n":"A","h":"0","k":"erde"}`)
+	y := rein_(t, h, strings.ToLower(c1[:3])+" - "+c1[3:], b) // so wie man ihn eben eintippt
+	if v := y.hoert("will"); v["welt"] == nil {
+		t.Error("nicht dieselbe Welt")
+	}
+	if v := rein_(t, h, c2, b).hoert("will"); v["welt"] != nil {
+		t.Error("Runden vermischen sich")
+	}
+	if v := rein_(t, h, "ab3cd-ef4gh", b).hoert("will"); v["welt"] == nil {
+		t.Error("alte Welt ist weg")
+	}
+	for _, p := range []string{"../runden/AB", "runden", "ZZZZZZ", "%2e%2e"} {
+		if v := rein_(t, h, p, b).hoert("nein"); v["s"] != "falsch" {
+			t.Error(p, v)
+		}
+	}
+	x.c.CloseNow()
+	y.c.CloseNow()
+	time.Sleep(200 * time.Millisecond)
+	r.raeumAuf(0, 0) // alles leer: Runde 1 bleibt gespeichert, die nie begonnene Runde 2 darf weg
+	if v := rein_(t, h, c1, a).hoert("will"); v["welt"] == nil {
+		t.Error("Welt nach dem Schliessen verloren")
+	}
+	q, _ := http.Get(h.URL + "/runde?code=" + c1)
+	if q.StatusCode != 200 {
+		t.Error(q.StatusCode)
+	}
+	n := 0
+	for range 14 {
+		if s, _ := neu("1"); s == 429 {
+			n++
+		}
+	}
+	if n == 0 {
+		t.Error("Anlegen wird nicht gebremst")
+	}
+	if err := r.Schluss(); err != nil {
+		t.Error(err)
 	}
 }

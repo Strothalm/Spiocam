@@ -4,7 +4,7 @@
    Reihenfolge fest. Wirtschaft, Zeit und Zufallsereignisse rechnet immer nur einer, der Leiter. Tiere und Gegner fuehrt der, bei dem
    sie entstanden sind (m.ow leer); bei den anderen laufen sie als Abbild mit (m.ow = Kennung). */
 const Netz = (() => {
-  const an = !!window.MEHRSPIELER, leute = new Map(); let ws = null, id = 0, leiter = 0, base = null, srv = null, lauf = 0, unterwegs = new Map(), stand = '', grund = '', welt = null, eigen = null, weg = 0, spielt = false, getrennt = false, zu = false, schlange = [], ichT = 0, langsam = 0, wartK = '', zaehl = 0, passwort = '', auf = null, chat = [], adr = [];
+  const an = !!window.MEHRSPIELER, leute = new Map(); let ws = null, id = 0, leiter = 0, base = null, srv = null, lauf = 0, unterwegs = new Map(), stand = '', grund = '', welt = null, eigen = null, weg = 0, spielt = false, getrennt = false, zu = false, schlange = [], ichT = 0, langsam = 0, wartK = '', zaehl = 0, passwort = '', auf = null, chat = [], adr = [], code = '', raum = false, gezeigt = false;
   const klon = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v)), ichLeiter = () => !an || leiter === id;
   let marke = ''; try { marke = localStorage.getItem('demiurge.ich') || ''; } catch (e) { /* ohne Speicher gilt sie bis zum Schliessen */ }
   if (an && marke.length < 16) { marke = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem('demiurge.ich', marke); } catch (e) { /* siehe oben */ } }
@@ -126,15 +126,17 @@ const Netz = (() => {
   }
   function spaeter() { if (zu) return; if (spielt) { getrennt = true; banner(); } else if (stand !== 'fragt') { stand = 'weg'; Menu.neu(); } auf = setTimeout(verbinde, 2000); }
   function banner() { let b = document.getElementById('netzweg'); if (!getrennt) return b && b.remove(); if (!b) { b = document.createElement('div'); b.id = 'netzweg'; b.innerHTML = '<div class="mbox"><div class="body"><p></p></div></div>'; UI.kit.root.append(b); } if (!b.querySelector('button') && window.demiurge && window.demiurge.heim) { const k = document.createElement('button'); k.textContent = tr('Zurück zum Einzelspieler'); k.onclick = () => window.demiurge.heim(); b.querySelector('.body').append(k); } b.querySelector('p').textContent = tr(grund || 'Verbindung verloren. Ich versuche es gleich wieder.'); }
-  const GRUND = { passwort: '', falsch: 'Das Passwort stimmt nicht.', warten: 'Zu viele falsche Versuche. Warte bitte zehn Minuten.', voll: 'Der Server ist voll.', doppelt: 'Du spielst schon in einem anderen Fenster weiter.', welt: 'Mit diesem Spielstand kann der Server nichts anfangen.', kennung: 'Der Browser speichert nichts für diese Seite. Ohne das geht es nicht.' };
+  const GRUND = { passwort: '', falsch: 'Das Passwort stimmt nicht.', warten: 'Zu viele falsche Versuche. Warte bitte zehn Minuten.', voll: 'Der Server ist voll.', doppelt: 'Du spielst schon in einem anderen Fenster weiter.', welt: 'Mit diesem Spielstand kann der Server nichts anfangen.', kaputt: 'Dieses Spiel lässt sich gerade nicht öffnen.', kennung: 'Der Browser speichert nichts für diese Seite. Ohne das geht es nicht.' };
   const SAGT = {
-    nein: m => { grund = GRUND[m.s] || ''; if (m.s === 'voll' && !spielt) { stand = 'weg'; return Menu.neu(); } zu = true; if (m.s === 'passwort' || m.s === 'falsch' || m.s === 'warten') { stand = 'fragt'; if (spielt) { getrennt = true; banner(); } else Menu.neu(); } else { stand = 'ende'; if (spielt) { getrennt = true; banner(); } else Menu.neu(); } },
-    will: m => { id = m.id; welt = m.welt; if (m.ich) eigen = m.ich; weg = m.weg; if (m.adr) adr = m.adr; grund = ''; try { sessionStorage.setItem('demiurge.pass', passwort); } catch (e) { /* egal */ } leuteNeu(m.leute, m.leiter); stand = 'bereit'; if (spielt) { sichere(); getrennt = false; banner(); if (welt) lade(true); else { spielt = false; Menu.title(); } } else if (started && welt) lade(); else Menu.neu(); },
+    nein: m => { raum = !!m.raum; grund = raum && m.s === 'falsch' ? 'Diesen Code gibt es nicht. Schau noch mal genau hin.' : GRUND[m.s] || ''; if (m.s === 'voll' && !spielt) { stand = 'weg'; return Menu.neu(); } zu = true; if (m.s === 'passwort' || m.s === 'falsch' || m.s === 'warten') { stand = 'fragt'; if (spielt) { getrennt = true; banner(); } else Menu.neu(); } else { stand = 'ende'; if (spielt) { getrennt = true; banner(); } else Menu.neu(); } },
+    will: m => { id = m.id; welt = m.welt; if (m.ich) eigen = m.ich; weg = m.weg; if (m.adr) adr = m.adr; code = m.code || ''; raum = !!code; grund = ''; try { sessionStorage.setItem('demiurge.pass', passwort); } catch (e) { /* egal */ } leuteNeu(m.leute, m.leiter); stand = 'bereit'; if (spielt) { sichere(); getrennt = false; banner(); if (welt) lade(true); else { spielt = false; Menu.title(); } } else if (started && welt) lade(); else Menu.neu(); },
     angelegt: () => { srv = klon(base); mitspielen(); }, op: m => { if (!spielt) { if (welt) for (const [p, v] of m.o) setz(welt, p, v, v === undefined); return; } if (srv) uebernimm(m); },
     leute: m => { const vor = [...leute.values()]; leuteNeu(m.l, m.leiter); if (spielt) for (const q of vor) if (!leute.has(q.id) && q.id !== id) zeile(0, tr('{N} ist gegangen').replace('{N}', q.n)); if (!spielt) Menu.neu(); },
     kommt: m => { if (spielt) { zeile(0, tr('{N} ist da').replace('{N}', m.n)); snd('good'); } }, chat: m => { zeile(m.n, m.s); snd('talk'); },
     pos: m => { const q = leute.get(m.von); if (q && spielt) { const k = q.k; if (m.d.k === k) posVon(q, m.d); } }, ev: m => { const q = leute.get(m.von), f = HOERT[m.d && m.d.a]; if (q && f && spielt && M) try { f(m.d, q); } catch (e) { console.error('Ereignis', m.d.a, e); } },
   };
+
+  const schreib = c => /^[A-Z0-9]{6}$/.test(c) ? c.slice(0, 3) + '-' + c.slice(3) : c;
 
   /* ---------- Welt betreten ---------- */
   const persoenlich = () => ({ name: G.name, hair: G.hair, px: Math.round(M === EARTH ? P.x : G.px || 0), py: Math.round(M === EARTH ? P.y : G.py || 0), tu: G.tu, lk: G.lk, play: Math.round(G.play || 0), told: G.gt.told, films: G.gt.films, st: G.sea.told });
@@ -143,7 +145,7 @@ const Netz = (() => {
   function lade(wieder) {   // Welt vom Server oeffnen
     unterwegs.clear(); neu.clear(); M = null; srv = klon(welt); base = klon(welt); const g = mische(klon(welt)); welt = null; spielt = false; UI.begin(g, false); mitspielen(); if (!wieder) UI.toast(tr('Willkommen in {S}').replace('{S}', G.town), 'home');
   }
-  function mitspielen() { spielt = true; alteQ = G.q; stand = 'spielt'; M.nk = karteVon(M); wartK = M.nk; los({ t: 'da', n: G.name, h: String(G.hair), k: M.nk }); los({ t: 'ich', d: persoenlich() }); if (document.hidden) los({ t: 'sicht', v: false }); UI.netz(); }
+  function mitspielen() { spielt = true; alteQ = G.q; stand = 'spielt'; M.nk = karteVon(M); wartK = M.nk; los({ t: 'da', n: G.name, h: String(G.hair), k: M.nk }); los({ t: 'ich', d: persoenlich() }); if (document.hidden) los({ t: 'sicht', v: false }); UI.netz(); if (code && !gezeigt) { gezeigt = true; zeile(0, tr('Code für deine Freunde') + ': ' + schreib(code)); } }
   function neueWelt(g, frisch) { UI.begin(g, frisch); G.nid = Math.max(G.nid, 5e5 + id * 1e5); G.gt.sqN = Math.max(G.gt.sqN || 1, id * 1000); G.req.forEach((q, i) => { q.id = q.id || i + 1; }); base = klon(G); los({ t: 'neu', welt: base }); }
   function beitreten(n, h) { eigen = { ...(eigen || {}), name: n, hair: h }; lade(); }
 
@@ -162,7 +164,7 @@ const Netz = (() => {
     let vor = performance.now(); setInterval(() => { const t = performance.now(), el = Math.min(600, (t - vor) / 1000); vor = t; if (!spielt || getrennt || !document.hidden || leiter !== id) return; G.time += el; for (let r = el; r > 0; r -= 10) economy(Math.min(10, r)); Season.tick(el); Wander.tick(el); if (neu.size) nachher(); }, 1000);   // Fenster verdeckt und sonst niemand da: die Wirtschaft laeuft weiter
   }
   return {
-    an, id: () => id, leiter: ichLeiter, verbinde, ich: () => { if (spielt) los({ t: 'ich', d: persoenlich() }); }, laeuft: () => spielt && !getrennt, takt, betrete, wartet, wirt, hier, ort, ziel, geist, treffer, tot, knotenWeg, truhe, schuss, ev, sag, wo, zu: zu_, leute, verlauf, adressen: () => adr.length ? adr : [location.origin], pass: () => passwort,
+    an, id: () => id, leiter: ichLeiter, verbinde, ich: () => { if (spielt) los({ t: 'ich', d: persoenlich() }); }, laeuft: () => spielt && !getrennt, takt, betrete, wartet, wirt, hier, ort, ziel, geist, treffer, tot, knotenWeg, truhe, schuss, ev, sag, wo, zu: zu_, leute, verlauf, adressen: () => adr.length ? adr : [location.origin], pass: () => passwort, code: () => schreib(code), raum: () => raum,
     stand: () => stand, grund: () => grund, frei: () => stand === 'bereit' && !welt, eigen: () => eigen, neueWelt, beitreten, passwort: p => { passwort = p; zu = false; verbinde(); }, nochmal: () => { zu = false; grund = ''; verbinde(); }, farbe: i => ['#ffd45c', '#8fe0d0', '#f7a08a', '#b9e06a', '#d8a8ff', '#ffb35c', '#9cc8ff', '#ff9cc0'][i % 8],
     test: () => ({ base, srv, G, unterwegs: unterwegs.size, leiter, id }),
   };

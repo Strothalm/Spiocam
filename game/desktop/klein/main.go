@@ -48,6 +48,9 @@ var lader []byte
 // Beim Bauen gesetzt: -X main.entwickler=1
 var entwickler = ""
 
+// Server fuer Spiele mit Code, zum Beispiel http://spiel.example.de:7777. Beim Bauen gesetzt (DEMIURGE_VERMITTLUNG), steht nicht im Quelltext.
+var vermittlung = ""
+
 const host = "demiurge.example"
 
 var (
@@ -335,6 +338,36 @@ func besuche(u string) {
 	})
 }
 
+// runde legt beim Server ein neues Spiel an (ohne Code) oder fragt, ob es den Code gibt. Die Antwort geht an Menu.runde.
+func runde(code string) {
+	aus := map[string]string{"fehler": "weg"}
+	c := http.Client{Timeout: 8 * time.Second}
+	q, err := http.NewRequest(http.MethodPost, vermittlung+"/runde", nil)
+	if code != "" {
+		q, err = http.NewRequest(http.MethodGet, vermittlung+"/runde?code="+url.QueryEscape(code), nil)
+	}
+	if err == nil {
+		q.Header.Set("X-Demiurge", "1")
+		var r *http.Response
+		if r, err = c.Do(q); err == nil {
+			var m map[string]string
+			if err = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&m); err == nil {
+				aus = map[string]string{"code": m["code"], "fehler": m["fehler"], "url": vermittlung + "/"}
+			}
+			r.Body.Close()
+		}
+	}
+	if err != nil {
+		notiz("Runde:", err)
+	}
+	b, _ := json.Marshal(aus)
+	ansicht.Dispatch(func() {
+		if !zu {
+			ansicht.Eval(`if(location.host==="` + host + `")Menu.runde(` + string(b) + `)`)
+		}
+	})
+}
+
 func fuelle(h, dc uintptr) {
 	var r [4]int32
 	ruf("GetClientRect", h, uintptr(unsafe.Pointer(&r)))
@@ -475,9 +508,22 @@ func main() {
 			go besuche(u)
 		}
 	})
+	_ = ansicht.Bind("_runde", func(m, c string) {
+		if m == marke && vermittlung != "" {
+			go runde(c)
+		}
+	})
 	heim := "https://" + host + "/" + seite + "?v=" + filepath.Base(ordner)
 	j, _ := json.Marshal(liste)
-	ansicht.Init(`if(location.host==="` + host + `"){window.demiurge={get addons(){return[...(window.ADDON_LIST||[]),...` + string(j) + `]},quit:()=>_ende(),ready:()=>_bereit(),netz:()=>_netz("` + marke + `"),besuch:u=>_besuch("` + marke + `",u)}}else if(/^https?:$/.test(location.protocol))window.demiurge={quit:()=>_ende(),ready:()=>_bereit(),heim:()=>{location.href="` + heim + `"}};if(/^https?:$/.test(location.protocol)){addEventListener("keydown",e=>{if(e.key==="F11"||(e.altKey&&e.key==="Enter")){e.preventDefault();e.stopPropagation();_voll()}else if(e.key==="F5"||(e.ctrlKey&&/^[rpfgjuso+\-0]$/i.test(e.key)))e.preventDefault()},true);addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})}`)
+	if v := os.Getenv("DEMIURGE_VERMITTLUNG"); v != "" {
+		vermittlung = v
+	}
+	vermittlung = strings.TrimRight(vermittlung, "/")
+	mitRunde := ""
+	if vermittlung != "" {
+		mitRunde = `,runde:c=>_runde("` + marke + `",c)`
+	}
+	ansicht.Init(`if(location.host==="` + host + `"){window.demiurge={get addons(){return[...(window.ADDON_LIST||[]),...` + string(j) + `]},quit:()=>_ende(),ready:()=>_bereit(),netz:()=>_netz("` + marke + `"),besuch:u=>_besuch("` + marke + `",u)` + mitRunde + `}}else if(/^https?:$/.test(location.protocol))window.demiurge={quit:()=>_ende(),ready:()=>_bereit(),heim:()=>{location.href="` + heim + `"}};if(/^https?:$/.test(location.protocol)){addEventListener("keydown",e=>{if(e.key==="F11"||(e.altKey&&e.key==="Enter")){e.preventDefault();e.stopPropagation();_voll()}else if(e.key==="F5"||(e.ctrlKey&&/^[rpfgjuso+\-0]$/i.test(e.key)))e.preventDefault()},true);addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})}`)
 	// Fester Name statt Dateipfad: So bleiben Spielstaende auch nach einem Update erhalten.
 	feld := reflect.ValueOf(ansicht).Elem().FieldByName("browser")
 	kern, ok := reflect.NewAt(feld.Type(), unsafe.Pointer(feld.UnsafeAddr())).Elem().Interface().(*edge.Chromium)
