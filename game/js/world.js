@@ -57,8 +57,8 @@ function genEarth(seed) {
   return m;
 }
 
-function genCave(seed, depth, salz = Math.random() * 1e9 | 0) {   // salz: im Mehrspieler fuer alle gleich
-  const W = 56, D = DEPTH[depth], m = blank('hoehle', W, W, 7), r = rng(seed * 31 + depth * 977 + salz);
+function genCave(seed, depth, id) {   // id: Nummer der Hoehle. Dieselbe Hoehle sieht immer gleich aus, und ihre Truhen bleiben offen
+  const W = 56, D = DEPTH[depth], m = blank('hoehle', W, W, 7), r = rng(seed * 31 + depth * 977 + strHash(id + '.' + depth));
   let a = new Uint8Array(W * W); for (let i = 0; i < a.length; i++) a[i] = r() < .46 ? 1 : 0;
   for (let s = 0; s < 4; s++) { const b = new Uint8Array(W * W); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { let n = 0; for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) { const X = x + w, Y = y + q; n += X < 0 || Y < 0 || X >= W || Y >= W ? 1 : a[Y * W + X]; } b[y * W + x] = n > 4 ? 1 : 0; } a = b; }
   const sx = 28, sy = 28; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (Math.hypot(x, y) < 3.6) a[(sy + y) * W + sx + x] = 0;
@@ -72,7 +72,7 @@ function genCave(seed, depth, salz = Math.random() * 1e9 | 0) {   // salz: im Me
   const free = () => { for (;;) { const x = 4 + r() * (W - 8) | 0, y = 4 + r() * (W - 8) | 0, i = y * W + x; if (!a[i] && !m.o[i] && Math.hypot(x - sx, y - sy) > 9) return [x, y]; } };
   m.f.push({ t: 'up', x: sx * 16 + 8, y: sy * 16 + 12 });
   if (depth < DEPTH.length - 1) { const [x, y] = free(); m.f.push({ t: 'down', x: x * 16 + 8, y: y * 16 + 15 }); }
-  for (let i = 0; i < 3; i++) { const [x, y] = free(); m.f.push({ t: 'chest', x: x * 16 + 8, y: y * 16 + 14, id: null }); }
+  for (let i = 0; i < 3; i++) { const [x, y] = free(); m.f.push({ t: 'chest', x: x * 16 + 8, y: y * 16 + 14, id: `h${id}.${depth}.${i}` }); }
   const kinds = [['maus', 'schleim'], ['schleim', 'maus'], ['schleim', 'spinne'], ['spinne', 'golem'], ['maus', 'spinne'], ['golem', 'schleim'], ['golem', 'spinne'], ['alien', 'golem']][depth - 1];
   for (let i = 0; i < 11; i++) { const [x, y] = free(); m.mobs.push(mkMob(kinds[i % 3 ? 0 : 1], x * 16 + 8, y * 16 + 8, D.lv)); }
   m.lv = D.lv; m.depth = depth; m.tier = D.tier; m.sx = sx * 16 + 8; m.sy = (sy + 1) * 16 + 8; m.dark = .93; m.res = bag[0]; m.name = D.n + ' · Ebene ' + depth;
@@ -87,7 +87,7 @@ function genPlanet(seed, d) {
     if (v > .55 && p < .22) k = n(x / 5 + 40, y / 5) > .52 ? D.res[1] : D.res[0]; else if (p < .05) k = 'mstein'; else if (p < .063) k = d === 'exo' ? 'platin' : 'titan'; else if (p < .066) k = 'rune';
     if (k) m.o[i] = mkNode(k); }
   m.f.push({ t: D.via === 'tor' ? 'gate' : 'rocket', k: d, x: c * 16 + 8, y: c * 16 + 8 }); let t = 0;
-  while (t < 5) { const x = r() * W | 0, y = r() * W | 0, i = y * W + x; if (ok[i] && !m.o[i] && Math.hypot(x - c, y - c) > 12) { m.f.push({ t: 'chest', x: x * 16 + 8, y: y * 16 + 14, id: null }); t++; } }
+  while (t < 5) { const x = r() * W | 0, y = r() * W | 0, i = y * W + x; if (ok[i] && !m.o[i] && Math.hypot(x - c, y - c) > 12) { m.f.push({ t: 'chest', x: x * 16 + 8, y: y * 16 + 14, id: `p${d}.${t}` }); t++; } }
   for (let i = 0; i < 14;) { const x = r() * W | 0, y = r() * W | 0; if (ok[y * W + x] && Math.hypot(x - c, y - c) > 10) { m.mobs.push(mkMob(i % 3 ? 'alien' : 'golem', x * 16 + 8, y * 16 + 8, D.lv)); i++; } }
   m.lv = D.lv; m.sx = c * 16 + 8; m.sy = c * 16 + 26; m.res = D.res[0]; m.name = D.n; m.dark = d === 'exo' ? .25 : d === 'astro' ? .3 : 0;
   return m;

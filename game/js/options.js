@@ -1,7 +1,7 @@
 'use strict';
 /* Einstellungen (gelten fuer alle Spielstaende) und Klang mit eigener, laufend erzeugter Musik. */
 const Opt = (() => {
-  const DEF = { lang: 'de', vol: 70, mus: 45, sfx: 70, amb: 50, voice: 1, spr: 85, vname: '', mute: 0, gfx: 'auto', fps: 0, weather: 1, ui: 100, raids: 1, shake: 1, films: 1, tut: 1, off: [], server: '', runden: [] }, KEY_ = 'demiurge.opt'; let o = { ...DEF }; const cb = [];
+  const DEF = { lang: 'de', vol: 70, mus: 45, sfx: 70, amb: 50, voice: 1, spr: 85, mute: 0, gfx: 'auto', fps: 0, weather: 1, ui: 100, raids: 1, shake: 1, films: 1, tut: 1, off: [], server: '', runden: [] }, KEY_ = 'demiurge.opt'; let o = { ...DEF }; const cb = [];
   try { o = { ...o, ...JSON.parse(localStorage.getItem(KEY_) || '{}') }; } catch (e) { /* Standardwerte */ }
   if (!localStorageOk() || !localStorage.getItem(KEY_)) o.lang = /^de/i.test(navigator.language || 'de') ? 'de' : 'en';
   function localStorageOk() { try { localStorage.getItem(KEY_); return true; } catch (e) { return false; } }
@@ -10,12 +10,12 @@ const Opt = (() => {
 })();
 
 const Sound = (() => {
-  let AC = null, master, mus, sfx, amb, verb, noiseB = null, next = 0, step = 0, mode = '', song = null, timer = 0, windG = null, last = {}, leise = false;
+  let AC = null, master, mus, sfx, amb, vox, verb, noiseB = null, next = 0, step = 0, mode = '', song = null, timer = 0, windG = null, last = {}, leise = false;
   const lv = k => Math.pow(Opt.get(k) / 100, 1.6);
-  function levels() { if (!AC) return; const t = AC.currentTime; master.gain.setTargetAtTime(Opt.get('mute') || document.hidden ? 0 : lv('vol') * 1.3, t, .05); mus.gain.setTargetAtTime(lv('mus') * (leise ? .38 : .9), t, leise ? .15 : .5); sfx.gain.setTargetAtTime(lv('sfx') * 1.5, t, .05); amb.gain.setTargetAtTime(lv('amb'), t, .1); }
+  function levels() { if (!AC) return; const t = AC.currentTime; master.gain.setTargetAtTime(Opt.get('mute') || document.hidden ? 0 : lv('vol') * 1.3, t, .05); mus.gain.setTargetAtTime(lv('mus') * (leise ? .38 : .9), t, leise ? .15 : .5); sfx.gain.setTargetAtTime(lv('sfx') * 1.5, t, .05); vox.gain.setTargetAtTime(lv('spr') * 1.7, t, .05); amb.gain.setTargetAtTime(lv('amb'), t, .1); }
   function wake() {
     if (AC) { if (AC.state === 'suspended') AC.resume(); return true; } const K = window.AudioContext || window.webkitAudioContext; if (!K) return false;
-    try { AC = new K(); } catch (e) { return false; } const G_ = v => { const g = AC.createGain(); g.gain.value = v; return g; }, comp = AC.createDynamicsCompressor(); master = G_(0); mus = G_(0); sfx = G_(0); amb = G_(0); comp.connect(AC.destination); master.connect(comp);
+    try { AC = new K(); } catch (e) { return false; } const G_ = v => { const g = AC.createGain(); g.gain.value = v; return g; }, comp = AC.createDynamicsCompressor(); master = G_(0); mus = G_(0); sfx = G_(0); amb = G_(0); vox = G_(0); vox.connect(master); comp.connect(AC.destination); master.connect(comp);
     noiseB = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); { const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     verb = AC.createConvolver(); { const n = AC.sampleRate * 1.8 | 0, b = AC.createBuffer(2, n, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); } verb.buffer = b; } const wet = G_(.32); mus.connect(master); mus.connect(verb); verb.connect(wet).connect(master); sfx.connect(master); amb.connect(master);
     { const s = AC.createBufferSource(), f = AC.createBiquadFilter(); s.buffer = noiseB; s.loop = true; f.type = 'lowpass'; f.frequency.value = 340; windG = G_(0); s.connect(f).connect(windG).connect(amb); s.start(); }
@@ -69,6 +69,8 @@ const Sound = (() => {
   }
   Opt.on(levels); document.addEventListener('visibilitychange', levels); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => wake(), { passive: true });
   const duck = an => { leise = an; levels(); };
-  return { play, tick, duck, mode: () => mode, state: () => AC && AC.state };
+  // Sprachaufnahme abspielen. ok() sagt nach dem Entpacken, ob sie noch gebraucht wird
+  async function sprich(daten, ok) { if (!wake()) return null; const b = await AC.decodeAudioData(daten); if (!ok()) return null; const q = AC.createBufferSource(); q.buffer = b; q.connect(vox); q.start(); return q; }
+  return { play, tick, sprich, duck, mode: () => mode, state: () => AC && AC.state };
 })();
 const snd = (k, a) => Sound.play(k, a);

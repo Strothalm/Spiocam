@@ -39,6 +39,7 @@ type spieler struct {
 	id, eintritt      int
 	n, h, karte, ich  string
 	sicht, da         bool
+	fertig            bool // hat in der Lobby Name und Aussehen abgegeben
 	aus               chan []byte
 	schluss           context.CancelFunc
 	konto             float64
@@ -57,7 +58,9 @@ type Server struct {
 	ende    time.Time // seit wann niemand mehr da ist
 	da      map[int]*spieler
 	leiter  int
-	neu     bool // ungespeicherte Aenderungen
+	start   int       // dieser Mitspieler legt gerade die Welt an
+	seit    time.Time // seit wann
+	neu     bool      // ungespeicherte Aenderungen
 	fehl    bremse
 	dick    bool // zu gross geworden, nimmt nichts mehr an
 	stopp   chan struct{}
@@ -424,7 +427,8 @@ func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *webs
 	if s.welt != nil {
 		welt = s.welt
 	}
-	p.sende(j{"t": "will", "id": p.id, "welt": welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": int(weg), "max": s.e.Max, "adr": adr, "code": s.e.Code})
+	p.sende(j{"t": "will", "id": p.id, "welt": welt, "ich": s.leute[p.ich], "leute": s.liste(), "lobby": s.lobby(), "leiter": s.leiter, "weg": int(weg), "max": s.e.Max, "adr": adr, "code": s.e.Code})
+	s.melde()
 	s.mu.Unlock()
 	c.SetReadLimit(8 << 20)
 
@@ -481,7 +485,7 @@ func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *webs
 	}
 	s.neu = true
 	s.waehle()
-	s.alle(j{"t": "leute", "l": s.liste(), "leiter": s.leiter}, 0)
+	s.alle(j{"t": "leute", "l": s.liste(), "lobby": s.lobby(), "leiter": s.leiter}, 0)
 	leer := len(s.da) == 0
 	select {
 	case <-s.stopp: // Schluss speichert selbst
@@ -584,16 +588,64 @@ func (s *Server) waehle() {
 	s.leiter = best
 }
 
+// gastgeber ist, wer am laengsten da ist.
+func (s *Server) gastgeber() int {
+	g := 0
+	for id := range s.da {
+		if g == 0 || id < g {
+			g = id
+		}
+	}
+	return g
+}
+
+// lobby nennt alle Verbundenen, auch wer noch seine Figur aussucht.
+func (s *Server) lobby() []j {
+	l, g := []j{}, s.gastgeber()
+	for _, p := range s.da {
+		l = append(l, j{"id": p.id, "n": p.n, "h": p.h, "f": p.fertig || p.da, "da": p.da, "g": p.id == g})
+	}
+	sort.Slice(l, func(a, b int) bool { return l[a]["id"].(int) < l[b]["id"].(int) })
+	return l
+}
+
 func (s *Server) melde() {
 	s.waehle()
-	s.alle(j{"t": "leute", "l": s.liste(), "leiter": s.leiter}, 0)
+	s.alle(j{"t": "leute", "l": s.liste(), "lobby": s.lobby(), "leiter": s.leiter}, 0)
 }
 
 func (s *Server) nimm(p *spieler, b *botschaft) {
 	switch b.T {
+	case "bereit": // Lobby: Name und Aussehen abgegeben (v) oder wieder in Arbeit
+		if p.da {
+			return
+		}
+		var n string
+		_ = json.Unmarshal(b.N, &n)
+		if p.fertig = b.V; b.V {
+			if p.n, p.h = kurz(n, 16), kurz(b.H, 80); p.n == "" {
+				p.n = "?"
+			}
+		}
+		s.melde()
+	case "los": // der Gastgeber beginnt, sobald alle bereit sind
+		if s.welt != nil || p.id != s.gastgeber() || s.start != 0 && time.Since(s.seit) < 15*time.Second && s.da[s.start] != nil {
+			return
+		}
+		for _, q := range s.da {
+			if !q.fertig {
+				s.melde()
+				return
+			}
+		}
+		s.start, s.seit = p.id, time.Now()
+		p.sende(j{"t": "los"})
 	case "neu": // die erste Welt auf diesem Server
 		if s.welt != nil {
-			p.sende(j{"t": "will", "id": p.id, "welt": s.welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": 0, "max": s.e.Max, "code": s.e.Code})
+			p.sende(j{"t": "will", "id": p.id, "welt": s.welt, "ich": s.leute[p.ich], "leute": s.liste(), "lobby": s.lobby(), "leiter": s.leiter, "weg": 0, "max": s.e.Max, "code": s.e.Code})
+			return
+		}
+		if s.start != p.id { // erst wenn alle bereit sind, siehe "los"
 			return
 		}
 		var v any
@@ -606,12 +658,12 @@ func (s *Server) nimm(p *spieler, b *botschaft) {
 			p.sende(j{"t": "nein", "s": "welt"})
 			return
 		}
-		s.welt, s.neu = packe(m).(map[string]any), true
+		s.welt, s.neu, s.start = packe(m).(map[string]any), true, 0
 		s.e.Log("Eine neue Welt beginnt")
 		p.sende(j{"t": "angelegt"})
 		for _, q := range s.da {
 			if q != p {
-				q.sende(j{"t": "will", "id": q.id, "welt": s.welt, "ich": s.leute[q.ich], "leute": s.liste(), "leiter": s.leiter, "weg": 0, "max": s.e.Max, "code": s.e.Code})
+				q.sende(j{"t": "will", "id": q.id, "welt": s.welt, "ich": s.leute[q.ich], "leute": s.liste(), "lobby": s.lobby(), "leiter": s.leiter, "weg": 0, "max": s.e.Max, "code": s.e.Code, "start": q.fertig, "film": b.V})
 			}
 		}
 	case "da": // Name und Aussehen, danach gehoert man dazu

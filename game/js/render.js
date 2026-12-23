@@ -20,8 +20,8 @@ const View = (() => {
   /* ---------- Boden: Stuecke zu 8 x 8 Kacheln, in kleinen Scheiben vorberechnet ---------- */
   let job = null, px0 = 0, py0 = 0;
   const key = (a, b) => b * 64 + a, sNow = () => M === EARTH ? S : 1;
-  function paths(old) { if (!OM) return; const age = G.age, W = OM.w, touch = k => { const x = k % W, y = k / W | 0; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = OM.chunks.get(key((x + a) >> 3, (y + b) >> 3)); if (c) c.old = 1; } }; const all = OM.pAge !== age; OM.pAge = age; for (const k of pathTiles) if (all || !old.has(k)) touch(k); for (const k of old) if (!pathTiles.has(k)) touch(k); job = null; }
-  const newJob = (a, b) => ({ m: M, a, b, s: sNow(), it: M.paint ? WArt[M.paint](M, a, b) : Nature.chunkJob(M, a, b, sNow(), Math.max(0, G.age), M === OM ? pathTiles : null) });
+  function paths(old, alt) { if (!OM) return; const age = G.age, W = OM.w, touch = k => { const x = k % W, y = k / W | 0; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = OM.chunks.get(key((x + a) >> 3, (y + b) >> 3)); if (c) c.old = 1; } }; const all = OM.pAge !== age; OM.pAge = age; for (const k of pathTiles) if (all || !old.has(k)) touch(k); for (const k of old) if (!pathTiles.has(k)) touch(k); for (const [k, x] of OM.tuer) if (alt.get(k) !== x) touch(k); for (const k of alt.keys()) if (!OM.tuer.has(k)) touch(k); job = null; }
+  const newJob = (a, b) => ({ m: M, a, b, s: sNow(), it: M.paint ? WArt[M.paint](M, a, b) : Nature.chunkJob(M, a, b, sNow(), Math.max(0, G.age), M === OM ? pathTiles : null, M === OM ? OM.tuer : null) });
   const put = (j, c) => { const cs = j.m.chunks; cs.set(key(j.a, j.b), { c, s: j.s, u: tm }); if (cs.size > MAXC) { let o = null, ou = 1e18; for (const [k, v] of cs) if (v.u < ou) { ou = v.u; o = k; } cs.delete(o); } };
   function runJob(j, until) { for (;;) { const r = j.it.next(); if (r.done) { put(j, r.value); return true; } if (performance.now() > until) return false; } }
   function ground(budget) {
@@ -156,7 +156,7 @@ const View = (() => {
       for (const b of G.b) {
         if (!onMap(b)) continue; if (build && build.move === b) continue; const s = BUILD[b.t].s, x = b.x * T - 8, y = b.y * T - 64; if (!see(x, y - 60, s * T + 16, s * T + 130)) { roof.delete(b.id); continue; } const h = Sprites.house(b.t, b.l, S, b.v);
         const l = b.x * 16, u = b.y * 16, z = s * 16, dx = Math.max(l - P.x, 0, P.x - l - z), dy = Math.max(u - P.y, 0, P.y - u - z), near = h.inn && (P.in === b || Math.abs(P.x - tuerX(b)) < 12 && P.y >= u + z - 4 && P.y < u + z + 14 || P.y < u && P.y > u - 34 && dx < 2 || m && m[0] > l && m[0] < l + z && m[1] > u && m[1] < u + z); let a = roof.get(b.id) || 0; a = near ? Math.min(1, a + dt * 5) : Math.max(0, a - dt * 4); roof.set(b.id, a); const e = a * a * (3 - 2 * a); if (h.inn && e > 0) dBoden(b, h, e);
-        add(b.t === 'feld' || b.t === 'rampe' || (b.t === 'zentrum' && b.l === 1) ? u + 1 : u + z - 3, dBuild, b, h, e);
+        add(b.t === 'feld' || b.t === 'rampe' ? u + 1 : feuer(b) ? u + 37 : u + z - 3, dBuild, b, h, e);
       }
       for (const n of npcs) if (n.c && see(n.x * 2 - 14, n.y * 2 - 40, 28, 44)) add(n.y, dNpc, n);
     }

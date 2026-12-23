@@ -9,6 +9,7 @@ const Nature = (() => {
   const LAVA = [Q.red[1], Q.red[2], Q.fallO[3], Q.gold[3], Q.gold[4]], RUST = [Q.brick[1], Q.brick[2], Q.dirt[4], Q.tile[3], Q.tile[4]];
   const BRONZE = C('ba7424');
   const GRASS = [Q.grassS, Q.grassU, Q.grassH, Q.grassW];
+  const TRITT = ['4a2a18', '6b4022', '8a5a30', 'a87440', 'c08c52', 'd6a86a'].map(h => C(h));
   const PATHS = [Q.dirt, Q.dirt, Q.dirt, Q.rock, Q.stone, Q.stone, Q.slate, Q.slate, Q.rock, Q.rock, Q.marble, Q.marble];
   const cobble = (x, y, sx, sy) => { const r = Math.floor(y / sy), o = (r & 1) * (sx >> 1), c = Math.floor((x + o) / sx), a = ((x + o) % sx + sx) % sx, b = ((y % sy) + sy) % sy, h = hash(c, r, 5); return (a === 0 || b === 0) ? .12 : (a === 1 || b === 1 ? .82 : .45 + h * .3); };
   // langsames Rauschen aendert sich kaum: nur alle 4 Bildpunkte neu rechnen
@@ -44,10 +45,17 @@ const Nature = (() => {
       default: { const h = hash(x, y, 9); return h > .9985 ? C('ffe9b0') : h > .997 ? C('8f98b8') : C('0d0a16'); }
     }
   }
+  // Wegbelag. t = Abstand zum Rand: ausgetretene Mitte, dunklerer Saum, ab der Antike eine Bordsteinkante
+  function weg(x, y, s, age, t) {
+    const n = slow(x, y), f = noise(x * .16 + 40, y * .16), sp = hash(x, y, 3), r = PATHS[age]; let c;
+    if (age < 3) { const m = Math.min(1, t / 11); c = lev(TRITT, .3 + m * .3 + n * .16 + (f - .5) * .22 + (sp > .975 ? .2 : sp < .02 ? -.18 : 0), x, y, .35); if (t < 3 && hash(x >> 1, y >> 1, 6) > .62) c = lev(GRASS[s], .3 + n * .3, x, y, .3); }
+    else { const k = age < 6 ? 5 : 4, e = t < k && t >= 0; if (e) { const b = Math.floor((x + y) / (age < 6 ? 9 : 16)), v = hash(b, x - y >> 5, 4); c = lev(r, (t < 1 ? .2 : t > k - 1 ? .16 : .62 + v * .2) - ((x + y) % (age < 6 ? 9 : 16) === 0 ? .4 : 0), x, y, .3); } else c = color(PATH, x, y, s, age); }
+    return s === 3 && (f > .6 || t < 3 && f > .4) ? lev(Q.snow, .5 + n * .3, x, y) : c;
+  }
     // malt ein Bodenstueck von 8 x 8 Kacheln; paths(k) sagt, ob dort ein Weg liegt
-  function* chunkJob(m, cx, cy, s, age, paths) {
+  function* chunkJob(m, cx, cy, s, age, paths, tuer) {
     const W = CP + 12, ox = cx * CP - 6, oy = cy * CP - 6, b = new Buf(CP, CP), mw = m.w, mh = m.h, TM = new Uint8Array(W * W);
-    const at = (a, c) => { a = a < 0 ? 0 : a >= mw ? mw - 1 : a; c = c < 0 ? 0 : c >= mh ? mh - 1 : c; const k = c * mw + a; return paths && paths.has(k) ? PATH : m.g[k]; };
+    const at = (a, c) => { a = a < 0 ? 0 : a >= mw ? mw - 1 : a; c = c < 0 ? 0 : c >= mh ? mh - 1 : c; const k = c * mw + a; return m.g[k]; }, belegt = (a, c) => paths && paths.has(c * mw + a), WT = new Float32Array(W * W).fill(-99), hw = age < 1 ? 11.5 : age < 3 ? 12.5 : 14.5, zack = age < 3 ? 1 : age < 6 ? .22 : 0;
     // gleiche Kacheln rundum? Dann entfaellt die Kantenrechnung.
     for (let ty = -1; ty <= CH; ty++) { yield; for (let tx = -1; tx <= CH; tx++) {
       const gx = cx * CH + tx, gy = cy * CH + ty, g = at(gx, gy); let same = true; for (let q = -1; q <= 1 && same; q++) for (let w = -1; w <= 1; w++) if (at(gx + w, gy + q) !== g) { same = false; break; }
@@ -57,10 +65,12 @@ const Nature = (() => {
         const ax = x + ox, ay = y + oy, wx = ax + (noise(ax * .075, ay * .075) - .5) * 17 + (noise(ax * .24 + 9, ay * .24) - .5) * 7, wy = ay + (noise(ax * .075 + 70, ay * .075) - .5) * 17 + (noise(ax * .24, ay * .24 + 30) - .5) * 7;
         TM[y * W + x] = at(Math.floor(wx / T), Math.floor(wy / T));
       }
+      const L = paths ? Wege.teile(paths, tuer, mw, gx, gy) : []; if (!L.length) continue;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const ax = x + ox, ay = y + oy, i = y * W + x, d = Wege.tiefe(L, ax, ay, hw) + ((noise(ax * .06, ay * .06 + 20) - .5) * 9 + (noise(ax * .22 + 9, ay * .22) - .5) * 5) * zack; WT[i] = d; if (d > 0 && TM[i] > 1 && TM[i] !== 12) TM[i] = PATH; }
     } }
     const top = GRASS[s];
     for (let y = 0; y < CP; y++) { if (y % 24 === 0) yield; for (let x = 0; x < CP; x++) {
-      const i = (y + 6) * W + x + 6, g = TM[i], ax = x + ox + 6, ay = y + oy + 6, h = HGT[g]; let c = color(g, ax, ay, s, age);
+      const i = (y + 6) * W + x + 6, g = TM[i], ax = x + ox + 6, ay = y + oy + 6, h = HGT[g]; let c = g === PATH ? weg(ax, ay, s, age, WT[i]) : color(g, ax, ay, s, age);
       // Kante nach oben: Boeschung und Schatten
       let up = 0; for (let k = 1; k <= 6; k++) if (HGT[TM[i - W * k]] > h) { up = k; break; }
       if (up) {
@@ -76,13 +86,13 @@ const Nature = (() => {
       b.d[y * CP + x] = c;
     } }
     yield;
-    for (let ty = 0; ty < CH; ty++) for (let tx = 0; tx < CH; tx++) decal(b, tx * T, ty * T, cx * CH + tx, cy * CH + ty, at, s);
+    for (let ty = 0; ty < CH; ty++) for (let tx = 0; tx < CH; tx++) decal(b, tx * T, ty * T, cx * CH + tx, cy * CH + ty, at, s, belegt);
     return b.canvas();
   }
   function chunk(...a) { const j = chunkJob(...a); for (;;) { const r = j.next(); if (r.done) return r.value; } }
   const FLOW = [['f7d4dc', 'fff7e0', 'f2c84b', 'b99ad8'], ['f2c84b', 'e8604c', 'fff7e0', '7fa6d8'], ['d8512b', 'b9621f', 'f3d358'], ['ffffff']].map(a => a.map(h => C(h)));
-  function decal(b, px, py, x, y, at, s) {
-    const g = at(x, y), k = i => hash(x, y, 100 + i);
+  function decal(b, px, py, x, y, at, s, belegt) {
+    const g = belegt(x, y) ? PATH : at(x, y), k = i => hash(x, y, 100 + i);
     if (g === 3 || g === 4) {
       const rp = GRASS[s], n = 2 + k(0) * 3 | 0;
       for (let i = 0; i < n; i++) { const a = px + 3 + k(i * 3 + 1) * 24 | 0, c = py + 5 + k(i * 3 + 2) * 22 | 0, hi = s === 3 ? Q.straw[2] : rp[5], lo = s === 3 ? Q.dirt[2] : rp[1]; if (s === 3 && k(i + 30) < .86) continue; b.set(a, c - 3, hi).set(a, c - 2, hi).set(a, c - 1, rp[4]).set(a + 1, c, lo).set(a + 2, c - 2, hi).set(a + 2, c - 1, rp[4]).set(a + 3, c - 4, hi).set(a + 3, c - 3, hi).set(a + 3, c - 2, rp[4]).set(a + 3, c - 1, lo).set(a - 1, c, lo).set(a, c, lo).set(a + 2, c, lo).set(a + 3, c, lo); }

@@ -8,7 +8,7 @@ const STORY = [
   { c: 0, w: 'Ura', x: 0, t: ['Bau uns eine Werkstatt. Öffne „Bauen“ und such einen Platz.', 'Eine gute Hand ist nichts ohne gutes Werkzeug.'], g: 'Baue eine Werkstatt', need: { b: 'werkstatt', l: 1 }, r: .5 },
   { c: 0, w: 'Ura', x: 0, t: ['Mach dir einen Faustkeil. Geh dafür in die Werkstatt, die Tür ist vorn.'], g: 'Stelle einen Faustkeil her', need: { gear: 'tool', l: 1 }, r: .5 },
   { c: 0, w: 'Ura', x: 0, t: ['In der Kälte bleibt niemand bei uns. Bau ein Zelt.', 'Wenn jemand sieht, dass es hier warm ist, kommt er. Und bleibt.'], g: 'Baue ein Zelt', need: { b: 'haus', l: 1 }, r: .5 },
-  { c: 0, w: 'Ura', x: 0, t: ['Du kannst nicht alles allein machen, {N}.', 'Bau ein Holzsammler-Lager und gib jemandem dort Arbeit. Das geht im Gebäude oder unter „Bürger“.'], g: 'Gib einem Bürger Arbeit', need: { work: 1 }, r: .8 },
+  { c: 0, w: 'Ura', x: 0, t: ['Du kannst nicht alles allein machen, {N}.', 'Arbeit gibt es nur in einem Betrieb. Bau also zuerst ein Holzsammler-Lager.', 'Danach gibst du dort jemandem Arbeit. Das geht im Gebäude oder unter „Bürger“.'], g: 'Baue einen Holzsammler und gib dort einem Bürger Arbeit', need: { work: 1 }, r: .8 },
   { c: 0, w: 'Ura', x: 0, t: ['Im Wald stehen Steine mit leuchtenden Zeichen. Kein Mensch hat sie gemacht.', 'Bau dem Schamanen ein Zelt und berühre einen der Steine. Sag mir, was du siehst.'], g: 'Untersuche 3 Runensteine', need: { rune: 3 }, r: 1 },
   { c: 0, w: 'Ura', x: 0, t: ['Du hast ihn berührt. Und? … Der gleiche Takt. Wie der Stern.', 'Da ist noch etwas, {N}. Ich werde alt. Alle werden alt. Du nicht mehr. Der Stein hat etwas mit dir gemacht.', 'Dann ist es deine Aufgabe. Führe {S}, bis jemand dem Stern antworten kann.'], g: 'Bringe 5 Bürger nach {S}', need: { cit: 5 }, r: 1.5 },
 

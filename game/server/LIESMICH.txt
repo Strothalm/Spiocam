@@ -1,7 +1,8 @@
 DEMIURGE-SERVER
 
 Über diesen Server spielt ihr zusammen. Im Spiel klickt einer auf "Mehrspieler" und "Spiel erstellen"
-und bekommt einen Code. Wer den Code eingibt, spielt mit. Jeder Code ist eine eigene Welt.
+und bekommt einen Code. Wer den Code eingibt, landet in der Lobby. Haben alle ihre Figur ausgesucht,
+startet der Gastgeber das Spiel. Jeder Code ist eine eigene Welt.
 
 
 EINRICHTEN (Debian oder Ubuntu, als root)

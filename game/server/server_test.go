@@ -56,6 +56,14 @@ func (m *mensch) sag(s string) {
 }
 
 // hoert wartet auf die naechste Nachricht dieser Art.
+// beginnt geht durch die Lobby und legt die Welt an.
+func (m *mensch) beginnt() {
+	m.sag(`{"t":"bereit","n":"A","h":"0","v":true}`)
+	m.sag(`{"t":"los"}`)
+	m.hoert("los")
+	m.sag(`{"t":"neu","v":true,"welt":` + welt + `}`)
+}
+
 func (m *mensch) hoert(art string) map[string]any {
 	m.t.Helper()
 	k, f := context.WithTimeout(context.Background(), 3*time.Second)
@@ -80,7 +88,7 @@ func TestAendern(t *testing.T) {
 	s, h := auf(t, "")
 	m := rein_(t, h, "", a)
 	m.hoert("will")
-	m.sag(`{"t":"neu","welt":` + welt + `}`)
+	m.beginnt()
 	m.hoert("angelegt")
 	m.sag(`{"t":"da","n":"A","h":"0","k":"erde"}`)
 	for _, f := range []struct{ op, aus string }{
@@ -221,7 +229,7 @@ func TestRunden(t *testing.T) {
 	if v := x.hoert("will"); v["code"] != c1 || v["welt"] != nil {
 		t.Error(v)
 	}
-	x.sag(`{"t":"neu","welt":` + welt + `}`)
+	x.beginnt()
 	x.hoert("angelegt")
 	x.sag(`{"t":"da","n":"A","h":"0","k":"erde"}`)
 	y := rein_(t, h, strings.ToLower(c1[:3])+" - "+c1[3:], b) // so wie man ihn eben eintippt
@@ -262,4 +270,43 @@ func TestRunden(t *testing.T) {
 	if err := r.Schluss(); err != nil {
 		t.Error(err)
 	}
+}
+
+func TestLobby(t *testing.T) {
+	s, err := Neu(Einstellungen{Dateien: seiten_, Ordner: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := httptest.NewServer(s)
+	defer h.Close()
+	x := rein_(t, h, "", a)
+	x.hoert("will")
+	y := rein_(t, h, "", b)
+	if v := y.hoert("will"); len(v["lobby"].([]any)) != 2 {
+		t.Error(v)
+	}
+	x.sag(`{"t":"bereit","n":"Mira","h":"1-2","v":true}`)
+	x.sag(`{"t":"los"}`)                     // zu frueh: der andere sucht noch
+	x.sag(`{"t":"neu","welt":` + welt + `}`) // und ohne Freigabe geht gar nichts
+	time.Sleep(200 * time.Millisecond)
+	y.sag(`{"t":"bereit","n":"Jon","h":"3","v":true}`)
+	y.sag(`{"t":"los"}`) // nicht der Gastgeber
+	time.Sleep(200 * time.Millisecond)
+	s.mu.Lock()
+	if s.welt != nil || s.start != 0 {
+		t.Error("zu frueh begonnen")
+	}
+	l := s.lobby()
+	s.mu.Unlock()
+	if l[0]["n"] != "Mira" || l[0]["g"] != true || l[1]["f"] != true || l[1]["g"] != false {
+		t.Error(l)
+	}
+	x.sag(`{"t":"los"}`)
+	x.hoert("los")
+	x.sag(`{"t":"neu","v":true,"welt":` + welt + `}`)
+	x.hoert("angelegt")
+	if v := y.hoert("will"); v["start"] != true || v["film"] != true || v["welt"] == nil {
+		t.Error("der andere faengt nicht mit an", v["start"], v["film"])
+	}
+	_ = s.Schluss()
 }

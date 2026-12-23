@@ -4,7 +4,7 @@
    Reihenfolge fest. Wirtschaft, Zeit und Zufallsereignisse rechnet immer nur einer, der Leiter. Tiere und Gegner fuehrt der, bei dem
    sie entstanden sind (m.ow leer); bei den anderen laufen sie als Abbild mit (m.ow = Kennung). */
 const Netz = (() => {
-  const an = !!window.MEHRSPIELER, leute = new Map(); let ws = null, id = 0, leiter = 0, base = null, srv = null, lauf = 0, unterwegs = new Map(), stand = '', grund = '', welt = null, eigen = null, weg = 0, spielt = false, getrennt = false, zu = false, schlange = [], ichT = 0, langsam = 0, wartK = '', zaehl = 0, passwort = '', auf = null, chat = [], adr = [], code = '', raum = false, gezeigt = false;
+  const an = !!window.MEHRSPIELER, leute = new Map(); let ws = null, id = 0, leiter = 0, base = null, srv = null, lauf = 0, unterwegs = new Map(), stand = '', grund = '', welt = null, eigen = null, weg = 0, spielt = false, getrennt = false, zu = false, schlange = [], ichT = 0, langsam = 0, wartK = '', zaehl = 0, passwort = '', auf = null, chat = [], adr = [], code = '', raum = false, gezeigt = false, lobby = [], meins = null, plan = null, viele = 8;
   const klon = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v)), ichLeiter = () => !an || leiter === id;
   let marke = ''; try { marke = localStorage.getItem('demiurge.ich') || ''; } catch (e) { /* ohne Speicher gilt sie bis zum Schliessen */ }
   if (an && marke.length < 16) { marke = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem('demiurge.ich', marke); } catch (e) { /* siehe oben */ } }
@@ -58,7 +58,7 @@ const Netz = (() => {
     if (hat(/^(b|line|tech|gt\/(rooms|relics|rel)|sats|wd\/z)/)) recalc();
     if (ichLeiter() && hat(/^b\/#/)) doppelt();
     for (const l in G.line) if (L.includes('line/' + l)) UI.toast(LINES[l].n + ': ' + LINES[l].st[Math.max(0, G.line[l])], LINES[l].i);
-    if (L.includes('age')) { recalc(); rebuild(); Films.era(G.age); snd('era'); } if (L.includes('q')) { for (let i = alteQ; i < G.q; i++) if (STORY[i]) UI.toast(tr('Geschafft: ') + UI.kit.fill(STORY[i].g).replace(/&quot;/g, '"').replace(/&amp;/g, '&'), 'star'); if (STORY[G.q] && G.q > alteQ) UI.story(STORY[G.q]); } alteQ = G.q;
+    if (L.includes('age')) { recalc(); rebuild(); Films.era(G.age); snd('era'); } if (L.includes('q')) { for (let i = alteQ; i < G.q; i++) if (STORY[i]) UI.toast(tr('Geschafft: ') + UI.kit.fill(STORY[i].g).replace(/&quot;/g, '"').replace(/&amp;/g, '&'), 'star'); for (let i = alteQ + 1; i <= G.q; i++) if (STORY[i]) UI.story(STORY[i]); } alteQ = G.q;
     if (L.includes('sea/i')) UI.season(G.sea.i & 3); if (hat(/^gt\//)) Gate.abgleich(); if (hat(/^wd\/L/)) Wander.abgleich(); if (L.includes('won') && G.won && !scene) { scene = { k: 'end', t: 0 }; UI.close(); }
   }
 
@@ -108,6 +108,7 @@ const Netz = (() => {
   const treffer = (m, d, vx = 0, vy = 0) => { m.hurt = .12; m.fl = .12; ev({ a: 'tr', nr: m.nr, d, vx: r1(vx), vy: r1(vy) }, { an: m.ow }); };
   const tot = m => { if (m.nr) ev({ a: 'tot', nr: m.nr }, { k: M.nk }); }, knotenWeg = (m, i, dead) => { if (an) ev({ a: 'kn', k: m.nk, i, d: Math.min(1e15, Math.round(dead)) }, m === EARTH ? {} : { k: m.nk }); }, truhe = f => ev({ a: 'ki', x: f.x, y: f.y }, { k: M.nk }), schuss = (x, y, a, sp, o) => { if (an && hier().length) ev({ a: 'sch', x: r1(x), y: r1(y), w: Math.round(a * 100) / 100, sp, c: o.c, f: o.own ? 0 : [o.m.k, o.m.lv] }, { k: M.nk }); };
   const HOERT = {
+    film: (d, q) => { if (d.s) seher.set(q.id, { k: d.k, v: d.s === 2 }); else seher.delete(q.id); }, rede: d => UI.rede(d.k, d.i),
     dop: () => UI.toast('Zwei haben zugleich auf denselben Fleck gebaut. Das ältere Haus bleibt, das Material für das andere kommt zurück.', 'build'),
     tr: (d) => { const m = M.mobs.find(m => m.nr === d.nr && !m.ow); if (!m || !(d.d > 0)) return; m.hp -= d.d; m.hurt = m.boss || MOBINFO[m.k].boss ? 0 : .15; m.fl = .12; m.angry = 1; if (d.vx || d.vy) { m.vx = d.vx; m.vy = d.vy; } if (m.hp <= 0) killMob(m); },
     tot: (d) => { const m = M.mobs.find(m => m.nr === d.nr); if (!m) return; M.mobs.splice(M.mobs.indexOf(m), 1); burst(m.x, m.y, '#e8604c', 12); if (P.hunt === m && MOBINFO[m.k].boss) P.hunt = null; },
@@ -129,25 +130,38 @@ const Netz = (() => {
   const GRUND = { passwort: '', falsch: 'Das Passwort stimmt nicht.', warten: 'Zu viele falsche Versuche. Warte bitte zehn Minuten.', voll: 'Der Server ist voll.', doppelt: 'Du spielst schon in einem anderen Fenster weiter.', welt: 'Mit diesem Spielstand kann der Server nichts anfangen.', kaputt: 'Dieses Spiel lässt sich gerade nicht öffnen.', kennung: 'Der Browser speichert nichts für diese Seite. Ohne das geht es nicht.' };
   const SAGT = {
     nein: m => { raum = !!m.raum; grund = raum && m.s === 'falsch' ? 'Diesen Code gibt es nicht. Schau noch mal genau hin.' : GRUND[m.s] || ''; if (m.s === 'voll' && !spielt) { stand = 'weg'; return Menu.neu(); } zu = true; if (m.s === 'passwort' || m.s === 'falsch' || m.s === 'warten') { stand = 'fragt'; if (spielt) { getrennt = true; banner(); } else Menu.neu(); } else { stand = 'ende'; if (spielt) { getrennt = true; banner(); } else Menu.neu(); } },
-    will: m => { id = m.id; welt = m.welt; if (m.ich) eigen = m.ich; weg = m.weg; if (m.adr) adr = m.adr; code = m.code || ''; raum = !!code; grund = ''; try { sessionStorage.setItem('demiurge.pass', passwort); } catch (e) { /* egal */ } leuteNeu(m.leute, m.leiter); stand = 'bereit'; if (spielt) { sichere(); getrennt = false; banner(); if (welt) lade(true); else { spielt = false; Menu.title(); } } else if (started && welt) lade(); else Menu.neu(); },
-    angelegt: () => { srv = klon(base); mitspielen(); }, op: m => { if (!spielt) { if (welt) for (const [p, v] of m.o) setz(welt, p, v, v === undefined); return; } if (srv) uebernimm(m); },
-    leute: m => { const vor = [...leute.values()]; leuteNeu(m.l, m.leiter); if (spielt) for (const q of vor) if (!leute.has(q.id) && q.id !== id) zeile(0, tr('{N} ist gegangen').replace('{N}', q.n)); if (!spielt) Menu.neu(); },
-    kommt: m => { if (spielt) { zeile(0, tr('{N} ist da').replace('{N}', m.n)); snd('good'); } }, chat: m => { zeile(m.n, m.s); snd('talk'); },
+    will: m => { id = m.id; welt = m.welt; if (m.ich) eigen = m.ich; weg = m.weg; if (m.adr) adr = m.adr; code = m.code || ''; raum = !!code; grund = ''; viele = m.max || viele; lobbyNeu(m.lobby); try { sessionStorage.setItem('demiurge.pass', passwort); } catch (e) { /* egal */ } leuteNeu(m.leute, m.leiter); stand = 'bereit'; if (spielt) { sichere(); getrennt = false; banner(); if (welt) lade(true); else { spielt = false; Menu.title(); } } else if (welt && m.start && meins) { eigen = { ...(eigen || {}), name: meins.n, hair: meins.h }; Menu.los(() => { lade(false, m.film); if (m.film) UI.auftakt(); }); } else if (started && welt) lade(); else { if (!welt && meins) bereit(meins.n, meins.h); Menu.neu(!!welt); } },
+    los: () => { if (!plan) return; const w = plan; plan = null; Menu.los(() => { const [g, frisch] = w(); neueWelt(g, frisch); }); },
+    angelegt: () => { srv = klon(base); mitspielen(); if (auftakt) { auftakt = false; UI.auftakt(); } }, op: m => { if (!spielt) { if (welt) for (const [p, v] of m.o) setz(welt, p, v, v === undefined); return; } if (srv) uebernimm(m); },
+    leute: m => { const vor = [...leute.values()]; leuteNeu(m.l, m.leiter); lobbyNeu(m.lobby); if (spielt) for (const q of vor) if (!leute.has(q.id) && q.id !== id) zeile(0, tr('{N} ist gegangen').replace('{N}', q.n)); if (!spielt) Menu.neu(); },
+    kommt: m => { if (spielt) { if (scene && scene.alle) film(scene.alle, scene.will ? 2 : 1); zeile(0, tr('{N} ist da').replace('{N}', m.n)); snd('good'); } }, chat: m => { zeile(m.n, m.s); snd('talk'); },
     pos: m => { const q = leute.get(m.von); if (q && spielt) { const k = q.k; if (m.d.k === k) posVon(q, m.d); } }, ev: m => { const q = leute.get(m.von), f = HOERT[m.d && m.d.a]; if (q && f && spielt && M) try { f(m.d, q); } catch (e) { console.error('Ereignis', m.d.a, e); } },
   };
 
   const schreib = c => /^[A-Z0-9]{6}$/.test(c) ? c.slice(0, 3) + '-' + c.slice(3) : c;
 
+  /* ---------- Lobby: alle suchen ihre Figur aus, dann beginnt der Gastgeber ---------- */
+  function lobbyNeu(l) { const vor = lobby.length; lobby = (l || []).map(q => ({ ...q, h: /^\d+$/.test(q.h) ? +q.h : q.h })); if (!spielt && vor && lobby.length > vor) snd('good'); }
+  const gast = () => (lobby.find(q => q.g) || {}).id === id;
+  function bereit(n, h) { meins = n == null ? null : { n, h }; los({ t: 'bereit', n: n || '', h: String(h || 0), v: !!meins }); }
+  function beginne(w) { plan = w; los({ t: 'los' }); }   // w: () => [Spielstand, frisch]
+
+  /* ---------- Filme gemeinsam: uebersprungen wird erst, wenn alle Zuschauer wollen ---------- */
+  const seher = new Map();
+  function film(k, s) { if (!an || !spielt) return; if (s) seher.set(id, { k, v: s === 2 }); else seher.delete(id); ev({ a: 'film', k, s }); }
+  function zuschauer(k) { const l = [...seher].filter(([i, z]) => z.k === k && (i === id || leute.has(i))); return { n: Math.max(1, l.length), v: l.filter(([, z]) => z.v).length }; }
+
   /* ---------- Welt betreten ---------- */
   const persoenlich = () => ({ name: G.name, hair: G.hair, px: Math.round(M === EARTH ? P.x : G.px || 0), py: Math.round(M === EARTH ? P.y : G.py || 0), tu: G.tu, lk: G.lk, play: Math.round(G.play || 0), told: G.gt.told, films: G.gt.films, st: G.sea.told });
   function sichere() { if (G && spielt) eigen = klon(persoenlich()); }
   function mische(w) { const e = eigen || {}; for (const k of ['tu', 'lk', 'px', 'py', 'play', 'quiet', 'lost']) delete w[k]; Object.assign(w, { name: e.name || 'Funke', hair: e.hair || 0, px: e.px || 0, py: e.py || 0, play: e.play || 0 }); if (e.tu) w.tu = e.tu; if (e.lk != null) w.lk = e.lk; w.nid = 5e5 + id * 1e5; w.req = (w.req || []).map((q, i) => q.id ? q : { ...q, id: i + 1 }); if (w.gt) { w.gt.told = e.told == null ? w.gt.q : e.told; w.gt.films = e.films || {}; w.gt.sqN = id * 1000; } if (w.sea) { w.sea.told = e.st || 0; delete w.sea.warn; } w.last = Date.now() - (leiter === id ? weg * 1000 : 0); return w; }
-  function lade(wieder) {   // Welt vom Server oeffnen
-    unterwegs.clear(); neu.clear(); M = null; srv = klon(welt); base = klon(welt); const g = mische(klon(welt)); welt = null; spielt = false; UI.begin(g, false); mitspielen(); if (!wieder) UI.toast(tr('Willkommen in {S}').replace('{S}', G.town), 'home');
+  function lade(wieder, film) {   // Welt vom Server oeffnen
+    unterwegs.clear(); neu.clear(); M = null; srv = klon(welt); base = klon(welt); const g = mische(klon(welt)); welt = null; spielt = false; UI.begin(g, false); mitspielen(); if (!wieder && !film) UI.toast(tr('Willkommen in {S}').replace('{S}', G.town), 'home');
   }
   function mitspielen() { spielt = true; alteQ = G.q; stand = 'spielt'; M.nk = karteVon(M); wartK = M.nk; los({ t: 'da', n: G.name, h: String(G.hair), k: M.nk }); los({ t: 'ich', d: persoenlich() }); if (document.hidden) los({ t: 'sicht', v: false }); UI.netz(); if (code && !gezeigt) { gezeigt = true; zeile(0, tr('Code für deine Freunde') + ': ' + schreib(code)); } }
-  function neueWelt(g, frisch) { UI.begin(g, frisch); G.nid = Math.max(G.nid, 5e5 + id * 1e5); G.gt.sqN = Math.max(G.gt.sqN || 1, id * 1000); G.req.forEach((q, i) => { q.id = q.id || i + 1; }); base = klon(G); los({ t: 'neu', welt: base }); }
-  function beitreten(n, h) { eigen = { ...(eigen || {}), name: n, hair: h }; lade(); }
+  let auftakt = false;
+  function neueWelt(g, frisch) { auftakt = frisch; UI.begin(g, false); G.nid = Math.max(G.nid, 5e5 + id * 1e5); G.gt.sqN = Math.max(G.gt.sqN || 1, id * 1000); G.req.forEach((q, i) => { q.id = q.id || i + 1; }); base = klon(G); los({ t: 'neu', welt: base, v: !!frisch }); }
+  function beitreten(n, h) { const erst = !(eigen && eigen.name); eigen = { ...(eigen || {}), name: n, hair: h }; lade(false, erst); if (erst) Films.play('intro', { allein: 1 }); }   // wer spaeter dazukommt, sieht den Vorspann fuer sich
 
   /* ---------- Gespraech und Mitspieler ---------- */
   function zeile(n, s) { chat.push([n, s]); if (chat.length > 60) chat.shift(); const l = UI.kit.$('#plog'); if (l) { l.innerHTML = verlauf(); l.scrollTop = 1e6; } const c = UI.kit.$('#chat'); if (!c) return; const d = document.createElement('p'); if (n) { const b = document.createElement('b'); b.textContent = n + ': '; d.append(b); } else d.className = 'dim'; d.translate = false; d.append(s); c.append(d); while (c.children.length > 6) c.firstChild.remove(); setTimeout(() => d.remove(), 14000); }
@@ -165,7 +179,7 @@ const Netz = (() => {
   }
   return {
     an, id: () => id, leiter: ichLeiter, verbinde, ich: () => { if (spielt) los({ t: 'ich', d: persoenlich() }); }, laeuft: () => spielt && !getrennt, takt, betrete, wartet, wirt, hier, ort, ziel, geist, treffer, tot, knotenWeg, truhe, schuss, ev, sag, wo, zu: zu_, leute, verlauf, adressen: () => adr.length ? adr : [location.origin], pass: () => passwort, code: () => schreib(code), raum: () => raum,
-    stand: () => stand, grund: () => grund, frei: () => stand === 'bereit' && !welt, eigen: () => eigen, neueWelt, beitreten, passwort: p => { passwort = p; zu = false; verbinde(); }, nochmal: () => { zu = false; grund = ''; verbinde(); }, farbe: i => ['#ffd45c', '#8fe0d0', '#f7a08a', '#b9e06a', '#d8a8ff', '#ffb35c', '#9cc8ff', '#ff9cc0'][i % 8],
+    stand: () => stand, grund: () => grund, frei: () => stand === 'bereit' && !welt, eigen: () => eigen, beitreten, bereit, beginne, gast, film, zuschauer, lobby: () => lobby, ichBereit: () => !!meins, viele: () => viele, passwort: p => { passwort = p; zu = false; verbinde(); }, nochmal: () => { zu = false; grund = ''; verbinde(); }, farbe: i => ['#ffd45c', '#8fe0d0', '#f7a08a', '#b9e06a', '#d8a8ff', '#ffb35c', '#9cc8ff', '#ff9cc0'][i % 8],
     test: () => ({ base, srv, G, unterwegs: unterwegs.size, leiter, id }),
   };
 })();
