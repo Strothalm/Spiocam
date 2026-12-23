@@ -345,7 +345,7 @@ function update(dt) {
   for (const m of [...M.mobs]) mobAI(m, dt);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0); for (const t of texts) { t.y -= 16 * dt; t.t -= dt * 1.1; } texts = texts.filter(t => t.t > 0);
   if (M === OM) walkers(dt);
-  if (build) { const s = BUILD[build.t].s; cam.x += ((build.x + s / 2) * 16 - cam.x) * Math.min(1, dt * 5); cam.y += ((build.y + s / 2) * 16 - cam.y) * Math.min(1, dt * 5); } else { cam.x += (P.x - cam.x) * Math.min(1, dt * 9); cam.y += (P.y - 6 - cam.y) * Math.min(1, dt * 9); }
+  if (build) { const s = BUILD[build.t].s; cam.x += ((build.x + s / 2) * 16 - cam.x) * Math.min(1, dt * 5); cam.y += ((build.y + s / 2) * 16 - cam.y) * Math.min(1, dt * 5); } else { cam.x += (P.x - cam.x) * Math.min(1, dt * 9); cam.y += (P.y - 6 - Gate.pan() - cam.y) * Math.min(1, dt * 9); }
 }
 // Verfolgt ein angetipptes Tier oder Wesen; mit "Routine" danach gleich das naechste derselben Art
 function chase(dt) {

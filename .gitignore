@@ -2,3 +2,4 @@ models/
 __pycache__/
 *.png
 .venv/
+!game/desktop/icon.png

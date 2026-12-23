@@ -86,7 +86,7 @@ function genPlanet(seed, d) {
   for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!ok[i] || Math.hypot(x - c, y - c) < 5) continue; const p = r(), v = n2(x / 7, y / 7); let k = null;
     if (v > .55 && p < .22) k = n(x / 5 + 40, y / 5) > .52 ? D.res[1] : D.res[0]; else if (p < .05) k = 'mstein'; else if (p < .063) k = d === 'exo' ? 'platin' : 'titan'; else if (p < .066) k = 'rune';
     if (k) m.o[i] = mkNode(k); }
-  m.f.push({ t: D.via === 'tor' ? 'gate' : 'rocket', x: c * 16 + 8, y: c * 16 + 8 }); let t = 0;
+  m.f.push({ t: D.via === 'tor' ? 'gate' : 'rocket', k: d, x: c * 16 + 8, y: c * 16 + 8 }); let t = 0;
   while (t < 5) { const x = r() * W | 0, y = r() * W | 0, i = y * W + x; if (ok[i] && !m.o[i] && Math.hypot(x - c, y - c) > 12) { m.f.push({ t: 'chest', x: x * 16 + 8, y: y * 16 + 14, id: null }); t++; } }
   for (let i = 0; i < 14;) { const x = r() * W | 0, y = r() * W | 0; if (ok[y * W + x] && Math.hypot(x - c, y - c) > 10) { m.mobs.push(mkMob(i % 3 ? 'alien' : 'golem', x * 16 + 8, y * 16 + 8, D.lv)); i++; } }
   m.lv = D.lv; m.sx = c * 16 + 8; m.sy = c * 16 + 26; m.res = D.res[0]; m.name = D.n; m.dark = d === 'exo' ? .25 : d === 'astro' ? .3 : 0;

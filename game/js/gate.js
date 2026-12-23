@@ -225,6 +225,8 @@ const Gate = (() => {
   const turn = (a, b, k) => { let d = (b - a + 9.4248) % 6.2832 - 3.1416; return a + Math.max(-k, Math.min(k, d)); };
   const boss = () => M && M.mobs.find(m => MOBINFO[m.k].boss && (m.angry || Math.hypot(m.x - P.x, m.y - P.y) < 260));
 
-  return { init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, raidNow: () => { T_().raidT = 0; } };
+  // Kamera hebt sich zum Tor, solange es offen ist und du davor stehst
+  const pan = () => M.gate && (dialing || M.gate.on > .3) && Math.abs(P.x - M.gx * 16 - 8) < 90 && P.y - M.gy * 16 < 110 && P.y > M.gy * 16 - 20 ? 46 : 0;
+  return { pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, raidNow: () => { T_().raidT = 0; } };
 })();
 window.Gate = Gate;

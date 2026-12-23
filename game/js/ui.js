@@ -145,7 +145,7 @@ const UI = (() => {
 
   /* ---------- Dialoge ---------- */
   const startQ = q => { close(); talk = { q, i: 0 }; showTalk(); }; const storyQ = q => { if (talk) queue.push(q); else startQ(q); };
-  const raceOf = x => RACES[x] || x === 'asche' ? x : null, talkImg = (q, m) => raceOf(q.x) ? WArt.portUrl(q.x) : q.look ? Portrait.url(Math.max(0, +q.x || 0), q.look, { mood: m }) : Portrait.talk(q.w, +q.x || 0, m);
+  const raceOf = x => RACES[x] || x === 'asche' ? x : null, talkImg = (q, m) => raceOf(q.x) ? WArt.portUrl(q.x, m) : q.look ? Portrait.url(Math.max(0, +q.x || 0), q.look, { mood: m }) : Portrait.talk(q.w, +q.x || 0, m);
   // Text laeuft Zeichen fuer Zeichen; solange spricht die Figur. Tippen zeigt erst alles, dann geht es weiter.
   let ty = 0, tyN = 0, tyFull = '', tyT = 0, blink = 0;
   function showTalk() {
