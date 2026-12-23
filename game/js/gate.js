@@ -35,10 +35,10 @@ const Gate = (() => {
   function foundErr(m = M, x = P.x >> 4, y = P.y >> 4) {
     if (G.towns.length >= townMax(G.age)) return G.age < 11 ? 'Mehr Städte gehen erst in einem späteren Zeitalter.' : 'Mehr Städte kann dein Reich nicht verwalten.';
     if (!m.home) return 'Hier kann keine Stadt stehen.'; if (!freeWorld(m.id)) return 'Erst muss diese Welt frei sein.'; if (m.id !== 'erde' && townsOn(m.id).length) return 'Auf dieser Welt steht schon eine Stadt von dir.';
-    if (townsOn(m.id).some(t => Math.hypot(t.x - x, t.y - y) < 34)) return 'Zu nah an einer anderen Stadt. Geh ein Stück weiter weg.'; if (m.f.some(f => f.t !== 'chest' && Math.hypot(f.x / 16 - x, f.y / 16 - y) < 9)) return 'Hier ist etwas im Weg. Such dir einen anderen Platz.'; if (flat(m, x, y) < .72) return 'Zu wenig ebener Boden. Such dir eine freie Fläche.'; return '';
+    if (townsOn(m.id).some(t => Math.hypot(t.x - x, t.y - y) < 44)) return 'Zu nah an einer anderen Stadt. Geh ein Stück weiter weg.'; if (m.f.some(f => f.t !== 'chest' && Math.hypot(f.x / 16 - x, f.y / 16 - y) < 9)) return 'Hier ist etwas im Weg. Such dir einen anderen Platz.'; if (flat(m, x, y) < .72) return 'Zu wenig ebener Boden. Such dir eine freie Fläche.'; return '';
   }
   const TN = ['Neufunken', 'Glutheim', 'Sonnfurt', 'Eichgrund', 'Bronzebach', 'Lichtau', 'Sternfeld', 'Morgenrot'];
-  function addTown(m, x, y, name) { const id = G.nid++, T = { id, m: m.id, x, y, n: (name || '').trim().slice(0, 18) || TN[id % TN.length] }; G.towns.push(T); const b = { id: G.nid++, t: 'zentrum', x: x - 1, y: y - 1, l: G.age + 1, c: id }; if (m.id !== 'erde') b.m = m.id; G.b.push(b); return T; }
+  function addTown(m, x, y, name) { const id = G.nid++, T = { id, m: m.id, x, y, n: (name || '').trim().slice(0, 18) || TN[id % TN.length] }; G.towns.push(T); const b = { id: G.nid++, t: 'zentrum', x: x - 2, y: y - 2, l: G.age + 1, c: id }; if (m.id !== 'erde') b.m = m.id; G.b.push(b); return T; }
   function found(name) { const e = foundErr(); if (e) return UI.toast(e); const c = disc(foundCost(G.towns.length, G.age)); if (!pay(c)) return UI.toast('Dafür fehlt noch Material.'); const T = addTown(M, P.x >> 4, P.y >> 4, name); rebuild(); unstick(); burst(P.x, P.y, '#ffd45c', 40); snd('era'); UI.close(); UI.toast(T.n + ' ist gegründet!', 'home'); save(); }
   function travel(id) { const T = G.towns.find(t => t.id === id); if (!T) return; UI.close(); enter(mapOf(T.m), T.x * 16 + 8, (T.y + 3) * 16); }
 

@@ -125,6 +125,7 @@ const UI = (() => {
   /* ---------- HUD ---------- */
   const set = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
   function tick() {
+    if (Menu.news) Menu.news();
     if (!started) return; document.documentElement.style.setProperty('--ac', ERAS[G.age].ac); $('#hud').hidden = !!scene; const k = kNow(), dv = devVal();
     set($('#age'), `<b><span>${ERAS[G.age].n}</span><span>${fmtK(k)}</span></b><span class="bar"><i style="width:${Math.min(1, dv - G.age) * 100}%"></i></span>`); set($('#hpt'), `<span translate="no">${esc(G.name)}</span>`); $('#hp i').style.width = Math.max(0, P.hp / maxHp() * 100) + '%';
     const show = Object.keys(RES).filter(r => G.seen[r] && (have(r) >= 1 || RES[r].e >= G.age - 1)); set($('#res'), show.sort((a, b) => (b === 'wissen') - (a === 'wissen') || (b === 'nahrung') - (a === 'nahrung') || RES[b].e - RES[a].e).map(r => `<span>${ic(r)}${fmt(have(r))}</span>`).join(''));
@@ -144,12 +145,24 @@ const UI = (() => {
 
   /* ---------- Dialoge ---------- */
   const startQ = q => { close(); talk = { q, i: 0 }; showTalk(); }; const storyQ = q => { if (talk) queue.push(q); else startQ(q); };
-  const raceOf = x => RACES[x] || x === 'asche' ? x : null, img = q => raceOf(q.x) ? WArt.portUrl(q.x) : Sprites.portraitUrl(Math.max(0, +q.x || 0), q.look || strHash(q.w) % 4, q.look ? 0 : strHash(q.w) % 30);
+  const raceOf = x => RACES[x] || x === 'asche' ? x : null, talkImg = (q, m) => raceOf(q.x) ? WArt.portUrl(q.x) : q.look ? Portrait.url(Math.max(0, +q.x || 0), q.look, { mood: m }) : Portrait.talk(q.w, +q.x || 0, m);
+  // Text laeuft Zeichen fuer Zeichen; solange spricht die Figur. Tippen zeigt erst alles, dann geht es weiter.
+  let ty = 0, tyN = 0, tyFull = '', tyT = 0, blink = 0;
   function showTalk() {
-    const t = $('#talk'); if (!talk) { t.hidden = true; if (queue.length) startQ(queue.shift()); return; } const q = talk.q, end = talk.i >= q.t.length - 1; t.hidden = false; act = false; for (const k in keys) keys[k] = false;
-    t.innerHTML = `<div><img src="${img(q)}" alt=""><div class="grow"><h3>${esc(tr(q.w))}</h3><p>${fill(q.t[talk.i])}</p>${end && q.pick ? `<div class="choice">${q.pick.map(([s], i) => btn('pick', i, esc(tr(s)))).join('')}</div>` : `<p class="dim">${end ? q.g ? tr('Ziel: ') + fill(q.g) : tr('Tippen zum Schließen') : tr('Tippen für weiter')}</p>`}</div></div>`;
+    const t = $('#talk'); clearInterval(tyT); if (!talk) { t.hidden = true; if (queue.length) startQ(queue.shift()); return; } const q = talk.q, end = talk.i >= q.t.length - 1; t.hidden = false; act = false; for (const k in keys) keys[k] = false;
+    tyFull = fill(q.t[talk.i]); const d = document.createElement('div'); d.innerHTML = tyFull; const nodes = []; (function go(e) { for (const c of [...e.childNodes]) if (c.nodeType === 3) nodes.push(c); else go(c); })(d); const txt = nodes.map(n => n.textContent); tyN = txt.reduce((a, s) => a + s.length, 0); ty = 0;
+    t.innerHTML = `<div class="tb"><div class="tp${raceOf(q.x) ? ' alt' : ''}"><img src="${talkImg(q, 0)}" alt=""></div><div class="tx"><h3>${esc(tr(q.w))}</h3><p class="say" translate="no"></p><div class="tf"></div></div>${q.t.length > 1 ? `<div class="dots">${q.t.map((_, i) => `<i${i <= talk.i ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}</div>`;
+    const p = t.querySelector('.say'), im = t.querySelector('img'), foot = t.querySelector('.tf'); p.append(...d.childNodes); p.setAttribute('aria-label', txt.join('')); const alien = raceOf(q.x), me = talk;
+    const put = () => { let k = ty; nodes.forEach((n, i) => { const s = txt[i], a = s.slice(0, Math.max(0, k)); k -= s.length; if (n.data !== a) n.data = a; }); };
+    // unsichtbarer Rest haelt die Hoehe, damit der Kasten nicht springt
+    p.style.minHeight = p.getBoundingClientRect().height / (+getComputedStyle(root).zoom || 1) + 'px'; put();
+    const done = () => { foot.innerHTML = end && q.pick ? `<div class="choice">${q.pick.map(([s], i) => btn('pick', i, esc(tr(s)))).join('')}</div>` : end && q.g ? `<p class="goal"><b>${tr('Ziel')}</b> ${fill(q.g)}</p><span class="nx">▼</span>` : '<span class="nx">▼</span>'; };
+    let n = 0; blink = 40 + Math.random() * 50; tyT = setInterval(() => {
+      if (talk !== me) return clearInterval(tyT); n++; if (ty < tyN) { ty = Math.min(tyN, ty + 2); put(); if (n % 3 === 0) snd('talk'); if (!alien && n % 4 === 0) im.src = talkImg(q, n % 8 ? 1 : 0); if (ty >= tyN) { done(); if (!alien) im.src = talkImg(q, 0); } return; }
+      if (!alien && --blink < 0) { im.src = talkImg(q, blink < -4 ? 0 : 2); if (blink < -4) blink = 60 + Math.random() * 90; }
+    }, 33); talk.end = () => { ty = tyN; put(); done(); if (!alien) im.src = talkImg(q, 0); };
   }
-  function nextLine(e) { if (!talk || scene) return; const q = talk.q; if (q.pick && talk.i >= q.t.length - 1) return; snd('click'); if (++talk.i >= q.t.length) talk = null; showTalk(); if (!talk && q.done) q.done(); }
+  function nextLine(e) { if (!talk || scene) return; const q = talk.q; if (ty < tyN) return talk.end(); if (q.pick && talk.i >= q.t.length - 1) return; snd('click'); if (++talk.i >= q.t.length) talk = null; showTalk(); if (!talk && q.done) q.done(); }
   function pick(i) { const f = talk && talk.q.pick && talk.q.pick[i]; if (!f) return; talk = null; $('#talk').hidden = true; f[1](); if (!talk) showTalk(); }
   $('#talk').addEventListener('click', e => { if (!e.target.closest('button')) nextLine(); });
   const era = a => Films.era(a);
@@ -161,7 +174,7 @@ const UI = (() => {
   function devEra(e) {
     Films.clear();     const o = G, n = newGame(o.name, o.town, o.hair); Object.assign(n, { seed: o.seed, tech: {}, ex: o.ex }); for (const l in n.line) n.line[l] = LINES[l].start <= e ? e : -1; n.gear = { tool: e + 1, weapon: e + 1, armor: e + 1 }; for (const t of TECHS) if (t.e < e || t.id === 'auto') n.tech[t.id] = 1;
     for (const r in RES) if (RES[r].e <= e) { n.seen[r] = 1; n.res[r] = amount(r, 12 * timeFactor(e), e); } n.st = { rune: e * 5, chest: e * 3, kill: e * 9, depth: Math.min(8, e) }; n.sats = Math.max(0, e - 7) * 5; for (const d in DEST) if (DEST[d].e < e) n.dest[d] = { parts: 3, visited: 1, post: 5 };
-    n.time = o.time; n.sea = { ...o.sea, d: [[], [], [], []], told: 3 }; n.slot = o.slot; n.play = o.play; G = n; M = OM = EARTH; Gate.init(); if (e > 5) { G.gt.ring = 2; G.gt.raidT = 600; } Season.init(); occ = new Map(); G.age = e; recalc();
+    n.time = o.time; n.sea = { ...o.sea, d: [[], [], [], []], told: 3 }; n.slot = o.slot; n.play = o.play; G = n; M = OM = EARTH; Gate.init(); if (e > 5) { G.gt.ring = 2; G.gt.raidT = 600; } Season.init(); G.age = e; G.b[0].l = e + 1; rebuild();
     for (const t of ['haus', 'bunker', 'wache', 'werkstatt', 'wissen', 'holz', 'bruch', 'jagd', 'feld', 'werk', 'schmelze', 'mine', 'markt', 'monument', 'kraftwerk', 'schule', 'pumpe', 'chemie', 'chipfab', 'rampe', 'fusion', 'beschl', 'dyson', 'tor', 'galaxis']) for (let i = countB(t); i < capB(t); i++) { M = EARTH; const f = D.free; D.free = true; startBuild(t); if (build && canPlace(t, build.x, build.y)) { const b = { id: G.nid++, t, x: build.x, y: build.y, l: Math.max(1, Math.min(maxLevel(t, lineOf(t)), (e - BUILD[t].u) * LV + 2)) }; G.b.push(b); if (isProd(t)) { const L = pickList(b); b.p = L[i % L.length]; } } build = null; D.free = f; rebuild(); }
     G.b[0].l = e + 1; for (let i = 0; i < capCit() * .9; i++) { const nm = NAMES[i % NAMES.length] + (i >= NAMES.length ? ' ' + (2 + (i / NAMES.length | 0)) : ''); G.cit.push({ id: G.nid++, n: nm, h: i % 4, j: null, xp: e * 40 }); } autoAssign(); const q = STORY.findIndex(q => q.c >= e); G.q = q < 0 ? STORY.length : q; npcs = []; rebuild(); refreshAge(); P.hp = maxHp(); buildBar(); G.gt.q = Math.max(0, GSTORY.findIndex(q => q.age >= e)); if (e < 6) G.gt.q = 0; else if (e === 6) G.gt.q = 3; goHome(); close(); talk = null; queue = []; showTalk(); era(G.age);
   }

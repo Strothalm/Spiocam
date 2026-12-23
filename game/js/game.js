@@ -10,7 +10,7 @@ const now = () => G.time;
 
 /* ---------- Spielstand ---------- */
 function newGame(name, town, hair) {
-  return { v: 1, name, town, hair, seed: (Math.random() * 2e9) | 0, time: 0, age: 0, res: { nahrung: 30 }, seen: { holz: 1, stein: 1, nahrung: 1 }, b: [{ id: 1, t: 'zentrum', x: CX - 1, y: CY - 1, l: 1 }], nid: 2, cit: [], citT: 0,
+  return { v: 1, name, town, hair, seed: (Math.random() * 2e9) | 0, time: 0, age: 0, res: { nahrung: 30 }, seen: { holz: 1, stein: 1, nahrung: 1 }, bs: 2, b: [{ id: 1, t: 'zentrum', x: CX - 2, y: CY - 2, l: 1 }], nid: 2, cit: [], citT: 0,
     line: { sied: 0, natur: 0, berg: 0, hand: 0, wiss: 0, ener: -1, raum: -1 }, gear: { tool: 0, weapon: 0, armor: 0 }, tech: {}, ex: '0'.repeat(576), dest: {}, sats: 0, opened: {}, st: { rune: 0, chest: 0, kill: 0, depth: 0 }, q: 0, req: [], reqT: 60, won: false, px: 0, py: 0, last: Date.now(), mute: false };
 }
 /* Sechs Plaetze. Der alte Einzelstand (funke.save) wird beim ersten Start auf Platz 1 kopiert und bleibt als Sicherung liegen. */
@@ -34,7 +34,7 @@ function tidy(g) {
 }
 function start(state) {
   G = tidy(state); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); started = true; npcs = [];
-  P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); rebuild();
+  P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); regrow(); rebuild();
   const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
   unstick(); save();
@@ -172,7 +172,7 @@ function rebuild() {
   }
   if (window.View) View.paths(old);
 }
-const townR = (t = town()) => t.id ? 9 + Math.ceil(G.age * .6) : 11 + G.age;
+const townR = (t = town()) => t.id ? 13 + Math.ceil(G.age * .8) : 14 + Math.ceil(G.age * 1.3);
 const nodeAt = (x, y) => { if (x < 0 || y < 0 || x >= M.w || y >= M.h) return null; const n = M.o[y * M.w + x]; if (!n || n.dead > now()) return null; if (n.dead) { n.dead = 0; n.hp = NODES[n.k].hp; } return M === OM && (occ.has(y * M.w + x) || pathTiles.has(y * M.w + x)) ? null : n; };
 function solid(x, y) {
   if (x < 0 || y < 0 || x >= M.w || y >= M.h) return true; const i = y * M.w + x, g = M.g[i]; if (SOLID.has(g)) return true;
@@ -253,10 +253,21 @@ function startBuild(t, move) {
   if (!M.home || !townsOn(M.id).length) goHome(); if (!move && (countB(t) >= capB(t) || !can(disc(levelCost(t, 1))))) return; stop();
   const T = move ? townOf(move) : town(); build = { t, move, x: 0, y: 0, T }; const at = findSpot(t, T, move); build.x = at ? at[0] : T.x + 3; build.y = at ? at[1] : T.y + 4; UI.close(); UI.buildBar();
 }
-function findSpot(t, T, move) {
+function findSpot(t, T, move, tight) {
   const s = BUILD[t].s, W = OM.w; let bd = 1e9, at = null;
-  for (let y = T.y - 22; y < T.y + 22; y++) for (let x = T.x - 22; x < T.x + 22; x++) { const d = Math.hypot(x + s / 2 - T.x - .5, (y + s / 2 - T.y - .5) * 1.1); if (d < bd && canPlace(t, x, y, move, T)) { let gap = true; for (let a = -1; a <= s && gap; a++) for (let b = -1; b <= s && gap; b++) if (occ.has((y + b) * W + x + a)) gap = false; if (gap) { bd = d; at = [x, y]; } } }
+  const R = townR(T) + 1; for (let y = T.y - R; y < T.y + R; y++) for (let x = T.x - R; x < T.x + R; x++) { const d = Math.hypot(x + s / 2 - T.x - .5, (y + s / 2 - T.y - .5) * 1.1); if (d < bd && canPlace(t, x, y, move, T)) { let gap = true; if (!tight) for (let a = -1; a <= s && gap; a++) for (let b = -1; b <= s && gap; b++) if (occ.has((y + b) * W + x + a)) gap = false; if (gap) { bd = d; at = [x, y]; } } }
   return at;
+}
+/* Alte Spielstaende: die Haeuser sind groesser geworden. Jede Stadt wird einmal neu aufgestellt, moeglichst am alten Platz. */
+function regrow() {
+  if (G.bs === 2) return; const kM = M, kO = OM, late = [];
+  for (const T of G.towns) {
+    const m = Gate.mapOf(T.m); if (!m) continue; const L = G.b.filter(b => (b.c || 0) === T.id), z = L.find(b => b.t === 'zentrum'), rest = L.filter(b => b !== z).sort((a, b) => Math.hypot(a.x - T.x, a.y - T.y) - Math.hypot(b.x - T.x, b.y - T.y));
+    G.b = G.b.filter(b => !rest.includes(b)); if (z) { z.x = T.x - 2; z.y = T.y - 2; } M = OM = m; rebuild();
+    for (const b of rest) { let at = null, bd = 1e9; for (let q = -3; q <= 3; q++) for (let a = -3; a <= 3; a++) { const d = Math.hypot(a, q), s = BUILD[b.t].s; if (d >= bd || !canPlace(b.t, b.x + a, b.y + q, null, T)) continue; let gap = true; for (let u = -1; u <= s && gap; u++) for (let v = -1; v <= s && gap; v++) if (occ.has((b.y + q + v) * OM.w + b.x + a + u)) gap = false; if (gap) { bd = d; at = [b.x + a, b.y + q]; } } at = at || findSpot(b.t, T) || findSpot(b.t, T, null, 1); if (at) { b.x = at[0]; b.y = at[1]; G.b.push(b); for (let v = 0; v < BUILD[b.t].s; v++) for (let u = 0; u < BUILD[b.t].s; u++) occ.set((b.y + v) * OM.w + b.x + u, b); } else late.push(b); }
+  }
+  for (const b of late) { const c = levelCost(b.t, b.l); for (const r in c) G.res[r] = have(r) + c[r]; for (const q of G.cit) if (q.j === b.id) q.j = null; }   // kein Platz mehr: Kosten zurueck
+  G.b.sort((a, b) => a.id - b.id); G.bs = 2; M = kM; OM = kO;
 }
 function canPlace(t, x, y, move, T = build && build.T || town()) { const s = BUILD[t].s, r = townR(T), W = OM.w; for (let b = 0; b < s; b++) for (let a = 0; a < s; a++) { const X = x + a, Y = y + b, o = occ.get(Y * W + X); if ((o && o !== move) || X < 1 || Y < 1 || X >= W - 1 || Y >= OM.h - 1 || SOLID.has(OM.g[Y * W + X]) || Math.hypot(X - T.x, Y - T.y) > r) return false; const n = OM.o[Y * W + X]; if (n && n.k === 'block') return false; if (Y > T.y && Y < T.y + 4 && Math.abs(X - T.x) < 2) return false; } return true; }
 function confirmBuild() {

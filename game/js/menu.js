@@ -3,11 +3,24 @@
 const Menu = (() => {
   const { root, $, esc, btn, VIEWS, A, enc } = UI.kit; let page = 'haupt', slot = 1, look = null, form = { n: '', t: '' }, del = 0, dir = 0, note = '', walkT = 0, askF = null, titleOn = false;
   const start = () => $('#start'), sw = (k, v, t) => btn('o-set', k + ':' + v, t, { c: Opt.get(k) === v ? 'on' : '', on: Opt.get(k) === v });
-  const DEFLOOK = '1-0-2-0-3-0-0-0-0-0-0';
+  const DEFLOOK = '1-0-2-0-3-0-0-0-0-0-0-0';
   /* ---------- Editor ---------- */
-  function editor(l, era) {
-    const v = Figures.parse(l); return `<div class="edit"><div class="prev"><img src="${Sprites.portraitUrl(era, l, 0)}" alt=""><canvas id="walk" width="52" height="40"></canvas><div class="row">${btn('e-turn', '', 'Drehen')}${btn('e-rnd', '', 'Zufall', { c: 'go' })}</div></div><div class="parts">${Figures.PARTS.map(([n, o], i) => `<div class="part"><span>${n}</span>${btn('e-part', i + ':-1', '‹', { c: 'sm' })}<b>${o[v[i]]}</b>${btn('e-part', i + ':1', '›', { c: 'sm' })}</div>`).join('')}</div></div>`;
+  // Freischaltung: Figurenteile kommen mit der Geschichte dazu (Figures.LOCK)
+  const lockOf = (i, n) => Figures.LOCK[i] && Figures.LOCK[i][n];
+  function open_(i, n) {
+    const k = lockOf(i, n); if (k == null || DEV) return true; if (!started || !G) return false; if (typeof k === 'number') return G.age >= k;
+    const [a, b] = k.split(':'), T = G.gt || {}; return a === 'tor' ? T.ring >= 2 : a === 'bunker' ? G.b.some(x => x.t === 'bunker') : a === 'welt' ? Object.values(T.w || {}).some(w => w.free) : a === 'frei' ? !!(T.w && T.w[b] && T.w[b].free) : a === 'bund' ? ((T.rel || {})[b] || 0) >= RELV[3] : false;
   }
+  function hint(k) {   // noch nichts von den Toren verraten, solange sie nicht gefunden sind
+    if (typeof k === 'number') return started && k <= G.age + 2 ? tr('ab ') + tr(ERAS[k].n) : 'kommt viel später'; if (!started || !G.gt || G.gt.ring < 2) return 'kommt später in der Geschichte';
+    const [a, b] = k.split(':'); return a === 'bund' ? tr('Bündnis mit ') + tr(RACES[b].n) : a === 'frei' ? tr('befreie ') + tr(WELT[b].n) : a === 'bunker' ? 'baue den Torbunker' : 'befreie eine fremde Welt';
+  }
+  const counts = () => { let a = 0, n = 0; for (const i in Figures.LOCK) for (const k in Figures.LOCK[i]) { n++; if (open_(+i, +k)) a++; } return [a, n]; };
+  function editor(l, era) {
+    const v = Figures.parse(l), [a, n] = counts(); return `<div class="edit"><div class="prev"><img src="${Sprites.portraitUrl(era, l, 0)}" alt=""><canvas id="walk" width="52" height="40"></canvas><div class="row">${btn('e-turn', '', 'Drehen')}${btn('e-rnd', '', 'Zufall', { c: 'go' })}</div></div><div><p class="dim">${a < n ? (started ? `${a} von ${n} besonderen Teilen freigeschaltet` : 'Mit der Geschichte kommen viele weitere Teile dazu.') : 'Alle besonderen Teile sind freigeschaltet.'}</p><div class="parts">${Figures.PARTS.map(([nm, o], i) => { const nx = o.findIndex((_, k) => !open_(i, k)); return `<div class="part"><span>${nm}</span>${btn('e-part', i + ':-1', '‹', { c: 'sm' })}<b>${o[v[i]]}</b>${btn('e-part', i + ':1', '›', { c: 'sm' })}${nx > 0 && started ? `<small>${esc(tr(o[nx]))} (${esc(tr(hint(lockOf(i, nx))))})</small>` : ''}</div>`; }).join('')}</div></div></div>`;
+  }
+  /* Meldung, sobald neue Teile offen sind */
+  function news() { if (!started || !G || DEV) return; const [a] = counts(); if (G.lk == null) { G.lk = a; return; } if (a > G.lk) { UI.toast(a - G.lk === 1 ? 'Neues Teil für deine Figur: Menü, Aussehen' : `${a - G.lk} neue Teile für deine Figur: Menü, Aussehen`, 'star'); G.lk = a; } }
   const edit = f => { const l = f(Figures.parse(look)); look = l; if (started) { G.hair = look; } };
   function walk(t) { const c = root.querySelector('#walk'); if (!c || !look) return; if (t - walkT < 110) return; walkT = t; const x = c.getContext('2d'), era = started ? Math.max(0, G.age) : 0; x.clearRect(0, 0, 52, 40); x.imageSmoothingEnabled = false; const f = (t / 160 | 0) % 4; x.drawImage(Sprites.person(era, dir, f, look), 0, 2); x.drawImage(Sprites.person(Math.max(era, 6), dir, 0, look), 26, 2); }
   VIEWS.figur = () => { look = Figures.parse(G.hair).join('-'); return ['Aussehen', editor(look, Math.max(0, G.age))]; };
@@ -45,7 +58,7 @@ const Menu = (() => {
     'm-new': v => { slot = +v || Slots.all().findIndex(s => !s) + 1; if (!slot) { go('laden'); return UI.toast('Alle Plätze sind belegt. Lösche zuerst einen Spielstand.'); } look = look || DEFLOOK; go('neu'); }, 'm-load': v => { const s = Slots.get(+v); s ? play(+v, s) : fail(); }, 'm-del': v => { if (del !== +v) del = +v; else { Slots.del(+v); del = 0; } draw(); },
     'm-go': () => { keep(); const s = newGame(form.n.trim() || 'Funke', form.t.trim() || 'Funkental', look); form = { n: '', t: '' }; play(slot, s, true); },
     'm-import': () => { try { const s = Slots.ok(JSON.parse(decodeURIComponent(escape(atob($('#icode').value.trim()))))); if (!s) throw 0; const n = Slots.all().findIndex(s => !s) + 1; if (!n) { note = 'Alle Plätze sind belegt. Lösche zuerst einen Spielstand.'; return draw(); } Slots.put(n, s); go('laden'); UI.toast('Spielstand geladen'); } catch (e) { note = 'Dieser Code ist ungültig.'; draw(); } },
-    'e-part': v => { const [i, d] = v.split(':').map(Number); edit(l => { const n = Figures.PARTS[i][1].length; l[i] = (l[i] + d + n) % n; return l.join('-'); }); draw(); }, 'e-rnd': () => { edit(() => Figures.randomLook()); draw(); }, 'e-turn': () => { dir = [2, 3, 1, 0][dir]; },
+    'e-part': v => { const [i, d] = v.split(':').map(Number); edit(l => { const n = Figures.PARTS[i][1].length; let k = l[i]; do k = (k + d + n) % n; while (!open_(i, k) && k !== l[i]); l[i] = k; return l.join('-'); }); draw(); }, 'e-rnd': () => { edit(() => Figures.randomLook(Math.random, 0, open_)); draw(); }, 'e-turn': () => { dir = [2, 3, 1, 0][dir]; },
     'o-set': v => { const i = v.indexOf(':'), k = v.slice(0, i), x = v.slice(i + 1); Opt.set(k, typeof Opt.DEF[k] === 'number' ? +x : x); redo(); }, 'o-zoom': v => { View.zoom(+v); }, 'o-full': () => { if (document.fullscreenElement) document.exitFullscreen(); else { const p = document.documentElement.requestFullscreen; if (p) Promise.resolve(p.call(document.documentElement)).catch(() => UI.toast('Vollbild geht hier leider nicht.')); else UI.toast('Vollbild geht hier leider nicht.'); } }, 'o-add': v => { Addons.toggle(v); redo(); }, 'o-reload': () => { save(); location.reload(); },
   });
   const redo = () => { if (started) { UI.kit.fresh = 1; UI.redraw(); } else draw(); };
@@ -59,14 +72,14 @@ const Menu = (() => {
   /* ---------- Hintergrundwelt ---------- */
   let bgSea = 0;
   function world_() {
-    G = newGame('', '', 0); G.seed = 4242; G.hair = DEFLOOK; EARTH = genEarth(4242); EARTH.id = 'erde'; EARTH.home = true; M = OM = EARTH; Gate.init(); G.b.push({ id: 2, t: 'haus', x: CX - 5, y: CY - 2, l: 1 }, { id: 3, t: 'haus', x: CX + 4, y: CY - 3, l: 6 }, { id: 4, t: 'wissen', x: CX + 4, y: CY + 2, l: 1 }, { id: 5, t: 'jagd', x: CX - 6, y: CY + 2, l: 1 }, { id: 6, t: 'haus', x: CX - 1, y: CY - 6, l: 12 }, { id: 7, t: 'werk', x: CX + 9, y: CY - 1, l: 3 }, { id: 8, t: 'feld', x: CX + 8, y: CY + 4, l: 2 }, { id: 9, t: 'wache', x: CX - 8, y: CY - 4, l: 1 }); for (let i = 0; i < 9; i++) G.cit.push({ id: 20 + i * 3, n: 'x' + i, h: 0, j: null, xp: 0 }); G.time = 246; Season.init(); npcs = []; rebuild(); P.x = CX * 16 + 8; P.y = (CY + 3) * 16; P.hp = 100; P.moving = false; P.dir = 0; cam.x = P.x - (innerWidth > 900 ? 105 : 0); cam.y = P.y - (innerWidth > 900 ? 14 : -40);
+    G = newGame('', '', 0); G.seed = 4242; G.hair = DEFLOOK; EARTH = genEarth(4242); EARTH.id = 'erde'; EARTH.home = true; M = OM = EARTH; Gate.init(); G.b.push({ id: 2, t: 'haus', x: CX - 7, y: CY - 4, l: 1 }, { id: 3, t: 'haus', x: CX + 4, y: CY - 4, l: 6 }, { id: 4, t: 'wissen', x: CX + 4, y: CY + 2, l: 1 }, { id: 5, t: 'jagd', x: CX - 7, y: CY + 2, l: 1 }, { id: 6, t: 'haus', x: CX - 2, y: CY - 8, l: 12 }, { id: 7, t: 'werk', x: CX + 9, y: CY - 3, l: 3 }, { id: 8, t: 'feld', x: CX + 9, y: CY + 3, l: 2 }, { id: 9, t: 'wache', x: CX - 11, y: CY - 3, l: 1 }); for (let i = 0; i < 9; i++) G.cit.push({ id: 20 + i * 3, n: 'x' + i, h: 0, j: null, xp: 0 }); G.time = 246; Season.init(); npcs = []; rebuild(); P.x = CX * 16 + 8; P.y = (CY + 3) * 16; P.hp = 100; P.moving = false; P.dir = 0; cam.x = P.x - (innerWidth > 900 ? 105 : 0); cam.y = P.y - (innerWidth > 900 ? 14 : -40);
   }
   function title() {
     if (started) { save(); started = false; } scene = null; Films.clear(); UI.close(); UI.sceneOn(); UI.buildBar(); world_(); page = 'haupt'; draw(); if (!titleOn) { titleOn = true; let n = 0, last = 0; const f = t => { if (started || !titleOn) { titleOn = false; return; } requestAnimationFrame(f); walk(t); Sound.tick(Math.min(.1, (t - last) / 1000)); if (n++ & 1) { walkers(.033); View.render(t / 1000, .03); } last = t; }; requestAnimationFrame(f); }
   }
   setInterval(() => { if (started) walk(performance.now()); }, 120);
   const size = () => { const z = Math.min(Opt.get('ui') / 100, Math.max(.8, Math.min(innerWidth / 360, innerHeight / 340))); document.documentElement.style.setProperty('--z', z); document.documentElement.style.setProperty('--vw', innerWidth / z / 100 + 'px'); document.documentElement.style.setProperty('--vh', innerHeight / z / 100 + 'px'); root.classList.toggle('w1', innerWidth / z <= 1100); root.classList.toggle('w2', innerWidth / z <= 760); root.classList.toggle('h1', innerHeight / z <= 480); }; Opt.on(k => { if (k === 'ui') size(); }); addEventListener('resize', size); size();
-  return { title, back, ask, asking: () => !!askF, page: go, world: world_ };
+  return { news, title, back, ask, asking: () => !!askF, page: go, world: world_ };
 })();
 
 /* ---------- Programmstart ---------- */

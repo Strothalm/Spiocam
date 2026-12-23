@@ -46,7 +46,7 @@ const RNDNAME = [['Kal', 'Ves', 'Tor', 'Mir', 'Ash', 'Ul', 'Bran', 'Sel', 'Ny', 
 const FREEB = ['wueste', 'wiese', 'wald', 'rost', 'fels', 'eis', 'inseln', 'moor', 'lava'];
 function weltOf(id) {   // feste Welt oder zufaellige Adresse "x123"
   if (WELT[id]) return WELT[id]; const h = strHash('welt' + id), lv = 6 + h % 6, pool = [['kupfer', 'eisen', 'gold'], ['uran', 'bauxit', 'silizium'], ['titan', 'wolfram', 'lithium'], ['diamant', 'iridium', 'he3'], ['platin', 'deut', 'eis'], ['exo', 'kristall', 'platin']][lv - 6];
-  return { n: RNDNAME[0][h % 10] + RNDNAME[1][(h >> 4) % 10], b: FREEB[(h >> 8) % 9], lv, kern: 0, res: pool, mobs: [['garde', 'lanze'], ['kaefer', 'kaefer', 'kaefer'], ['hohler', 'kaefer'], ['eber', 'wolf', 'kaefer']][(h >> 12) % 4], task: { kill: 12 }, rnd: 1, d: 'Eine unbekannte Welt. Niemand weiß, was euch dort erwartet.', sieg: 'Diese Welt ist jetzt sicher.' };
+  return { n: RNDNAME[0][h % 10] + RNDNAME[1][(h >>> 4) % 10], b: FREEB[(h >>> 8) % 9], lv, kern: 0, res: pool, mobs: [['garde', 'lanze'], ['kaefer', 'kaefer', 'kaefer'], ['hohler', 'kaefer'], ['eber', 'wolf', 'kaefer']][(h >>> 12) % 4], task: { kill: 12 }, rnd: 1, d: 'Eine unbekannte Welt. Niemand weiß, was euch dort erwartet.', sieg: 'Diese Welt ist jetzt sicher.' };
 }
 
 /* Raeume im Torbunker: x,y,w,h in Kacheln; row 0 liegt ueber dem Gang, row 1 darunter */
