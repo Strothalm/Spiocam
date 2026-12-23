@@ -1,5 +1,5 @@
 'use strict';
-/* Spiellogik, Steuerung und Darstellung. */
+/* Spiellogik und Steuerung. Gezeichnet wird in render.js, Jahreszeiten stehen in season.js. */
 const DEV = !!window.GAME_DEV, KEY = DEV ? 'funke.dev' : 'funke.save';
 let G = null, M = null, EARTH = null;                 // Spielstand, aktuelle Karte, Oberflaeche
 const P = { x: 0, y: 0, dir: 0, fr: 0, hp: 100, hurt: 0, swing: 0, path: null, target: null, auto: null, lag: 0, use: null };
@@ -15,7 +15,7 @@ function newGame(name, town, hair) {
 function save() { if (!G || !started) return; if (M === EARTH) { G.px = P.x; G.py = P.y; } G.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* Speicher gesperrt: Spielcode bleibt als Sicherung */ } }
 function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
 function start(state) {
-  G = state; EARTH = genEarth(G.seed); M = EARTH; started = true; npcs = [];
+  G = state; Season.init(); EARTH = genEarth(G.seed); M = EARTH; started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); rebuild();
   const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
@@ -40,7 +40,7 @@ const skill = c => Math.min(10, Math.floor(Math.sqrt(c.xp / 6)));
 const workersOf = b => G.cit.filter(c => c.j === b.id);
 const isProd = t => !!BUILD[t].pick;
 const effOf = b => workersOf(b).reduce((s, c) => s + .7 + .06 * skill(c), 0) / slots(b.l);
-const perMin = b => { const r = b.p; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1); };
+const perMin = b => { const r = b.p; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b); };
 const eatPerMin = () => G.cit.length * .006 * rate(Math.max(0, G.age));
 function pickList(b) {
   return BUILD[b.t].pick.filter(r => r === 'wissen' || (RECIPES[r] ? RES[r].e <= lineOf(b.t) && Object.keys(RECIPES[r]).every(k => G.seen[k]) : G.seen[r] && RES[r].e <= Math.max(1, lineOf(b.t))));
@@ -137,10 +137,11 @@ function finale() { if (G.won || !STORY[G.q] || !STORY[G.q].end || !pay(finalCos
 /* ---------- Karte, Kollision, Wege ---------- */
 let occ = new Map();
 function rebuild() {
-  recalc(); window.WORKSHOP_STYLE = G.line.hand; occ = new Map(); pathTiles = new Set();
+  const old = pathTiles; recalc(); window.WORKSHOP_STYLE = G.line.hand; occ = new Map(); pathTiles = new Set();
   for (const b of G.b) for (let y = 0; y < BUILD[b.t].s; y++) for (let x = 0; x < BUILD[b.t].s; x++) occ.set((b.y + y) * WORLD + b.x + x, b);
   for (const b of G.b.slice(1)) { let x = b.x + (BUILD[b.t].s >> 1), y = b.y + BUILD[b.t].s; const tx = CX, ty = CY + 2; const add = () => { const k = y * WORLD + x; if (EARTH.g[k] > 1) pathTiles.add(k); }; add(); while (y !== ty) { y += Math.sign(ty - y); add(); } while (x !== tx) { x += Math.sign(tx - x); add(); } }
   for (let x = CX - 3; x <= CX + 3; x++) for (let y = CY - 2; y <= CY + 3; y++) if (Math.abs(x - CX) + Math.abs(y - CY) < 6) pathTiles.add(y * WORLD + x);
+  if (window.View) View.paths(old);
 }
 const townR = () => 11 + G.age;
 const nodeAt = (x, y) => { if (x < 0 || y < 0 || x >= M.w || y >= M.h) return null; const n = M.o[y * M.w + x]; if (!n || n.dead > now()) return null; if (n.dead) { n.dead = 0; n.hp = NODES[n.k].hp; } return M === EARTH && (occ.has(y * M.w + x) || pathTiles.has(y * M.w + x)) ? null : n; };
@@ -167,7 +168,7 @@ function goAuto() {
   let hit = null; const path = findPath((a, b) => { for (const [dx, dy] of DIRS) { const n = nodeAt(a + dx, b + dy); if (n && n.res === P.auto && n.k !== 'block' && toolOk(n)) { hit = [a + dx, b + dy]; return true; } } return false; }, 16000);
   if (!path) { UI.toast('Hier gibt es nichts mehr davon.'); P.auto = null; return; } P.path = path; P.target = hit;
 }
-function enter(m, x, y) { M = m; P.x = x; P.y = y; stop(); parts = []; texts = []; unstick(); cam.x = P.x; cam.y = P.y; UI.place(); }
+function enter(m, x, y) { M = m; P.x = x; P.y = y; stop(); parts = []; texts = []; unstick(); cam.x = P.x; cam.y = P.y; View.fade(); UI.place(); }
 function stop() { P.hunt = null; P.path = null; P.target = null; P.auto = null; P.use = null; }
 function goHome() { if (M !== EARTH) P.back = null; enter(EARTH, EARTH.sx, EARTH.sy); }
 function nearFeature() { let b = null, bd = 22; for (const f of M.f) { if (f.t === 'chest' && (f.open || G.opened[f.id])) continue; const d = Math.hypot(f.x - P.x, f.y + (f.t === 'cave' ? 6 : 0) - P.y); if (d < bd) { bd = d; b = f; } } return b; }
@@ -188,7 +189,7 @@ function openChest(f) {
 }
 
 /* ---------- Abbau und Kampf ---------- */
-const hitGain = r => RES[r].r * Math.pow(GROWTH, G.gear.tool - 1) * mult.g * (G.gear.tool ? 1 : 1.1) * D.spd;
+const hitGain = r => Season.pick(r) * RES[r].r * Math.pow(GROWTH, G.gear.tool - 1) * mult.g * (G.gear.tool ? 1 : 1.1) * D.spd;
 const frac = {}; const whole = (r, n) => { frac[r] = (frac[r] || 0) + n; const w = Math.floor(frac[r]); frac[r] -= w; return w; };
 function strike() {
   if (P.swing > 0) return; const atk = 4 * Math.pow(1.5, G.gear.weapon);
@@ -256,10 +257,8 @@ function snd(k) {
 }
 
 /* ---------- Eingabe ---------- */
-const keys = {}, cv = document.getElementById('game'), cx = cv.getContext('2d'); let joy = null, act = false, SC = 3, VW = 0, VH = 0;
+const keys = {}, cv = document.getElementById('game'); let joy = null, act = false;
 const cam = { x: 0, y: 0 };
-function resize() { const w = innerWidth, h = innerHeight; SC = Math.max(2, Math.round(Math.min(w / 190, h / 170))); if (Math.min(w, h) < 520) SC = 2; VW = Math.ceil(w / SC); VH = Math.ceil(h / SC); cv.width = VW; cv.height = VH; cv.style.width = VW * SC + 'px'; cv.style.height = VH * SC + 'px'; cx.imageSmoothingEnabled = false; }
-addEventListener('resize', resize);
 const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
 const blocked = () => !started || scene || UI.modal();
 addEventListener('keydown', e => {
@@ -269,14 +268,15 @@ addEventListener('keydown', e => {
   if (UI.talking() && (k === ' ' || k === 'enter')) { e.preventDefault(); if (!e.repeat) UI.nextLine(); return; }
   if (UI.modal()) return; if (/^arrow| $/.test(k) || k === ' ') e.preventDefault();
   if (build) { const d = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] }[k]; if (d) { build.x += d[0]; build.y += d[1]; } if ((k === 'enter' || k === ' ') && !e.repeat) confirmBuild(); return; }
+  if (k === '+' || k === '-') return View.zoom(k === '+' ? 1 : -1);
   if (!e.repeat && (k === 'e' || k === 'enter')) return interact(); if (!e.repeat && k === ' ') pressAct(true);
-  const m = { b: 'bauen', f: 'fort', c: 'leute', m: 'karte', q: 'story' }[k]; if (m && !e.repeat) UI.open(m); keys[k] = true;
+  const m = { b: 'bauen', f: 'fort', c: 'leute', m: 'karte', q: 'story', j: 'jahr' }[k]; if (m && !e.repeat) UI.open(m); keys[k] = true;
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') act = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; act = false; joy = null; });
 function interact() { const f = nearFeature(); if (f) return useFeature(f); const b = nearBuilding(); if (b) UI.open('geb', b); }
 function pressAct(v) { if (v && !blocked()) { const f = nearFeature(); if (f && !(M.mobs.some(m => Math.hypot(m.x - P.x, m.y - P.y) < 27))) { useFeature(f); return; } } act = v; }
-const world = e => [(e.clientX / SC) + cam.x - VW / 2, (e.clientY / SC) + cam.y - VH / 2];
+const world = e => View.world(e.clientX, e.clientY);
 cv.addEventListener('pointerdown', e => { if (scene) { if (scene.t > 1) scene.t = 99; return; } if (blocked()) return; joy = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { } });
 cv.addEventListener('pointermove', e => { if (!joy || joy.id !== e.pointerId) return; const dx = e.clientX - joy.x, dy = e.clientY - joy.y, l = Math.hypot(dx, dy); if (l > 14) joy.on = true; if (joy.on) { joy.dx = dx / Math.max(l, 1) * Math.min(1, l / 45); joy.dy = dy / Math.max(l, 1) * Math.min(1, l / 45); } });
 const up = e => { if (!joy || joy.id !== e.pointerId) return; const j = joy; joy = null; if (!j.on && !blocked() && e.type === 'pointerup') tap(...world(e)); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -330,84 +330,8 @@ function mobAI(m, dt) {
   if (m.vx) m.flip = m.vx < 0; const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt; if (!solid(nx >> 4, m.y >> 4)) m.x = nx; else m.t = 0; if (!solid(m.x >> 4, ny >> 4)) m.y = ny; else m.t = 0; if (I.dmg && d < 13) hurt(m);
 }
 function walkers(dt) {
-  const want = Math.min(30, G.cit.length); while (npcs.length < want) npcs.push({ x: CX * 16 + 8, y: (CY + 2) * 16 + 8, k: (CY + 2) * WORLD + CX, d: 0, w: Math.random() * 4, fr: 0 }); npcs.length = Math.min(npcs.length, want);
-  npcs.forEach((n, i) => { n.c = G.cit[i]; if (n.w > 0) { n.w -= dt; n.mv = 0; return; } const X = (n.k % WORLD) * 16 + 8, Y = (n.k / WORLD | 0) * 16 + 9, d = Math.hypot(X - n.x, Y - n.y); if (d < 1) { const o = [1, -1, WORLD, -WORLD].map(q => n.k + q).filter(k => pathTiles.has(k) && !(occ.get(k)) && k !== n.pk), nk = o.length ? o[Math.random() * o.length | 0] : n.pk; if (!nk || !pathTiles.has(nk) || occ.get(nk)) { n.w = 1; n.pk = 0; if (!pathTiles.has(n.k) || occ.get(n.k)) { n.k = (CY + 2) * WORLD + CX; n.x = CX * 16 + 8; n.y = (CY + 2) * 16 + 8; } return; } n.pk = n.k; n.k = nk; if (Math.random() < .12) n.w = 1 + Math.random() * 4; } else { const vx = (X - n.x) / d, vy = (Y - n.y) / d; n.x += vx * 24 * dt; n.y += vy * 24 * dt; n.d = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 2 : 3) : vy > 0 ? 0 : 1; n.fr += dt * 6; n.mv = 1; } });
-}
-
-/* ---------- Darstellung ---------- */
-const dark = document.createElement('canvas'), dx2 = dark.getContext('2d');
-function chunk(cxn, cyn) { const k = cyn * 64 + cxn; let c = M.chunks.get(k); if (!c) { c = Sprites.mk(256, 256, (p, x) => { for (let y = 0; y < 16; y++) for (let a = 0; a < 16; a++) { const X = cxn * 16 + a, Y = cyn * 16 + y; if (X < M.w && Y < M.h) Sprites.groundTile(x, M, X, Y, a * 16, y * 16); else p('#0b0c14', a * 16, y * 16, 16, 16); } }); M.chunks.set(k, c); } return c; }
-function text(s, x, y, c) { cx.font = '8px Silkscreen,monospace'; cx.textAlign = 'center'; cx.fillStyle = '#15110e'; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cx.fillText(s, x + a, y + b); cx.fillStyle = c; cx.fillText(s, x, y); }
-function render(t) {
-  if (scene) return renderScene();
-  const ox = Math.round(cam.x - VW / 2), oy = Math.round(cam.y - VH / 2); cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = M === EARTH ? '#235a7d' : '#0b0c14'; cx.fillRect(0, 0, VW, VH); cx.translate(-ox, -oy);
-  const x0 = Math.max(0, ox >> 4), y0 = Math.max(0, oy >> 4), x1 = Math.min(M.w - 1, (ox + VW) >> 4), y1 = Math.min(M.h - 1, (oy + VH + 24) >> 4);
-  for (let b = y0 >> 4; b <= y1 >> 4; b++) for (let a = x0 >> 4; a <= x1 >> 4; a++) cx.drawImage(chunk(a, b), a * 256, b * 256);
-  const list = [], add = (y, f) => list.push([y, f]);
-  if (M === EARTH) {
-    const pc = G.age < 3 ? ['#b08e5c', '#c2a06c'] : G.age < 5 ? ['#a7a18c', '#bab49f'] : G.age < 8 ? ['#72777a', '#83898c'] : ['#cfdad8', '#e4ecea'];
-    for (const k of pathTiles) { const x = k % WORLD, y = k / WORLD | 0; if (x < x0 || x > x1 || y < y0 || y > y1) continue; const X = x * 16, Y = y * 16; cx.fillStyle = pc[0]; const l = pathTiles.has(k - 1), r = pathTiles.has(k + 1), u = pathTiles.has(k - WORLD), d = pathTiles.has(k + WORLD); cx.fillRect(X + (l ? 0 : 2), Y + (u ? 0 : 2), 16 - (l ? 0 : 2) - (r ? 0 : 2), 16 - (u ? 0 : 2) - (d ? 0 : 2)); cx.fillStyle = pc[1]; cx.fillRect(X + 4 + (x * 7 + y * 3) % 6, Y + 5, 3, 1); cx.fillRect(X + 3 + (x + y * 5) % 8, Y + 11, 3, 1); }
-    for (let i = 0; i < 26; i++) { const x = x0 + (i * 37 + (t * .5 | 0) * 13) % (x1 - x0 + 1), y = y0 + (i * 53 + (t * .5 | 0) * 7) % (y1 - y0 + 1); if (M.g[y * WORLD + x] < 2) { cx.fillStyle = 'rgba(220,245,250,.55)'; cx.fillRect(x * 16 + 4, y * 16 + 7, 5, 1); } }
-    for (const b of G.b) { const s = BUILD[b.t].s; if (b.x > x1 + 1 || b.x + s < x0 || b.y - 2 > y1 || b.y + s < y0 || (build && build.move === b)) continue; const im = Sprites.building(b.t, b.l), Y = (b.y + s) * 16; add(b.t === 'feld' || b.t === 'rampe' ? b.y * 16 : Y - 3, () => { cx.drawImage(im, b.x * 16, Y - im.height); extra(b, Y, t, im); }); }
-    for (const n of npcs) if (n.c) add(n.y, () => cx.drawImage(Sprites.person(G.age, n.d, n.mv ? n.fr % 4 | 0 : 0, n.c.h), Math.round(n.x - 7), Math.round(n.y - 16)));
-  }
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const n = M.o[y * M.w + x]; if (!n || (n.k === 'block' && !n.wall) || !nodeAt(x, y)) continue; const sh = n.shake > 0 ? (n.shake -= .016, Math.random() * 2 - 1 | 0) : 0;
-    if (n.wall || NODES[n.k].wall) { const b = M.o[(y + 1) * M.w + x], im = Sprites.wall(M.theme % 8, n.k === 'erz' ? n.res : null, (x * 7 + y * 13) % 4, !(b && b.dead <= now() && (b.wall || NODES[b.k]?.wall))); add(y * 16 + 8, () => cx.drawImage(im, x * 16 + sh, y * 16)); }
-    else { const im = Sprites.node(n.k === 'baum' ? 'baum' + (n.v || 0) : n.k); add(y * 16 + 14, () => cx.drawImage(im, x * 16 + 8 - (im.width >> 1) + sh, y * 16 + 16 - im.height)); }
-  }
-  for (const f of M.f) { const open = f.open || G.opened[f.id], im = Sprites.feature(f.t === 'chest' && open ? 'chestopen' : f.t); add(f.t === 'down' || f.t === 'up' ? f.y - 14 : f.y - 2, () => cx.drawImage(im, f.x - (im.width >> 1), f.y - im.height)); }
-  for (const m of M.mobs) { const im = Sprites.mob(m.k, m.an * 6 % 2 | 0, m.flip); add(m.y, () => { cx.drawImage(im, Math.round(m.x - im.width / 2), Math.round(m.y - im.height + 3 - (MOBINFO[m.k].fly ? 5 + Math.sin(m.an * 6) * 2 : 0))); if (m.hp < m.max) { cx.fillStyle = '#15110e'; cx.fillRect(m.x - 9, m.y - im.height - 4, 18, 3); cx.fillStyle = '#e8604c'; cx.fillRect(m.x - 8, m.y - im.height - 3, 16 * Math.max(0, m.hp / m.max), 1); } }); }
-  add(P.y, () => { if (P.hurt > 0 && (P.hurt * 14 | 0) % 2) return; const x = Math.round(P.x), y = Math.round(P.y); cx.fillStyle = 'rgba(20,16,12,.3)'; cx.fillRect(x - 5, y - 1, 10, 3); cx.drawImage(Sprites.person(G.age, P.dir, P.moving ? P.fr % 4 | 0 : 0, G.hair, !!DEST[M.kind]), x - 7, y - 17); if (P.swing > .12) tool(x, y); });
-  list.sort((a, b) => a[0] - b[0]); for (const e of list) e[1]();
-  if (P.target) { cx.strokeStyle = '#f6edd2'; cx.strokeRect(P.target[0] * 16 + .5, P.target[1] * 16 + .5, 15, 15); }
-  for (const p of parts) { cx.fillStyle = p.c; cx.fillRect(p.x | 0, p.y | 0, 2, 2); }
-  lighting(ox, oy, t);
-  if (build) { const s = BUILD[build.t].s, ok = canPlace(build.t, build.x, build.y, build.move), im = Sprites.building(build.t, build.move ? build.move.l : 1); cx.fillStyle = ok ? 'rgba(120,220,110,.45)' : 'rgba(232,80,70,.5)'; cx.fillRect(build.x * 16, build.y * 16, s * 16, s * 16); cx.globalAlpha = .85; cx.drawImage(im, build.x * 16, (build.y + s) * 16 - im.height); cx.globalAlpha = 1; cx.strokeStyle = 'rgba(246,237,210,.6)'; cx.setLineDash([4, 4]); cx.beginPath(); cx.arc(CX * 16 + 8, CY * 16 + 8, townR() * 16 + 8, 0, 7); cx.stroke(); cx.setLineDash([]); }
-  for (const s of texts) { cx.globalAlpha = Math.min(1, s.t * 2); text(s.s, s.x + (s.r ? 6 : 0), s.y, s.c || '#f6edd2'); if (s.r) cx.drawImage(Sprites.icon(s.r), Math.round(s.x - 14), Math.round(s.y - 9)); cx.globalAlpha = 1; }
-  if (joy && joy.on) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = .4; cx.strokeStyle = '#f6edd2'; cx.beginPath(); cx.arc(joy.x / SC, joy.y / SC, 45 / SC, 0, 7); cx.stroke(); cx.fillStyle = '#f6edd2'; cx.beginPath(); cx.arc(joy.x / SC + joy.dx * 45 / SC, joy.y / SC + joy.dy * 45 / SC, 16 / SC, 0, 7); cx.fill(); cx.globalAlpha = 1; }
-}
-function tool(x, y) { const a = [[7, -4], [-9, -12], [9, -8], [-11, -8]][P.dir], k = P.swing > .24 ? -4 : 2, c = ['#8a5a33', '#8d9490', '#8d9490', '#c08a34', '#b9c0bf', '#d9e6ec', '#e8853d', '#6db6f2', '#ffffff', '#ff8a3d', '#e64a8b', '#8fd0ea', '#ffd45c'][G.gear.tool]; cx.fillStyle = '#5b3820'; cx.fillRect(x + a[0], y + a[1] + k, 2, 7); cx.fillStyle = c; cx.fillRect(x + a[0] - 2, y + a[1] + k - 2, 6, 3); }
-function extra(b, Y, t, im) {
-  const X = b.x * 16, st = buildStyle(b.t, b.l), busy = !isProd(b.t) || (G.cit.some(c => c.j === b.id) && !b.off && !b.idle);
-  if (b.t === 'zentrum' && st === 0) { cx.fillStyle = ['#ffd45c', '#e8853d', '#fff3b0'][t * 9 % 3 | 0]; cx.fillRect(X + 20 + (t * 7 % 6 | 0), Y - 34 + (t * 11 % 4 | 0), 3, 3); }
-  if (busy && (b.t === 'schmelze' || b.t === 'kraftwerk' || b.t === 'chemie' || (st === 5 && b.t !== 'feld'))) for (let i = 0; i < 4; i++) { const q = (t * .4 + i / 4 + b.id * .13) % 1; cx.fillStyle = `rgba(${b.t === 'kraftwerk' && st > 5 ? '240,245,245' : '120,116,112'},${.5 * (1 - q)})`; const r = 2 + q * 4 | 0; cx.fillRect(X + 22 + Math.sin(q * 5 + i) * 3 - r / 2 | 0, Y - 44 - q * 20 | 0, r, r); }
-  if (b.t === 'rampe' && Object.values(G.dest).some(d => d.parts)) { const r = Sprites.feature('rocket'); cx.drawImage(r, X + 16, Y - 14 - r.height); }
-  if (b.t === 'tor' || b.t === 'fusion') { cx.fillStyle = `rgba(200,255,250,${.15 + .12 * Math.sin(t * 4)})`; cx.beginPath(); cx.arc(X + BUILD[b.t].s * 8, Y - 26, BUILD[b.t].s * 5, 0, 7); cx.fill(); }
-  if (isProd(b.t) && !busy) { const yy = Y - im.height - 4 + (t * 2 % 2 | 0); cx.fillStyle = '#15110e'; cx.fillRect(X + 11, yy - 1, 10, 9); cx.fillStyle = b.off ? '#9aa39f' : '#f4d35e'; cx.fillRect(X + 12, yy, 8, 7); cx.fillStyle = '#15110e'; cx.fillRect(X + 15, yy + 1, 2, 3); cx.fillRect(X + 15, yy + 5, 2, 1); }
-}
-const dayDark = () => { const p = (G.time / 480) % 1; return Math.max(0, Math.min(.5, (Math.abs(p - .5) < .5 ? Math.cos((p - .75) * 6.283) : 0) * .75)); };
-function lighting(ox, oy, t) {
-  const a = M === EARTH ? dayDark() : M.dark; if (!a || a < .02) return; if (dark.width !== VW || dark.height !== VH) { dark.width = VW; dark.height = VH; }
-  dx2.globalCompositeOperation = 'source-over'; dx2.clearRect(0, 0, VW, VH); dx2.fillStyle = M === EARTH ? `rgba(16,22,58,${a})` : `rgba(10,8,18,${a})`; dx2.fillRect(0, 0, VW, VH); dx2.globalCompositeOperation = 'destination-out';
-  const L = Sprites.light, put = (x, y, r) => { if (x + r > ox && y + r > oy && x - r < ox + VW && y - r < oy + VH) dx2.drawImage(L, x - ox - r, y - oy - r, r * 2, r * 2); };
-  put(P.x, P.y - 8, (M === EARTH ? 58 : 84) * mult.l * (1 + Math.sin(t * 7) * .015)); if (M === EARTH) for (const b of G.b) if (b.t !== 'feld') put((b.x + BUILD[b.t].s / 2) * 16, (b.y + BUILD[b.t].s) * 16 - 12, b.t === 'zentrum' ? 86 : 38);
-  for (const f of M.f) if (f.t !== 'cave' && !f.open) put(f.x, f.y - 8, f.t === 'chest' ? 20 : 46);
-  if (M !== EARTH || a > .1) { const x0 = ox >> 4, y0 = oy >> 4; for (let y = Math.max(0, y0); y < Math.min(M.h, y0 + (VH >> 4) + 2); y++) for (let x = Math.max(0, x0); x < Math.min(M.w, x0 + (VW >> 4) + 2); x++) { const n = M.o[y * M.w + x]; if (n && n.dead <= now() && (n.k === 'rune' || n.res === 'uran' || n.res === 'exo')) put(x * 16 + 8, y * 16 + 8, 26); } }
-  cx.drawImage(dark, ox, oy);
-}
-
-/* ---------- Zwischenszenen ---------- */
-const mix = (a, b, f) => { f = Math.max(0, Math.min(1, f)); const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * f))})`; };
-function stars(a, off = 0) { for (let i = 0; i < 130; i++) { const x = Sprites.hash(i, 1) * VW | 0, y = (Sprites.hash(i, 2) * VH + off * (1 + Sprites.hash(i, 3))) % VH | 0; cx.fillStyle = `rgba(255,250,235,${a * (.3 + Sprites.hash(i, 4) * .7)})`; cx.fillRect(x, y, Sprites.hash(i, 5) > .9 ? 2 : 1, off > 40 ? 3 : 1); } }
-function renderScene() {
-  const s = scene, t = s.t, mx = VW >> 1; cx.setTransform(1, 0, 0, 1, 0, 0);
-  if (s.k === 'launch') {
-    const h = Math.max(0, t - 2), alt = h * h * 34, f = alt / 520; cx.fillStyle = mix('#7cc4e0', '#0b0c14', f); cx.fillRect(0, 0, VW, VH); stars(Math.max(0, f - .4), alt);
-    for (let i = 0; i < 9; i++) { const y = (Sprites.hash(i, 7) * VH * 2 - VH + alt * 1.2); if (y < VH && f < 1) { cx.fillStyle = 'rgba(255,255,255,.75)'; const x = Sprites.hash(i, 8) * VW | 0; cx.fillRect(x, y, 36, 6); cx.fillRect(x + 7, y - 5, 20, 6); } }
-    const gy = VH * .78 + alt; if (gy < VH + 40) { cx.fillStyle = '#6fa644'; cx.fillRect(0, gy, VW, VH); cx.fillStyle = '#7c8584'; cx.fillRect(mx - 40, gy - 4, 80, 10); cx.fillStyle = '#c9412f'; cx.fillRect(mx + 18, gy - 66, 4, 64); }
-    if (t > 5.4) { const r = (t - 5.4) * 34, pl = { mond: '#a9a8a4', mars: '#c0613c', astro: '#6b625e' }[s.d]; if (pl) { Sprites.blob((c, x, y, w, q) => { cx.fillStyle = c; cx.fillRect(x, y, w, q); }, mx, VH * .2 | 0, Math.max(4, r | 0), pl); } }
-    const im = Sprites.feature('rocket'), ry = Math.round(VH * .78 - im.height * 2 - 4 - Math.min(h * 14, VH * .22)), sh = t > 1 && t < 4 ? Math.random() * 2 - 1 | 0 : 0; cx.drawImage(im, mx - 16 + sh, ry, 32, 88);
-    if (t > 1) for (let i = 0; i < 46; i++) { cx.fillStyle = ['#ffd45c', '#e8853d', '#fff3b0', '#c9412f'][i % 4]; const l = Math.random() * 34; cx.fillRect(mx - 7 + Math.random() * 12, ry + 84 + l, 4, 5); }
-    if (t < 2) { cx.save(); cx.scale(3, 3); text(String(Math.max(1, 3 - (t * 1.5 | 0))), mx / 3, VH * .3 / 3, '#f6edd2'); cx.restore(); } if (t > 8) endScene();
-  } else if (s.k === 'warp') {
-    cx.fillStyle = '#0b0c14'; cx.fillRect(0, 0, VW, VH); for (let i = 0; i < 150; i++) { const a = Sprites.hash(i, 1) * 6.283, r = ((Sprites.hash(i, 2) + t * .5) % 1) ** 2 * VW * .8; cx.fillStyle = ['#a8f3fb', '#46c6dc', '#ffd45c', '#f6edd2'][i % 4]; const l = 1 + r / 40; cx.fillRect(mx + Math.cos(a) * r, VH / 2 + Math.sin(a) * r, l * 2, l); } if (t > 4.4) { cx.fillStyle = `rgba(255,255,255,${Math.min(1, (t - 4.4) * 1.6)})`; cx.fillRect(0, 0, VW, VH); } if (t > 5.2) endScene();
-  } else {
-    cx.fillStyle = '#0d1230'; cx.fillRect(0, 0, VW, VH); stars(.9); const on = Math.sin(t * 5) > -.2, sy = VH * .22 | 0; cx.fillStyle = on ? '#fffbe0' : '#6a6a88'; cx.fillRect(mx - 1, sy - 5, 3, 11); cx.fillRect(mx - 5, sy - 1, 11, 3); if (on) { cx.fillStyle = 'rgba(255,240,180,.16)'; cx.beginPath(); cx.arc(mx, sy, 22, 0, 7); cx.fill(); }
-    const gy = VH * .74 | 0; cx.fillStyle = '#1d3326'; cx.fillRect(0, gy, VW, VH); cx.fillStyle = '#142519'; for (let i = 0; i < 24; i++) { const x = Sprites.hash(i, 21) * VW | 0, h = 14 + Sprites.hash(i, 22) * 26 | 0; for (let j = 0; j < h; j++) cx.fillRect(x - (j >> 2), gy - h + j, (j >> 1) + 1, 1); }
-    cx.fillStyle = 'rgba(232,133,61,.18)'; cx.beginPath(); cx.arc(mx, gy + 14, 44, 0, 7); cx.fill(); const c = Sprites.building('zentrum', 1); cx.drawImage(c, mx - 24, gy - 26); cx.drawImage(Sprites.person(0, 1, 0, 2), mx - 34, gy + 4);
-    const L = ['Irgendwo, auf einer jungen Welt …', 'Ein Feuer ist fast aus.', 'Und über ihm flackert ein Stern.', 'Immer im selben Takt.']; if (t > 1) text(L[Math.min(3, (t - 1) / 3 | 0)], mx, VH * .46, '#f6edd2'); if (t > 14) endScene();
-  }
+  const idle = G.cit.filter(c => !c.j), pool = idle.concat(G.cit.filter(c => c.j)), want = Math.ceil(Math.min(30, idle.length + Math.ceil((pool.length - idle.length) * .35)) * (View.night() > .6 ? .3 : 1)); while (npcs.length < want) npcs.push({ x: CX * 16 + 8, y: (CY + 2) * 16 + 8, k: (CY + 2) * WORLD + CX, d: 0, w: Math.random() * 4, fr: 0 }); npcs.length = Math.min(npcs.length, want);
+  npcs.forEach((n, i) => { n.c = pool[i]; if (n.w > 0) { n.w -= dt; n.mv = 0; return; } const X = (n.k % WORLD) * 16 + 8, Y = (n.k / WORLD | 0) * 16 + 9, d = Math.hypot(X - n.x, Y - n.y); if (d < 1) { const o = [1, -1, WORLD, -WORLD].map(q => n.k + q).filter(k => pathTiles.has(k) && !(occ.get(k)) && k !== n.pk), nk = o.length ? o[Math.random() * o.length | 0] : n.pk; if (!nk || !pathTiles.has(nk) || occ.get(nk)) { n.w = 1; n.pk = 0; if (!pathTiles.has(n.k) || occ.get(n.k)) { n.k = (CY + 2) * WORLD + CX; n.x = CX * 16 + 8; n.y = (CY + 2) * 16 + 8; } return; } n.pk = n.k; n.k = nk; if (Math.random() < .12) n.w = 1 + Math.random() * 4; } else { const vx = (X - n.x) / d, vy = (Y - n.y) / d; n.x += vx * 24 * dt; n.y += vy * 24 * dt; n.d = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 2 : 3) : vy > 0 ? 0 : 1; n.fr += dt * 6; n.mv = 1; } });
 }
 
 /* ---------- Hauptschleife ---------- */
@@ -416,7 +340,7 @@ function loop(ms) {
   const dt = Math.min(.05, (ms - lastT) / 1000) || 0; lastT = ms;
   if (started) {
     if (scene) scene.t += dt * (D.spd > 1 ? 2 : 1); else if (!UI.pause()) update(dt);
-    if ((ecoT += dt) > .25) { economy(ecoT * D.spd); ecoT = 0; if (!scene && !UI.talking()) checkQuest(); UI.tick(); } if ((saveT += dt) > 10) { saveT = 0; save(); } render(ms / 1000);
+    if ((ecoT += dt) > .25) { economy(ecoT * D.spd); Season.tick(ecoT); ecoT = 0; if (!scene && !UI.talking()) checkQuest(); UI.tick(); } if ((saveT += dt) > 10) { saveT = 0; save(); } View.render(ms / 1000, dt);
   }
   requestAnimationFrame(loop);
 }

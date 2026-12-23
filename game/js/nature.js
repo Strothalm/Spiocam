@@ -1,0 +1,167 @@
+'use strict';
+/* Boden und Vorkommen (Baeume, Steine, Erze) fuer alle Jahreszeiten.
+   Jahreszeit: 0 Fruehling, 1 Sommer, 2 Herbst, 3 Winter. Eine Kachel hat 32 Bildpunkte. */
+const Nature = (() => {
+  const { C, RAMP: Q, lev, hash, rnd, noise, Buf, mixc, dark } = Art, T = 32, CH = 8, CP = CH * T;
+  const PATH = 13;
+  // Hoehenordnung fuer Kanten
+  const HGT = [0, 0, 2, 4, 4, 3, 4, 1, 1, 1, 1, 1, -1, 1.5];
+  const GRASS = [Q.grassS, Q.grassU, Q.grassH, Q.grassW];
+  const PATHS = [Q.dirt, Q.dirt, Q.dirt, Q.rock, Q.stone, Q.stone, Q.slate, Q.slate, Q.white, Q.white, Q.marble, Q.marble];
+  const cobble = (x, y, sx, sy) => { const r = Math.floor(y / sy), o = (r & 1) * (sx >> 1), c = Math.floor((x + o) / sx), a = ((x + o) % sx + sx) % sx, b = ((y % sy) + sy) % sy, h = hash(c, r, 5); return (a === 0 || b === 0) ? .12 : (a === 1 || b === 1 ? .82 : .45 + h * .3); };
+  // langsames Rauschen aendert sich kaum: nur alle 4 Bildpunkte neu rechnen
+  const SK = new Int32Array(4096).fill(-1), SV = new Float32Array(4096);
+  const slow = (x, y) => { const a = x >> 2, b = y >> 2, i = (b & 63) << 6 | (a & 63), k = (b & 32767) << 16 | (a & 65535); if (SK[i] !== k) { SK[i] = k; SV[i] = noise(a * .14, b * .14); } return SV[i]; };
+  function color(g, x, y, s, age) {
+    const n = slow(x, y), f = noise(x * .16 + 40, y * .16), sp = hash(x, y, 3);
+    switch (g) {
+      case 0: return lev(s === 3 ? Q.water : Q.water, .08 + n * .3 + f * .08, x, y, .7);
+      case 1: if (s === 3) return lev(Q.waterW, .42 + n * .4 + (Math.abs(noise(x * .05, y * .09) - .5) < .012 ? .4 : 0), x, y, .5); return lev(Q.water, .4 + n * .22 + f * .12, x, y, .7);
+      case 2: return lev(Q.sand, .3 + n * .26 + Math.sin(y * .5 + noise(x * .05, y * .05) * 14) * .07 + (sp > .985 ? -.25 : 0), x, y, .6);
+      case 3: return lev(GRASS[s], (s === 3 ? .46 : .38) + n * .28 + (f - .5) * .16 + (sp > .975 ? .16 : sp < .025 ? -.16 : 0), x, y, .22);
+      case 4: return s === 3 ? lev(Q.grassW, .3 + n * .3 + f * .15, x, y, .6) : lev(GRASS[s], (s === 2 ? .14 : .08) + n * .28 + f * .16 + (sp > .96 ? .16 : 0), x, y, .25);
+      case 5: return lev(s === 3 ? Q.moon : Q.rock, .24 + n * .3 + (f - .5) * .28 + (sp > .98 ? .2 : 0), x, y, .2);
+      case 6: return lev(Q.snow, .5 + n * .35 + (f - .5) * .12, x, y, .5);
+      case 7: return lev(Q.cave, .26 + n * .3 + (f - .5) * .3 + (sp > .985 ? .22 : 0), x, y, .5);
+      case 8: return lev(Q.moon, .36 + n * .35 + (f - .5) * .15, x, y, .5);
+      case 9: return lev(Q.mars, .32 + n * .35 + Math.sin(y * .32 + n * 18) * .06, x, y, .5);
+      case 10: return lev(Q.astro, .26 + n * .4 + (f - .5) * .3, x, y, .5);
+      case 11: return lev(Q.exo, .2 + n * .4 + (f - .5) * .3 + (sp > .985 ? .35 : 0), x, y, .5);
+      case PATH: { const r = PATHS[age]; let v = age < 3 ? .27 + n * .24 + (f - .5) * .3 + (sp > .96 ? .2 : 0) : age < 5 ? cobble(x, y, 9, 7) : age < 6 ? cobble(x, y, 12, 6) : age < 8 ? (y % 32 === 0 || x % 32 === 0 ? .2 : .36 + f * .1) : (x % 16 === 0 || y % 16 === 0 ? .3 : .62 + n * .15); const c = lev(r, v, x, y, .4); return s === 3 && f > .56 ? lev(Q.snow, .5 + n * .3, x, y) : age > 9 && x % 16 === 0 && y % 16 < 8 ? C('7fe0c0') : c; }
+      default: { const h = hash(x, y, 9); return h > .9985 ? C('ffe9b0') : h > .997 ? C('8f98b8') : C('0d0a16'); }
+    }
+  }
+    // malt ein Bodenstueck von 8 x 8 Kacheln; paths(k) sagt, ob dort ein Weg liegt
+  function* chunkJob(m, cx, cy, s, age, paths) {
+    const W = CP + 12, ox = cx * CP - 6, oy = cy * CP - 6, b = new Buf(CP, CP), mw = m.w, mh = m.h, TM = new Uint8Array(W * W);
+    const at = (a, c) => { a = a < 0 ? 0 : a >= mw ? mw - 1 : a; c = c < 0 ? 0 : c >= mh ? mh - 1 : c; const k = c * mw + a; return paths && paths.has(k) ? PATH : m.g[k]; };
+    // gleiche Kacheln rundum? Dann entfaellt die Kantenrechnung.
+    for (let ty = -1; ty <= CH; ty++) { yield; for (let tx = -1; tx <= CH; tx++) {
+      const gx = cx * CH + tx, gy = cy * CH + ty, g = at(gx, gy); let same = true; for (let q = -1; q <= 1 && same; q++) for (let w = -1; w <= 1; w++) if (at(gx + w, gy + q) !== g) { same = false; break; }
+      const x0 = Math.max(0, tx * T + 6), y0 = Math.max(0, ty * T + 6), x1 = Math.min(W, tx * T + T + 6), y1 = Math.min(W, ty * T + T + 6);
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        if (same) { TM[y * W + x] = g; continue; }
+        const ax = x + ox, ay = y + oy, wx = ax + (noise(ax * .075, ay * .075) - .5) * 17 + (noise(ax * .24 + 9, ay * .24) - .5) * 7, wy = ay + (noise(ax * .075 + 70, ay * .075) - .5) * 17 + (noise(ax * .24, ay * .24 + 30) - .5) * 7;
+        TM[y * W + x] = at(Math.floor(wx / T), Math.floor(wy / T));
+      }
+    } }
+    const top = GRASS[s];
+    for (let y = 0; y < CP; y++) { if (y % 24 === 0) yield; for (let x = 0; x < CP; x++) {
+      const i = (y + 6) * W + x + 6, g = TM[i], ax = x + ox + 6, ay = y + oy + 6, h = HGT[g]; let c = color(g, ax, ay, s, age);
+      // Kante nach oben: Boeschung und Schatten
+      let up = 0; for (let k = 1; k <= 6; k++) if (HGT[TM[i - W * k]] > h) { up = k; break; }
+      if (up) {
+        const gu = TM[i - W * up];
+        if (g < 2) c = up <= 3 ? (gu === 2 ? Q.sand[1] : gu === 5 ? Q.rock[1] : lev(Q.dirt, up === 1 ? .3 : .42 + hash(ax, ay, 2) * .2, ax, ay)) : up === 4 ? dark(c, .62) : up === 5 && s !== 3 ? Q.water[5] : mixc(c, Q.water[4], .4);
+        else if (g === 12) c = mixc(color(gu, ax, ay - up, s, age), C('0d0a16'), .35 + up * .1);
+        else c = dark(c, up < 3 ? .72 : .86);
+      } else {
+        const dn = HGT[TM[i + W]], l = HGT[TM[i - 1]], r = HGT[TM[i + 1]], u = HGT[TM[i - W]];
+        if (g > 1 && g !== 12) { if (dn < h || r < h) c = dark(c, .74); else if (u < h || l < h) c = g === 3 || g === 4 ? top[5] : mixc(c, C('fff2cc'), .4); }
+        else if (g < 2 && s !== 3) { let nr = 0; for (const d of [2, 4]) if (HGT[TM[i - d]] > 0 || HGT[TM[i + d]] > 0 || HGT[TM[i + W * d]] > 0) { nr = d; break; } if (nr === 2) c = mixc(c, Q.water[5], .6); else if (nr === 4) c = mixc(c, Q.water[4], .45); }
+      }
+      b.d[y * CP + x] = c;
+    } }
+    yield;
+    for (let ty = 0; ty < CH; ty++) for (let tx = 0; tx < CH; tx++) decal(b, tx * T, ty * T, cx * CH + tx, cy * CH + ty, at, s);
+    return b.canvas();
+  }
+  function chunk(...a) { const j = chunkJob(...a); for (;;) { const r = j.next(); if (r.done) return r.value; } }
+  const FLOW = [['f7d4dc', 'fff7e0', 'f2c84b', 'b99ad8'], ['f2c84b', 'e8604c', 'fff7e0', '7fa6d8'], ['d8512b', 'b9621f', 'f3d358'], ['ffffff']].map(a => a.map(h => C(h)));
+  function decal(b, px, py, x, y, at, s) {
+    const g = at(x, y), k = i => hash(x, y, 100 + i);
+    if (g === 3 || g === 4) {
+      const rp = GRASS[s], n = 2 + k(0) * 3 | 0;
+      for (let i = 0; i < n; i++) { const a = px + 3 + k(i * 3 + 1) * 24 | 0, c = py + 5 + k(i * 3 + 2) * 22 | 0, hi = s === 3 ? Q.straw[2] : rp[5], lo = s === 3 ? Q.dirt[2] : rp[1]; if (s === 3 && k(i + 30) < .86) continue; b.set(a, c - 3, hi).set(a, c - 2, hi).set(a, c - 1, rp[4]).set(a + 1, c, lo).set(a + 2, c - 2, hi).set(a + 2, c - 1, rp[4]).set(a + 3, c - 4, hi).set(a + 3, c - 3, hi).set(a + 3, c - 2, rp[4]).set(a + 3, c - 1, lo).set(a - 1, c, lo).set(a, c, lo).set(a + 2, c, lo).set(a + 3, c, lo); }
+      const q = k(40);
+      if (s < 2 && q > (s ? .84 : .72)) { const f = FLOW[s][k(41) * FLOW[s].length | 0]; for (let i = 0; i < 3 + k(42) * 3; i++) { const a = px + 4 + k(50 + i) * 22 | 0, c = py + 5 + k(60 + i) * 20 | 0; b.set(a, c - 1, f).set(a - 1, c, f).set(a + 1, c, f).set(a, c + 1, f).set(a, c, Q.gold[4]).set(a, c + 2, rp[1]).set(a, c + 3, rp[1]); } }
+      if (s === 2) for (let i = 0; i < (g === 4 ? 9 : 4); i++) { const a = px + 1 + k(50 + i) * 28 | 0, c = py + 1 + k(70 + i) * 29 | 0, f = [Q.fallR, Q.fallO, Q.fallG][k(90 + i) * 3 | 0]; b.set(a, c, f[4]).set(a + 1, c, f[3]).set(a + 1, c + 1, f[2]); }
+      if (g === 4 && s !== 3 && q < .06) { const a = px + 14, c = py + 16; b.rect(a, c, 2, 3, Q.plaster[4]).rect(a - 2, c - 2, 6, 2, Q.red[3]).rect(a - 1, c - 3, 4, 1, Q.red[4]).set(a, c - 2, Q.white[5]); }
+      if (q > .4 && q < .47) { const a = px + 6 + k(43) * 16 | 0, c = py + 10 + k(44) * 14 | 0; b.ball(a, c, 3, 2, s === 3 ? Q.snow : Q.stone).rect(a - 3, c + 3, 6, 1, dark(rp[2], .8)); }
+    } else if (g === 2) { if (k(1) > .7) { const a = px + k(2) * 24 + 3 | 0, c = py + k(3) * 24 + 3 | 0; b.ball(a, c, 2, 1.5, Q.stone); } if (k(4) > .93) { const a = px + 10, c = py + 16; b.set(a, c, Q.blossom[4]).set(a + 1, c, Q.blossom[5]).set(a + 2, c, Q.blossom[3]).set(a + 1, c - 1, Q.blossom[4]); } }
+    else if (g === 5 || g === 7 || g === 10) { for (let i = 0; i < 2; i++) if (k(i) > .55) { const a = px + 4 + k(i + 5) * 22 | 0, c = py + 5 + k(i + 9) * 22 | 0, rp = g === 5 ? (s === 3 ? Q.snow : Q.rock) : g === 7 ? Q.cave : Q.astro; b.ball(a, c, 2 + k(i + 11) * 3, 2, rp).rect(a - 2, c + 3, 5, 1, rp[0]); } if (g === 5 && k(20) > .8) { const a = px + 6, c = py + 12; b.line(a, c, a + 8, c + 5, Q.rock[1]).line(a + 8, c + 5, a + 16, c + 3, Q.rock[1]).line(a, c + 1, a + 8, c + 6, Q.rock[5]); } }
+    else if ((g === 8 || g === 9) && k(1) > .88) { const rp = g === 8 ? Q.moon : Q.mars, r = 6 + k(2) * 7, a = px + 16, c = py + 16; for (let y = -r | 0; y <= r; y++) for (let x = -r - 3 | 0; x <= r + 3; x++) { const q = Math.hypot(x / 1.25, y) / r; if (q > 1) continue; b.set(a + x, c + y, q > .78 ? (y > r * .1 ? rp[5] : rp[1]) : lev(rp, .18 + (y / r + 1) * .16, x, y)); } }
+    else if (g === 11 && k(1) > .8) { const a = px + 8 + k(2) * 12 | 0, c = py + 20; for (let i = 0; i < 3; i++) { const h = 5 + k(i + 3) * 7 | 0; b.rect(a + i * 4, c - h, 1, h, Q.teal[4]); b.rect(a + i * 4 - 1, c - h - 2, 3, 2, i % 2 ? C('ff8fb8') : C('ffe08a')); } }
+  }
+
+  /* ---------- Baeume ---------- */
+  function trunk(b, cx, y0, y1, w, rp) { for (let y = y0; y <= y1; y++) { const fl = Math.max(0, y - (y1 - 6)) * .55, ww = w + fl * 2; for (let i = 0; i < ww; i++) { const u = i / ww; b.set(cx - ww / 2 + i, y, lev(rp, .82 - u * .75 + (hash(Math.round(cx - ww / 2 + i), y >> 2, 6) - .5) * .28, i, y, .3)); } } }
+  // Laubkrone aus vielen Blattbueschen
+  function crown(b, cx, cy, rx, ry, rp, seed, n = 26, o = {}) {
+    const r = rnd(seed), L = []; for (let i = 0; i < n; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * .82; L.push([cx + Math.cos(a) * q * rx, cy + Math.sin(a) * q * ry, (o.r || 7.5) + r() * 3.5]); }
+    for (let a = 0; a < 6.28; a += .62) L.push([cx + Math.cos(a) * rx * .72, cy + Math.sin(a) * ry * .72, (o.r || 7) + r() * 2]); L.sort((a, b) => a[1] - b[1]);
+    for (const [x, y, rr] of L) { const gx = (x - cx) / rx, gy = (y - cy) / ry, base = .52 - gx * .2 - gy * .32;
+      for (let v = -rr - 1 | 0; v <= rr + 1; v++) for (let u = -rr - 1 | 0; u <= rr + 1; u++) { const X = Math.round(x) + u, Y = Math.round(y) + v, q = (u * u + v * v) / (rr * rr) + (hash(X >> 1, Y >> 1, seed) - .5) * .5; if (q > 1) continue; const s = (-u * .5 - v * .8) / rr; let l = base * .56 + .2 + s * .4 + (hash(X >> 1, Y >> 1, seed + 3) - .5) * .13; if (q > .7 && v > 0) l -= .24; b.set(X, Y, lev(rp, Math.max(0, Math.min(.99, l)), X, Y, .35)); } }
+  }
+  function leafy(seed, s, rp, kind) {
+    const w = 66, h = 74, b = new Buf(w, h), cx = 31, bk = kind === 1 ? Q.white : Q.wood;
+    if (s === 3) { // kahl mit Schnee
+      trunk(b, cx, 34, h - 7, 6, bk); const r = rnd(seed), br = (x, y, a, l, t) => { const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; b.line(x, y, X, Y, bk[t > 2 ? 2 : 1], t > 2 ? 3 : t > 1 ? 2 : 1); if (t > 1) b.line(x, y - 1, X, Y - 1, Q.snow[5]); if (t > 0) { br(X, Y, a - .35 - r() * .35, l * .72, t - 1); br(X, Y, a + .3 + r() * .4, l * .72, t - 1); } };
+      br(cx - 1, 40, -1.57, 13, 3); br(cx - 2, 44, -2.5, 13, 2); br(cx, 42, -.6, 13, 2); b.outline(.45);
+    } else {
+      trunk(b, cx, 42, h - 7, 7, bk); if (kind === 1) for (let i = 0; i < 6; i++) b.rect(cx - 2 + hash(i, seed) * 3, 46 + i * 4, 2, 1, Q.dark[1]);
+      const wide = kind === 2; crown(b, cx, wide ? 33 : 29, wide ? 27 : kind === 1 ? 17 : 23, wide ? 19 : 26, rp, seed, 26);
+      if (s === 0 && kind === 2) for (let i = 0; i < 26; i++) { const a = hash(i, seed, 1) * 6.28, q = Math.sqrt(hash(i, seed, 2)) * .9; b.rect(cx + Math.cos(a) * q * 25, 32 + Math.sin(a) * q * 17, 2, 1, Q.blossom[5]); }
+      if (s === 1 && kind === 0 && seed % 2) for (let i = 0; i < 7; i++) { const x = 13 + hash(i, seed, 4) * 34 | 0, y = 18 + hash(i, seed, 5) * 28 | 0; b.rect(x, y, 3, 3, Q.red[3]).set(x, y, Q.red[5]); }
+      b.outline(.5);
+    }
+    return b.shadow(cx + 4, h - 6, 22, 5);
+  }
+  function pine(seed, s, cold) {
+    const w = 48, h = 80, b = new Buf(w, h), cx = 24, snow = s === 3 || cold; trunk(b, cx, 60, h - 7, 6, Q.dwood);
+    for (let t = 0; t < 5; t++) { const y0 = 3 + (4 - t) * 0 + t * 12, hh = 21, ww = 8 + t * 4.2; for (let y = 0; y < hh; y++) { const hw = ww * (y + 2) / hh; for (let x = -hw - 2 | 0; x <= hw + 2; x++) { const e = hw + (hash((x + 60) >> 1, t, seed) - .5) * 4 - (y > hh - 4 ? ((x + 60) % 4) * 1.1 : 0); if (Math.abs(x) > e) continue; let v = .56 - x / (hw + 3) * .3 - (y / hh) * .18 + (hash(x >> 1, y >> 1, seed + t) - .5) * .28; if (y < 4 && t) v -= .3; const sn = snow && (y < hh * .5 + hash(x, t, seed) * 6 - 3) && x < hw * .5; b.set(cx + x, y0 + y, sn ? lev(Q.snow, .8 - x / (hw + 3) * .25, x + 90, y) : lev(Q.pine, Math.max(0, v), x + 90, y, .4)); } } }
+    b.outline(.5); return b.shadow(cx + 4, h - 6, 18, 5);
+  }
+  function cactus(seed) {
+    const b = new Buf(44, 60); const col = (x, y0, y1, r) => { for (let y = y0; y <= y1; y++) for (let i = -r; i <= r; i++) { const cap = y - y0 < r ? r - (y - y0) : 0; if (Math.abs(i) > r - cap * .6) continue; b.set(x + i, y, lev(Q.cactus, .7 - i / r * .4 + (i % 3 === 0 ? -.16 : 0), i + 20, y, .3)); } };
+    if (seed % 2) { col(9, 18, 32, 4); b.tex(9, 29, 12, 8, Q.cactus, (x, y) => .55 - y * .05); col(35, 12, 26, 4); b.tex(24, 23, 11, 8, Q.cactus, (x, y) => .5 - y * .05); col(22, 6, 53, 7); } else { b.ball(16, 40, 12, 13, Q.cactus); b.ball(30, 44, 9, 10, Q.cactus); for (let i = -9; i < 10; i += 4) b.line(16 + i, 31, 16 + i, 50, Q.cactus[1]); }
+    for (let i = 0; i < 16; i++) { const x = hash(i, seed) * 40 | 0, y = 8 + hash(i, seed, 1) * 42 | 0; if (b.get(x, y)) b.set(x, y, Q.straw[5]); } b.rect(seed % 2 ? 19 : 14, seed % 2 ? 4 : 26, 5, 3, Q.blossom[3]).rect(seed % 2 ? 20 : 15, seed % 2 ? 3 : 25, 3, 2, Q.blossom[5]);
+    b.outline(.45); return b.shadow(25, 54, 16, 4);
+  }
+  function palm(seed) {
+    const b = new Buf(64, 76), cx = 32; for (let y = 24; y < 69; y++) { const x = cx + Math.sin((y - 24) / 26) * 7 - 6; for (let i = 0; i < 6; i++) b.set(x + i, y, lev(Q.log, .75 - i * .12 - (y % 5 === 0 ? .3 : 0), i, y, .2)); }
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + seed, dx = Math.cos(a), dy = Math.sin(a) * .5; for (let i = 0; i < 26; i++) { const x = cx - 4 + dx * i, y = 22 + dy * i + i * i * .021 - 5, w = Math.sin(Math.min(1, i / 22) * 2.9) * 4 + 1; for (let j = -w; j <= w; j++) b.set(x, y + j, lev(Q.leafU, .72 - (dy > 0 ? .1 : -.05) - j / w * .22 - ((i + (j | 0)) % 3 === 0 ? .22 : 0), i, j + 9, .3)); } }
+    b.ball(25, 25, 3, 3, Q.wood).ball(31, 27, 3, 3, Q.wood); b.outline(.45); return b.shadow(cx + 4, 69, 18, 5);
+  }
+  const TREE_COL = [[Q.leafS, Q.leafS, Q.blossom, Q.leafS], [Q.leafU, Q.leafD, Q.leafU, Q.leafD], [Q.fallO, Q.fallG, Q.fallR, Q.fallB], [0, 0, 0, 0]];
+  // biome: 0 Laubwald, 1 Schnee, 2 Wueste; v = Variante 0..7
+  const tree = (biome, v, s) => biome === 1 ? pine(v + 1, s, true) : biome === 2 ? (v % 3 === 0 ? palm(v) : cactus(v)) : v > 5 ? pine(v, s) : leafy(v + 3, s, TREE_COL[s][v % 4], [0, 1, 2, 0][v % 4]);
+
+  /* ---------- Steine und Erze ---------- */
+  function boulder(rp, s, seed = 1, big = 1) {
+    const b = new Buf(42, 36); b.ball(27, 22, 12 * big, 10 * big, rp, { rough: .34, seed, hi: .85 }).ball(15, 20, 13 * big, 12 * big, rp, { rough: .3, seed: seed + 2 }).ball(24, 28, 9, 5, rp, { rough: .3, seed: seed + 5, hi: .8 });
+    b.line(14, 14, 18, 20, rp[1]).line(18, 20, 16, 26, rp[1]).line(15, 14, 19, 20, rp[5]).line(27, 16, 30, 22, rp[1]);
+    if (s === 3) for (let x = 0; x < 42; x++) { let y = 0; while (y < 30 && !b.get(x, y)) y++; if (y < 21) for (let i = 0; i < 4 + noise(x * .3, seed) * 4; i++) b.set(x, y + i, lev(Q.snow, .9 - i * .08, x, y)); }
+    else if (seed % 2) for (let i = 0; i < 30; i++) { const x = 6 + hash(i, seed) * 14 | 0, y = 22 + hash(i, seed, 2) * 8 | 0; if (b.get(x, y)) b.set(x, y, Q.leafU[2 + (i % 3)]); }
+    b.outline(.45); return b.shadow(23, 30, 18, 5);
+  }
+  function crystal(rp, seed = 1, glow) {
+    const b = new Buf(44, 48), sh = (x, top, w, bot, lean) => { for (let y = top; y < bot; y++) { const k = Math.min(1, (y - top) / (w * 1.1)), ww = Math.max(1, w * k), xx = x + lean * (bot - y); for (let i = 0; i < ww; i++) { const u = i / ww; b.set(xx - ww / 2 + i, y, u < .1 ? rp[5] : u < .42 ? lev(rp, .82 - (y - top) / (bot - top) * .15, i, y, .4) : u < .5 ? rp[5] : lev(rp, .42 - (y - top) / (bot - top) * .22, i, y, .4)); } } };
+    b.ball(22, 40, 17, 5, Q.stone, { rough: .3, hi: .7 }); sh(9, 22, 8, 40, -.12); sh(35, 18, 9, 40, .14); sh(16, 10, 9, 41, -.05); sh(27, 4, 12, 42, .04); sh(20, 27, 8, 43, 0); b.outline(.45); if (glow) b.glow = glow; return b.shadow(24, 42, 18, 4);
+  }
+  const oreRamp = id => { const c = RES[id].c.map(h => C(h.slice(1))), W = C('fff6d8'); return [dark(c[2], .55), c[2], mixc(c[2], c[0], .55), c[0], mixc(c[0], c[1], .6), mixc(c[1], W, .35)]; };
+  function bush(s) {
+    const b = new Buf(42, 36); if (s === 3) { for (let i = 0; i < 9; i++) { const x = 8 + i * 3.2; b.line(21 + (i - 4), 30, x, 12 + Math.abs(i - 4) * 2, Q.wood[2]); b.set(x, 12 + Math.abs(i - 4) * 2, Q.snow[5]); } crown(b, 21, 25, 13, 6, Q.snow, 5, 8, { r: 4 }); }
+    else { crown(b, 21, 19, 16, 11, [Q.leafS, Q.leafD, Q.fallB][s], 11, 16, { r: 5 }); if (s) for (let i = 0; i < 11; i++) { const a = hash(i, 3) * 6.28, q = Math.sqrt(hash(i, 4)) * .9, x = 20 + Math.cos(a) * q * 14 | 0, y = 18 + Math.sin(a) * q * 10 | 0; b.rect(x, y, 3, 3, Q.red[2]).rect(x, y, 2, 2, Q.red[3]).set(x, y, Q.red[5]); } else for (let i = 0; i < 9; i++) b.rect(8 + hash(i, 5) * 26, 10 + hash(i, 6) * 18, 2, 2, Q.white[5]); }
+    b.outline(.45); return b.shadow(23, 30, 17, 4);
+  }
+  function reed(s) { const b = new Buf(36, 42), rp = [Q.leafS, Q.leafU, Q.fallG, Q.straw][s]; for (let i = 0; i < 15; i++) { const x = 6 + hash(i, 1) * 24, h = 16 + hash(i, 2) * 18, l = (hash(i, 3) - .5) * 10; for (let k = 0; k < h; k++) { const q = k / h; b.set(x + l * q * q, 37 - k, lev(rp, .3 + q * .6, i, k, .3)); if (q < .5) b.set(x + l * q * q + 1, 37 - k, rp[1]); } if (i % 3 === 0) b.rect(x + l - 1, 37 - h - 5, 3, 8, Q.wood[3]).rect(x + l - 1, 37 - h - 5, 1, 8, Q.wood[5]); if (s === 3) b.rect(x + l - 1, 37 - h - 1, 3, 1, Q.snow[5]); } b.outline(.4); return b.shadow(19, 38, 14, 3); }
+  function pile(rp, s, wet) { const b = new Buf(44, 30); b.ball(28, 19, 12, 7, rp, { rough: .2, hi: .9 }).ball(16, 17, 13, 9, rp, { rough: .2, seed: 4 }).ball(25, 23, 13, 4, rp, { rough: .3, seed: 7, hi: .75 }); if (wet) { b.ell(19, 23, 9, 2.5, Q.water[2]); b.rect(13, 22, 7, 1, Q.water[4]); } for (let i = 0; i < 9; i++) b.set(6 + hash(i, 8) * 30, 14 + hash(i, 9) * 10, rp[5]); if (s === 3) for (let x = 5; x < 40; x++) { let y = 0; while (y < 26 && !b.get(x, y)) y++; if (y < 17) b.rect(x, y, 1, 3, Q.snow[4]); } b.outline(.45); return b.shadow(23, 25, 18, 4); }
+  function oil() { const b = new Buf(48, 28); for (let y = -11; y <= 11; y++) for (let x = -21; x <= 21; x++) { const q = x * x / 441 + y * y / 121 + (noise(x * .2 + 9, y * .3 + 9) - .5) * .5; if (q < 1) b.set(24 + x, 14 + y, q > .78 ? Q.dirt[1] : lev(Q.dark, .06 + noise(x * .16 + 4, y * .3 + 30) * .3, x + 40, y + 20)); } b.rect(14, 9, 10, 1, Q.purple[4]).rect(15, 10, 5, 1, Q.blue[4]).rect(27, 15, 9, 1, Q.teal[3]).rect(29, 16, 4, 1, Q.gold[3]); b.ball(30, 11, 3, 3, Q.dark).set(29, 9, Q.white[5]); return b; }
+  function rune() { const b = new Buf(34, 52); b.tex(7, 6, 19, 41, Q.stone, (x, y) => { if (y < 6 && Math.abs(x - 9) > 5 + y) return null; return .72 - x * .028 + (noise(x * .3, y * .3) - .5) * .4; }); b.rect(24, 12, 3, 35, Q.stone[1]); b.ball(8, 46, 7, 3, Q.leafD).ball(25, 47, 6, 3, Q.leafD); const g = C('7be3f0'), k = C('d8fbf4'); for (const [a, c, d, e] of [[12, 14, 12, 26], [12, 14, 19, 18], [19, 18, 12, 21], [16, 24, 20, 30], [13, 32, 20, 32], [16, 32, 16, 40], [13, 40, 20, 36]]) b.line(a, c, d, e, g, 2).line(a, c, d, e, k); b.outline(.45); return b.shadow(18, 47, 14, 4); }
+
+  const ORE = ['titan', 'iridium', 'eis', 'kristall', 'he3', 'deut', 'platin', 'exo'];
+  const NODE = { stein: (s, v) => boulder(Q.stone, s, 1 + v), kalk: (s, v) => boulder(Q.marble, s, 4 + v), mstein: (s, v) => boulder(Q.mars, 1, 3 + v), busch: bush, schilf: reed, sand: s => pile(Q.sand, s), lehm: s => pile(Q.tile, s, true), oelq: oil, rune, quarz: () => crystal(oreRamp('silizium'), 2) };
+  for (const k of ORE) NODE[k] = () => crystal(oreRamp(k), 1, RES[k].c[1]);
+
+  /* ---------- Hoehlenwaende ---------- */
+  const THEME = ['dirt', 'rock', 'stone', 'mars', 'astro', 'exo', 'brick', 'purple'].map(k => { const a = Q[k], v = C('1a1022'); return a.map((c, i) => mixc(c, v, .42 - i * .05)); });
+  function wall(th, res, v, open, top) {
+    const b = new Buf(32, 32), rp = THEME[th], fh = open ? 17 : 0;
+    b.tex(0, 0, 32, 32 - fh, rp, (x, y) => .46 + (noise(x * .2 + v * 9, y * .2 + th * 5) - .5) * .7 + (top && y < 2 ? .4 : 0), .5);
+    if (fh) { const y0 = 32 - fh; b.tex(0, y0, 32, fh, rp, (x, y) => { const c = noise(x * .28 + v * 13, y * .12) - .5; return y < 2 ? .95 : .4 - y / fh * .24 + c * .5; }, .4); for (let i = 0; i < 4; i++) { const x = hash(i, v, 4) * 30 | 0; b.rect(x, y0 + 3, 1, 5 + hash(i, v, 5) * 9 | 0, rp[0]); } b.rect(0, 31, 32, 1, C('120b18')); }
+    if (res) { const o = oreRamp(res); for (let i = 0; i < 6; i++) { const x = 4 + hash(i, v, 8) * 22 | 0, y = 4 + hash(i, v, 9) * 21 | 0, r = 2.4 + hash(i, v, 10) * 2.4; b.ball(x + 1, y + 1, r + 1, r + 1, [rp[0]]).ball(x, y, r, r, o, { rough: .3, seed: i }).set(x - 1, y - 1, C('fffbe6')); } }
+    return b;
+  }
+  return { chunk, chunkJob, tree, NODE, wall, crystal, oreRamp, CP, CH, T, GRASS, PATHS, HGT, trunk, crown };
+})();
