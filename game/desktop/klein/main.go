@@ -8,6 +8,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
@@ -15,6 +16,8 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -30,6 +33,8 @@ import (
 	"github.com/jchv/go-webview2/pkg/edge"
 	"github.com/jchv/go-webview2/webviewloader"
 	"golang.org/x/sys/windows"
+
+	"demiurge/server"
 )
 
 //go:embed spiel.zip
@@ -46,23 +51,26 @@ var entwickler = ""
 const host = "demiurge.example"
 
 var (
-	user32  = windows.NewLazySystemDLL("user32.dll")
-	gdi32   = windows.NewLazySystemDLL("gdi32.dll")
-	dwm     = windows.NewLazySystemDLL("dwmapi.dll")
-	name    = "Demiurge"
-	seite   = "index.html"
-	daten   string
-	ordner  string
-	bereit  bool
-	altProc uintptr
-	hwnd    uintptr
-	voll    bool
-	stil    uintptr
-	rahmen  [44]byte // WINDOWPLACEMENT
-	zu      bool
-	ansicht webview.WebView
-	texte   sync.Map
-	beginn  = time.Now()
+	user32   = windows.NewLazySystemDLL("user32.dll")
+	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
+	dwm      = windows.NewLazySystemDLL("dwmapi.dll")
+	name     = "Demiurge"
+	seite    = "index.html"
+	daten    string
+	ordner   string
+	bereit   bool
+	altProc  uintptr
+	hwnd     uintptr
+	voll     bool
+	stil     uintptr
+	rahmen   [44]byte // WINDOWPLACEMENT
+	zu       bool
+	ansicht  webview.WebView
+	texte    sync.Map
+	beginn   = time.Now()
+	marke    = rand.Text() // kennt nur die eigene Seite, nicht die eines fremden Servers
+	wirt     *server.Server
+	auskunft string
 )
 
 type fenster struct {
@@ -261,6 +269,72 @@ func schliessen() {
 	ruf("SetTimer", hwnd, 77, 900, 0)
 }
 
+// gastgeber macht dieses Programm zum Server fuer Freunde und nennt Port, Passwort und Adressen.
+func gastgeber() string {
+	if wirt != nil {
+		return auskunft
+	}
+	fehler := func(t string, err error) string {
+		notiz("Server:", t, err)
+		b, _ := json.Marshal(map[string]string{"fehler": t})
+		return string(b)
+	}
+	z, err := zip.NewReader(bytes.NewReader(paket), int64(len(paket)))
+	if err != nil {
+		return fehler("Der Server ließ sich nicht starten.", err)
+	}
+	d := filepath.Join(daten, "Server")
+	pass, err := server.Gemerkt(d)
+	if err != nil {
+		return fehler("Der Ordner für die gemeinsame Welt lässt sich nicht anlegen.", err)
+	}
+	var l net.Listener
+	port := ""
+	for i := 7777; i < 7787 && l == nil; i++ {
+		port = fmt.Sprint(i)
+		l, err = net.Listen("tcp", ":"+port)
+	}
+	if err != nil {
+		return fehler("Der Server ließ sich nicht starten.", err)
+	}
+	s, err := server.Neu(server.Einstellungen{Dateien: z, Ordner: d, Passwort: pass, Max: 8, Log: func(t string) { notiz("Server:", t) }})
+	if err != nil {
+		l.Close()
+		return fehler("Die gemeinsame Welt lässt sich nicht öffnen.", err)
+	}
+	wirt = s
+	go func() { _ = (&http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}).Serve(l) }()
+	b, _ := json.Marshal(map[string]any{"port": port, "pass": pass, "adr": server.Adressen(port)})
+	auskunft = string(b)
+	notiz("Server laeuft auf", port)
+	return auskunft
+}
+
+// besuche schaut erst nach, ob unter der Adresse ein Demiurge-Server antwortet. Sonst staende man vor einer Fehlerseite.
+func besuche(u string) {
+	da := func() bool {
+		c := http.Client{Timeout: 6 * time.Second}
+		r, err := c.Get(u)
+		if err != nil {
+			notiz("Besuch:", err)
+			return false
+		}
+		defer r.Body.Close()
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		return bytes.Contains(b, []byte("window.MEHRSPIELER=1"))
+	}()
+	ansicht.Dispatch(func() {
+		if zu {
+			return
+		}
+		if da {
+			ansicht.Navigate(u)
+		} else {
+			ansicht.Eval(`if(location.host==="` + host + `")Menu.unerreichbar()`)
+		}
+	})
+}
+
 func fuelle(h, dc uintptr) {
 	var r [4]int32
 	ruf("GetClientRect", h, uintptr(unsafe.Pointer(&r)))
@@ -390,8 +464,20 @@ func main() {
 	_ = ansicht.Bind("_notiz", func(s string) { notiz("Spiel:", s) })
 	_ = ansicht.Bind("_ende", func() { ruf("PostMessageW", hwnd, 0x0010, 0, 0) })
 	_ = ansicht.Bind("_voll", func() { vollbild(!voll) })
+	_ = ansicht.Bind("_netz", func(m string) string {
+		if m != marke {
+			return "{}"
+		}
+		return gastgeber()
+	})
+	_ = ansicht.Bind("_besuch", func(m, u string) {
+		if p, err := url.Parse(u); m == marke && err == nil && (p.Scheme == "http" || p.Scheme == "https") {
+			go besuche(u)
+		}
+	})
+	heim := "https://" + host + "/" + seite + "?v=" + filepath.Base(ordner)
 	j, _ := json.Marshal(liste)
-	ansicht.Init(`if(location.host==="` + host + `"){window.demiurge={get addons(){return[...(window.ADDON_LIST||[]),...` + string(j) + `]},quit:()=>_ende(),ready:()=>_bereit()};addEventListener("keydown",e=>{if(e.key==="F11"||(e.altKey&&e.key==="Enter")){e.preventDefault();e.stopPropagation();_voll()}else if(e.key==="F5"||(e.ctrlKey&&/^[rpfgjuso+\-0]$/i.test(e.key)))e.preventDefault()},true);addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})}`)
+	ansicht.Init(`if(location.host==="` + host + `"){window.demiurge={get addons(){return[...(window.ADDON_LIST||[]),...` + string(j) + `]},quit:()=>_ende(),ready:()=>_bereit(),netz:()=>_netz("` + marke + `"),besuch:u=>_besuch("` + marke + `",u)}}else if(/^https?:$/.test(location.protocol))window.demiurge={quit:()=>_ende(),ready:()=>_bereit(),heim:()=>{location.href="` + heim + `"}};if(/^https?:$/.test(location.protocol)){addEventListener("keydown",e=>{if(e.key==="F11"||(e.altKey&&e.key==="Enter")){e.preventDefault();e.stopPropagation();_voll()}else if(e.key==="F5"||(e.ctrlKey&&/^[rpfgjuso+\-0]$/i.test(e.key)))e.preventDefault()},true);addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})}`)
 	// Fester Name statt Dateipfad: So bleiben Spielstaende auch nach einem Update erhalten.
 	feld := reflect.ValueOf(ansicht).Elem().FieldByName("browser")
 	kern, ok := reflect.NewAt(feld.Type(), unsafe.Pointer(feld.UnsafeAddr())).Elem().Interface().(*edge.Chromium)
@@ -402,9 +488,12 @@ func main() {
 	}
 	// Der gemeldete Fehler ist nur der letzte Windows-Fehlercode und sagt nichts aus. Kommt das Spiel nicht hoch, greift der Wecker oben.
 	_ = kern.GetICoreWebView2_3().SetVirtualHostNameToFolderMapping(host, ordner, edge.COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS)
-	ansicht.Navigate("https://" + host + "/" + seite + "?v=" + filepath.Base(ordner))
+	ansicht.Navigate(heim)
 	notiz("unterwegs")
 	ansicht.Run()
+	if wirt != nil {
+		_ = wirt.Schluss()
+	}
 	notiz("Ende")
 	time.Sleep(150 * time.Millisecond)
 }

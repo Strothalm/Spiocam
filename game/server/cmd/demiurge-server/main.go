@@ -14,7 +14,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
@@ -55,15 +54,9 @@ func main() {
 	if *offen {
 		*pass = ""
 	} else if *pass == "" {
-		p := filepath.Join(*ordner, "passwort.txt")
-		if b, err := os.ReadFile(p); err == nil {
-			*pass = strings.TrimSpace(string(b))
-		}
-		if *pass == "" {
-			*pass = server.Wuerfel()
-			if err := os.WriteFile(p, []byte(*pass+"\n"), 0o600); err != nil {
-				halt("Das Passwort lässt sich nicht speichern:", err)
-			}
+		var err error
+		if *pass, err = server.Gemerkt(*ordner); err != nil {
+			halt("Das Passwort lässt sich nicht speichern:", err)
 		}
 	}
 	z, err := zip.NewReader(bytes.NewReader(paket), int64(len(paket)))

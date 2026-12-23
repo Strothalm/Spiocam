@@ -274,6 +274,15 @@ type j = map[string]any
 
 func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if x := net.ParseIP(ip); x != nil && x.IsLoopback() { // hinter einem Webserver auf demselben Rechner nennt der die echte Adresse
+		if v := strings.Split(r.Header.Get("X-Forwarded-For"), ","); strings.TrimSpace(v[len(v)-1]) != "" {
+			ip = kurz(v[len(v)-1], 60)
+		}
+	}
+	var adr []string // wer am Rechner des Servers selbst spielt, bekommt die Adressen fuer seine Freunde genannt
+	if h, port, err := net.SplitHostPort(r.Host); err == nil && (h == "localhost" || h == "127.0.0.1") {
+		adr = Adressen(port)
+	}
 	// Der Browser nennt die Herkunft der Seite. Fremde Seiten weist die Bibliothek ab.
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionContextTakeover, CompressionThreshold: 512})
 	if err != nil {
@@ -350,7 +359,7 @@ func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
 	if s.welt != nil {
 		welt = s.welt
 	}
-	p.sende(j{"t": "will", "id": p.id, "welt": welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": int(weg), "max": s.e.Max})
+	p.sende(j{"t": "will", "id": p.id, "welt": welt, "ich": s.leute[p.ich], "leute": s.liste(), "leiter": s.leiter, "weg": int(weg), "max": s.e.Max, "adr": adr})
 	s.mu.Unlock()
 	c.SetReadLimit(8 << 20)
 
@@ -409,6 +418,11 @@ func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
 	s.waehle()
 	s.alle(j{"t": "leute", "l": s.liste(), "leiter": s.leiter}, 0)
 	leer := len(s.da) == 0
+	select {
+	case <-s.stopp: // Schluss speichert selbst
+		leer = false
+	default:
+	}
 	s.mu.Unlock()
 	if p.da {
 		s.e.Log(p.n + " ist gegangen")
@@ -623,6 +637,19 @@ func Wuerfel() string {
 		b[i] = z[int(b[i])%len(z)]
 	}
 	return string(b[:5]) + "-" + string(b[5:])
+}
+
+// Gemerkt liest das Passwort aus dem Ordner oder erfindet beim ersten Mal eins.
+func Gemerkt(ordner string) (string, error) {
+	p := filepath.Join(ordner, "passwort.txt")
+	if b, err := os.ReadFile(p); err == nil && len(bytes.TrimSpace(b)) > 0 {
+		return string(bytes.TrimSpace(b)), nil
+	}
+	if err := os.MkdirAll(ordner, 0o700); err != nil {
+		return "", err
+	}
+	w := Wuerfel()
+	return w, os.WriteFile(p, []byte(w+"\n"), 0o600)
 }
 
 // Adressen nennt alle Adressen dieses Rechners, unter denen Mitspieler ihn finden koennten.

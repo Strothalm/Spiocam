@@ -4,7 +4,7 @@
    Reihenfolge fest. Wirtschaft, Zeit und Zufallsereignisse rechnet immer nur einer, der Leiter. Tiere und Gegner fuehrt der, bei dem
    sie entstanden sind (m.ow leer); bei den anderen laufen sie als Abbild mit (m.ow = Kennung). */
 const Netz = (() => {
-  const an = !!window.MEHRSPIELER, leute = new Map(); let ws = null, id = 0, leiter = 0, base = null, srv = null, lauf = 0, unterwegs = new Map(), stand = '', grund = '', welt = null, eigen = null, weg = 0, spielt = false, getrennt = false, zu = false, schlange = [], ichT = 0, langsam = 0, wartK = '', zaehl = 0, passwort = '', auf = null, chat = [];
+  const an = !!window.MEHRSPIELER, leute = new Map(); let ws = null, id = 0, leiter = 0, base = null, srv = null, lauf = 0, unterwegs = new Map(), stand = '', grund = '', welt = null, eigen = null, weg = 0, spielt = false, getrennt = false, zu = false, schlange = [], ichT = 0, langsam = 0, wartK = '', zaehl = 0, passwort = '', auf = null, chat = [], adr = [];
   const klon = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v)), ichLeiter = () => !an || leiter === id;
   let marke = ''; try { marke = localStorage.getItem('demiurge.ich') || ''; } catch (e) { /* ohne Speicher gilt sie bis zum Schliessen */ }
   if (an && marke.length < 16) { marke = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem('demiurge.ich', marke); } catch (e) { /* siehe oben */ } }
@@ -56,9 +56,16 @@ const Netz = (() => {
     if (!neu.size || !spielt) return; const L = [...neu]; neu = new Set(); const hat = r => L.some(p => r.test(p)); window.WORKSHOP_STYLE = G.line.hand;
     if (hat(/^towns|^b\/#[^/]+(\/(x|y|t|c|m))?$/)) { if (P.haus && !G.b.includes(P.haus)) stop(); rebuild(); if (build) { build.T = G.towns.find(t => t.id === build.T.id) || G.towns[0]; if (build.move && !G.b.includes(build.move)) { build = null; UI.buildBar(); } } if (hits(P.x, P.y)) unstick(); if (P.in && !G.b.includes(P.in)) P.in = null; }
     if (hat(/^(b|line|tech|gt\/(rooms|relics|rel)|sats|wd\/z)/)) recalc();
+    if (ichLeiter() && hat(/^b\/#/)) doppelt();
     for (const l in G.line) if (L.includes('line/' + l)) UI.toast(LINES[l].n + ': ' + LINES[l].st[Math.max(0, G.line[l])], LINES[l].i);
     if (L.includes('age')) { recalc(); rebuild(); Films.era(G.age); snd('era'); } if (L.includes('q')) { for (let i = alteQ; i < G.q; i++) if (STORY[i]) UI.toast(tr('Geschafft: ') + UI.kit.fill(STORY[i].g).replace(/&quot;/g, '"').replace(/&amp;/g, '&'), 'star'); if (STORY[G.q] && G.q > alteQ) UI.story(STORY[G.q]); } alteQ = G.q;
     if (L.includes('sea/i')) UI.season(G.sea.i & 3); if (hat(/^gt\//)) Gate.abgleich(); if (hat(/^wd\/L/)) Wander.abgleich(); if (L.includes('won') && G.won && !scene) { scene = { k: 'end', t: 0 }; UI.close(); }
+  }
+
+  // Haben zwei im selben Augenblick auf denselben Fleck gebaut, bleibt das aeltere Haus. Fuer das andere gibt es alles zurueck.
+  function doppelt() {
+    const da = new Map(), weg = new Set(); for (const b of G.b) for (let y = 0; y < BUILD[b.t].s; y++) for (let x = 0; x < BUILD[b.t].s; x++) { const k = (b.m || '') + ':' + (b.x + x) + ',' + (b.y + y), o = da.get(k); if (!o) da.set(k, b); else if (o !== b && !weg.has(o)) weg.add(b); }
+    for (const b of weg) if (b.t !== 'zentrum') { const c = levelCost(b.t, b.l); demolish(b); for (const r in c) G.res[r] = (G.res[r] || 0) + c[r] - Math.floor(c[r] / 2); }
   }
 
   /* ---------- Karten: wer ist wo? ---------- */
@@ -116,11 +123,11 @@ const Netz = (() => {
     w.onopen = () => w.send(JSON.stringify({ t: 'hallo', pass: passwort, ich: marke })); w.onclose = () => { if (w === ws) spaeter(); }; w.onmessage = e => { if (w !== ws) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } const f = SAGT[m.t]; if (f) f(m); };
   }
   function spaeter() { if (zu) return; if (spielt) { getrennt = true; banner(); } else if (stand !== 'fragt') { stand = 'weg'; Menu.neu(); } auf = setTimeout(verbinde, 2000); }
-  function banner() { let b = document.getElementById('netzweg'); if (!getrennt) return b && b.remove(); if (!b) { b = document.createElement('div'); b.id = 'netzweg'; b.innerHTML = '<div class="mbox"><div class="body"><p></p></div></div>'; UI.kit.root.append(b); } b.querySelector('p').textContent = tr(grund || 'Verbindung verloren. Ich versuche es gleich wieder.'); }
+  function banner() { let b = document.getElementById('netzweg'); if (!getrennt) return b && b.remove(); if (!b) { b = document.createElement('div'); b.id = 'netzweg'; b.innerHTML = '<div class="mbox"><div class="body"><p></p></div></div>'; UI.kit.root.append(b); } if (!b.querySelector('button') && window.demiurge && window.demiurge.heim) { const k = document.createElement('button'); k.textContent = tr('Zurück zum Einzelspieler'); k.onclick = () => window.demiurge.heim(); b.querySelector('.body').append(k); } b.querySelector('p').textContent = tr(grund || 'Verbindung verloren. Ich versuche es gleich wieder.'); }
   const GRUND = { passwort: '', falsch: 'Das Passwort stimmt nicht.', warten: 'Zu viele falsche Versuche. Warte bitte zehn Minuten.', voll: 'Der Server ist voll.', doppelt: 'Du spielst schon in einem anderen Fenster weiter.', welt: 'Mit diesem Spielstand kann der Server nichts anfangen.', kennung: 'Der Browser speichert nichts für diese Seite. Ohne das geht es nicht.' };
   const SAGT = {
     nein: m => { grund = GRUND[m.s] || ''; if (m.s === 'voll' && !spielt) { stand = 'weg'; return Menu.neu(); } zu = true; if (m.s === 'passwort' || m.s === 'falsch' || m.s === 'warten') { stand = 'fragt'; if (spielt) { getrennt = true; banner(); } else Menu.neu(); } else { stand = 'ende'; if (spielt) { getrennt = true; banner(); } else Menu.neu(); } },
-    will: m => { id = m.id; welt = m.welt; if (m.ich) eigen = m.ich; weg = m.weg; grund = ''; try { sessionStorage.setItem('demiurge.pass', passwort); } catch (e) { /* egal */ } leuteNeu(m.leute, m.leiter); stand = 'bereit'; if (spielt) { sichere(); getrennt = false; banner(); if (welt) lade(true); else { spielt = false; Menu.title(); } } else if (started && welt) lade(); else Menu.neu(); },
+    will: m => { id = m.id; welt = m.welt; if (m.ich) eigen = m.ich; weg = m.weg; if (m.adr) adr = m.adr; grund = ''; try { sessionStorage.setItem('demiurge.pass', passwort); } catch (e) { /* egal */ } leuteNeu(m.leute, m.leiter); stand = 'bereit'; if (spielt) { sichere(); getrennt = false; banner(); if (welt) lade(true); else { spielt = false; Menu.title(); } } else if (started && welt) lade(); else Menu.neu(); },
     angelegt: () => { srv = klon(base); mitspielen(); }, op: m => { if (!spielt) { if (welt) for (const [p, v] of m.o) setz(welt, p, v, v === undefined); return; } if (srv) uebernimm(m); },
     leute: m => { const vor = [...leute.values()]; leuteNeu(m.l, m.leiter); if (spielt) for (const q of vor) if (!leute.has(q.id) && q.id !== id) zeile(0, tr('{N} ist gegangen').replace('{N}', q.n)); if (!spielt) Menu.neu(); },
     kommt: m => { if (spielt) { zeile(0, tr('{N} ist da').replace('{N}', m.n)); snd('good'); } }, chat: m => { zeile(m.n, m.s); snd('talk'); },
@@ -153,7 +160,7 @@ const Netz = (() => {
     let vor = performance.now(); setInterval(() => { const t = performance.now(), el = Math.min(600, (t - vor) / 1000); vor = t; if (!spielt || getrennt || !document.hidden || leiter !== id) return; G.time += el; for (let r = el; r > 0; r -= 10) economy(Math.min(10, r)); Season.tick(el); Wander.tick(el); if (neu.size) nachher(); }, 1000);   // Fenster verdeckt und sonst niemand da: die Wirtschaft laeuft weiter
   }
   return {
-    an, id: () => id, leiter: ichLeiter, verbinde, ich: () => { if (spielt) los({ t: 'ich', d: persoenlich() }); }, laeuft: () => spielt && !getrennt, takt, betrete, wartet, wirt, hier, ort, ziel, geist, treffer, tot, knotenWeg, truhe, schuss, ev, sag, wo, zu: zu_, leute, verlauf,
+    an, id: () => id, leiter: ichLeiter, verbinde, ich: () => { if (spielt) los({ t: 'ich', d: persoenlich() }); }, laeuft: () => spielt && !getrennt, takt, betrete, wartet, wirt, hier, ort, ziel, geist, treffer, tot, knotenWeg, truhe, schuss, ev, sag, wo, zu: zu_, leute, verlauf, adressen: () => adr.length ? adr : [location.origin], pass: () => passwort,
     stand: () => stand, grund: () => grund, frei: () => stand === 'bereit' && !welt, eigen: () => eigen, neueWelt, beitreten, passwort: p => { passwort = p; zu = false; verbinde(); }, nochmal: () => { zu = false; grund = ''; verbinde(); }, farbe: i => ['#ffd45c', '#8fe0d0', '#f7a08a', '#b9e06a', '#d8a8ff', '#ffb35c', '#9cc8ff', '#ff9cc0'][i % 8],
     test: () => ({ base, srv, G, unterwegs: unterwegs.size, leiter, id }),
   };

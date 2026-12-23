@@ -141,6 +141,7 @@ label{display:grid;gap:6px}
 .og select{max-width:420px;margin-top:8px}
 
 /* Mehrspieler */
+#ui .card.row>.grow{min-width:0;overflow-wrap:anywhere}#netzweg .body{display:grid;gap:12px}
 #mit{position:absolute;top:calc(142px + var(--t));right:calc(8px + var(--r));min-width:48px;padding:0 6px;display:flex;gap:4px;align-items:center;justify-content:center;background:var(--w1) var(--wood)}#mit[hidden]{display:none}
 #ui.w1 #mit{top:calc(196px + var(--t))}#ui.w2 #mit{top:calc(196px + var(--t));right:calc(62px + var(--r))}
 #chat{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(104px + var(--b));width:min(380px,calc(var(--vw,1vw)*62));display:grid;gap:4px;pointer-events:none}#chat p{margin:0;padding:4px 9px;color:#fff0d0;background:rgba(28,13,10,.78);width:fit-content;max-width:100%;overflow-wrap:anywhere}#chat p.dim{color:#e2b98a}#chat b{color:var(--gold)}

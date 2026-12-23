@@ -15,9 +15,15 @@ foreach ($e in $L | Where-Object { $_[0] -like "$nur*" }) {
     Bild "$($e[0])-$lauf-schirm"; Write-Host "$($e[0]) Lauf $lauf nach $([int]((Get-Date) - $t).TotalSeconds) s"
     Get-Process | Where-Object { $_.ProcessName -like 'Demiurge*' -and $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host "Fenster: $($_.MainWindowTitle)"; [void]$_.CloseMainWindow() }
     Start-Sleep 4; $rest = Get-Process | Where-Object { $_.ProcessName -like 'Demiurge*' }; if ($rest) { Write-Host 'Beendet sich nicht'; $schlecht++; $rest | Stop-Process -Force; Start-Sleep 2 }
-    if (Test-Path $env:DEMIURGE_PROTOKOLL) { Get-Content $env:DEMIURGE_PROTOKOLL | ForEach-Object { Write-Host "  $_" }; if (-not (Select-String 'fertig' $env:DEMIURGE_PROTOKOLL -Quiet) -or (Select-String 'FEHLER' $env:DEMIURGE_PROTOKOLL -Quiet) -or ($lauf -eq 2 -and -not (Select-String 'Laden 4\d\d\d' $env:DEMIURGE_PROTOKOLL -Quiet))) { Write-Host 'NICHT BESTANDEN'; $schlecht++ } }
+    if (Test-Path $env:DEMIURGE_PROTOKOLL) { Get-Content $env:DEMIURGE_PROTOKOLL | ForEach-Object { Write-Host "  $_" }; if (-not (Select-String 'fertig' $env:DEMIURGE_PROTOKOLL -Quiet) -or (Select-String 'FEHLER' $env:DEMIURGE_PROTOKOLL -Quiet) -or ($lauf -eq 2 -and -not (Select-String 'Laden 4\d\d\d' $env:DEMIURGE_PROTOKOLL -Quiet)) -or ($lauf -eq 1 -and $e[0] -ne 'gross' -and -not (Select-String 'Mehrspieler laeuft' $env:DEMIURGE_PROTOKOLL -Quiet))) { Write-Host 'NICHT BESTANDEN'; $schlecht++ } }
     Klein "bilder/$($e[0])-$lauf-start.png"; Klein "bilder/$($e[0])-$lauf-schirm.png"
   }
 }
 Get-ChildItem -Recurse -File "$env:LOCALAPPDATA/Demiurge" -Depth 1 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
+# Der eigenstaendige Server: startet er, liefert er das Spiel aus und legt er das Passwort an?
+if (Test-Path aus/server/Demiurge-Server.exe) {
+  $p = Start-Process (Resolve-Path aus/server/Demiurge-Server.exe) -ArgumentList '-port', '7790' -PassThru -RedirectStandardOutput bilder/server.txt; Start-Sleep 3
+  try { $r = Invoke-WebRequest 'http://localhost:7790/' -UseBasicParsing -TimeoutSec 10; if ($r.Content -notmatch 'MEHRSPIELER') { throw 'falsche Seite' }; $j = Invoke-WebRequest 'http://localhost:7790/js/netz.js' -UseBasicParsing -TimeoutSec 10; if (-not (Test-Path aus/server/demiurge-welt/passwort.txt)) { throw 'kein Passwort' }; Write-Host "Server in Ordnung, $($j.Headers['Content-Type'])" } catch { Write-Host "SERVER NICHT BESTANDEN $_"; $schlecht++ }
+  $p | Stop-Process -Force; Get-Content bilder/server.txt | Where-Object { $_ -notmatch 'Passwort' } | ForEach-Object { Write-Host "  $_" }
+}
 if ($schlecht) { Write-Error "$schlecht Pruefungen fehlgeschlagen"; exit 1 }

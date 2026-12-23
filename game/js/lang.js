@@ -30,7 +30,7 @@ const Lang = (() => {
   }
   /* Beim Sprachwechsel zuerst zurueck zum deutschen Text, dann neu uebersetzen */
   function back(n) { if (n.nodeType === 3) { if (n._out && n.nodeValue === n._out) n.nodeValue = n._de; n._out = null; return; } if (n.nodeType !== 1) return; if (n._o) { for (const k in n._o) if (n.getAttribute(k) === n._o[k]) n.setAttribute(k, n._d[k]); n._o = null; } for (const c of [...n.childNodes]) back(c); }
-  function observe(root) { if (watch) return; watch = root; new MutationObserver(l => { if (!L[cur].d) return; for (const m of l) { if (m.type === 'characterData') node(m.target); else m.addedNodes.forEach(node); } }).observe(root, { childList: true, subtree: true, characterData: true }); }
+  function observe(root) { if (watch) return; watch = root; new MutationObserver(l => { if (!L[cur].d) return; for (const m of l) { if (m.type === 'characterData') node(m.target); else m.addedNodes.forEach(node); } }).observe(root, { childList: true, subtree: true, characterData: true }); if (L[cur].d) node(root); }
   Opt.on((k, v) => { if (k === 'lang') { if (watch) back(watch); use(v); if (watch && L[cur].d) node(watch); } });
   return { add, use, tr, node, observe, miss, list: () => Object.keys(L).map(k => [k, L[k].n]), cur: () => cur };
 })();
