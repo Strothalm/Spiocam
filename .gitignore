@@ -3,3 +3,9 @@ __pycache__/
 *.png
 .venv/
 !game/desktop/icon.png
+game/desktop/klein/spiel.zip
+game/desktop/klein/*.syso
+game/desktop/klein/*.dll
+*.exe
+aus/
+bilder/

@@ -1,0 +1,32 @@
+# Startet die Windows-Programme auf einem echten Windows und prueft, ob das Spiel im Fenster laeuft.
+name: Windows-Test
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['game/desktop/**', '.github/workflows/windows-test.yml']
+permissions:
+  contents: read
+jobs:
+  start:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: game/desktop/klein/go.mod, cache-dependency-path: game/desktop/klein/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Kleine EXE bauen
+        shell: bash
+        run: |
+          command -v zip || { mkdir -p "$RUNNER_TEMP/b"; printf '#!/bin/bash\n7z a -tzip -bso0 -bsp0 "${@:2}"\n' > "$RUNNER_TEMP/b/zip"; chmod +x "$RUNNER_TEMP/b/zip"; export PATH="$RUNNER_TEMP/b:$PATH"; }
+          bash game/desktop/klein/bauen.sh aus/klein
+      - name: Grosse EXE bauen
+        shell: bash
+        run: bash game/desktop/bauen.sh aus/gross normal
+      - name: Starten und pruefen
+        shell: pwsh
+        run: game/desktop/pruefen.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bilder, path: bilder/, retention-days: 1 }

@@ -29,7 +29,7 @@ const Gate = (() => {
   }
 
   /* ---------- Staedte ---------- */
-  const folkOf = T => { const n = G.towns.length; if (n < 2) return G.cit.filter(c => c.j == null || c.j > 0); const by = new Map(G.b.map(b => [b.id, b.c || 0])); return G.cit.filter(c => c.j > 0 ? by.get(c.j) === T.id : !c.j && G.towns[c.id % n] === T); };
+  const folkOf = T => { const n = G.towns.length; if (n < 2) return G.cit.filter(c => c.j == null || c.j > 0 || c.j === Wander.KIND); const by = new Map(G.b.map(b => [b.id, b.c || 0])); return G.cit.filter(c => c.j > 0 ? by.get(c.j) === T.id : (!c.j || c.j === Wander.KIND) && G.towns[c.id % n] === T); };
   const freeWorld = id => id === 'erde' || W(id).free;
   function flat(m, x, y) { let c = 0; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const X = x + a, Y = y + b; if (X < 2 || Y < 2 || X > m.w - 3 || Y > m.h - 3) return 0; if (!SOLID.has(m.g[Y * m.w + X])) c++; else if (Math.abs(a) < 3 && Math.abs(b) < 4) return 0; const o = m.o[Y * m.w + X]; if (o && o.k === 'block' && Math.abs(a) < 4 && Math.abs(b) < 5) return 0; } return c / 121; }
   function foundErr(m = M, x = P.x >> 4, y = P.y >> 4) {
@@ -174,6 +174,7 @@ const Gate = (() => {
   function steal(m) { M.mobs.splice(M.mobs.indexOf(m), 1); const L = Object.keys(G.res).filter(r => RES[r] && r !== 'wissen' && have(r) > 60), r = L[rnd(L.length)]; if (r) { G.res[r] *= .99; UI.toast(`Ein Räuber ist mit etwas ${RES[r].n} entkommen.`, r); } }
   function kill(m) {   // true: Beute ist hier schon vergeben
     if (!m.feind) return false; burst(m.x, m.y, m.k === 'kaefer' ? '#c25b3a' : '#f07a30', 14); snd('good'); const e = Math.max(0, Math.min(G.age, m.lv)), drop = (r, n, i = 0) => { n = Math.max(1, Math.round(n)); gain(r, n); float(m.x, m.y - 8 - i * 9, '+' + fmt(n), r); };
+    if (m.wd) { drop('fell', hitGain('fell') * 3 / D.spd); if (!M.mobs.some(x => x.wd === m.wd)) UI.toast('Geschafft! Die Räuber sind weg. Rede jetzt mit den Leuten.', 'star'); return true; }
     if (m.camp) { drop('fell', hitGain('fell') * 4 / D.spd); if (!M.mobs.some(x => x.camp === m.camp)) { T_().camps[m.camp] = G.time + 1500; const f = EARTH.f.find(f => f.id === m.camp); f.on = 0; const L = Object.keys(MATS[e]).filter(r => G.seen[r]), l = { wissen: amount('wissen', 2, e), nahrung: amount('nahrung', 2, e) }; for (let i = 0; i < 2 && L.length; i++) { const r = L[rnd(L.length)]; l[r] = amount(r, 2.5, e); } let i = 0; for (const r in l) { gain(r, l[r]); float(f.x, f.y - 10 - i++ * 9, '+' + fmt(l[r]), r); } G.st.camp = (G.st.camp || 0) + 1; UI.toast('Das Räuberlager ist leer. Die Beute gehört dir!', 'star'); } return true; }
     if (m.raid || M.id === 'bunker') { drop('wissen', amount('wissen', .4, e)); return true; }
     if (M.ship) { drop('sonnenerz', amount('sonnenerz', MOBINFO[m.k].boss ? 3 : .3, e)); return true; }
@@ -182,12 +183,13 @@ const Gate = (() => {
   function down() { if (M.ship) { UI.toast('Dein Schiff ist schwer getroffen. Der Autopilot bringt dich heim.', 'rocket'); toBunker(); P.hp = maxHp(); return true; } if (M.welt) { UI.toast('Dein Team hat dich durch das Tor zurückgezogen.', 'home'); toBunker(true); P.hp = maxHp(); return true; } if (M.id === 'bunker') { P.hp = maxHp(); M.mobs = []; raid = null; toBunker(); UI.toast('Deine Leute haben die Angreifer zurückgedrängt.', 'home'); return true; } return false; }
 
   /* ---------- Benutzen ---------- */
-  const NEAR = { stor: 'Tor', harfe: 'Wählen', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager' };
+  const NEAR = { stor: 'Tor', harfe: 'Wählen', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager', wander: 'Reden' };
   const hidden = f => f.t === 'schrein' ? !!G.opened[f.id] : f.t === 'camp' ? true : f.t === 'ruine' ? T_().ring > 1 : false;
   const label = f => NEAR[f.t];
   function use(f) {
     if (!NEAR[f.t]) return false; if (dialing) return true;
-    if (f.t === 'stor') { if (M.welt) dial('bunker'); else UI.open('reich', 'tor'); }
+    if (f.t === 'wander') Wander.talk(f.g);
+    else if (f.t === 'stor') { if (M.welt) dial('bunker'); else UI.open('reich', 'tor'); }
     else if (f.t === 'harfe') { snd('gate'); UI.open('reich', 'tor'); }
     else if (f.t === 'npc') { if (!T_().met[f.race]) meet(f.race); else UI.open('reich', 'volk'); }
     else if (f.t === 'teil') { progress(M.id, f.i); M.f = M.f.filter(x => x !== f); burst(f.x, f.y - 6, '#8fe0d0', 20); snd('good'); if (!W(M.id).free) UI.toast(`${done(M.id)} von ${goal(M.id)} Teilen gefunden`, 'relikt'); }
