@@ -65,7 +65,7 @@ const Netz = (() => {
   const karteVon = m => m === EARTH ? 'erde' : m.id === 'bunker' ? 'bunker' : m.sector ? 'raum.' + m.sector : m.depth ? `hoehle.${P.cave ? P.cave.id : 0}.${m.depth}` : m.welt ? m.id : 'ziel.' + m.kind;
   const ort = i => i === id ? M && M.nk : (leute.get(i) || {}).k, da = k => [...leute.values()].filter(q => q.k === k), hier = () => an && spielt && M ? da(M.nk).filter(q => q.id !== id && q.x != null) : [];
   const wirtVon = k => { const l = da(k); return l.length ? l.reduce((a, b) => a.e < b.e ? a : b).id : 0; }, wirt = () => !an || !!M && wirtVon(M.nk) === id, wartet = () => !!wartK;
-  function betrete(m) { if (!an) return; m.nk = karteVon(m); m.mobs = m.mobs.filter(x => !x.ow); if (!spielt) return; wartK = m.nk; los({ t: 'karte', k: m.nk }); }
+  function betrete(m) { if (!an) return; m.nk = karteVon(m); m.mobs = m.mobs.filter(x => !x.ow); if (!spielt) return; wartK = m.nk; fernT = 0; los({ t: 'karte', k: m.nk }); }
   function leuteNeu(l, lt) {
     const alt = new Map(leute); leute.clear(); for (const q of l) leute.set(q.id, Object.assign(alt.get(q.id) || {}, q, { h: /^\d+$/.test(q.h) ? +q.h : q.h }, alt.has(q.id) && alt.get(q.id).k !== q.k ? { x: null } : {})); leiter = lt; if (!spielt || !M) return;
     const ich = leute.get(id); if (wartK && ich && ich.k === wartK) { wartK = ''; if (M !== EARTH && wirtVon(M.nk) !== id) M.mobs = []; }   // hier ist schon jemand: seine Gegner gelten
@@ -81,7 +81,7 @@ const Netz = (() => {
     if (!an || !spielt) return; if (neu.size) nachher(); const q = hier(); posT -= dt; mobT -= dt; allesT -= dt; fernT -= dt;
     for (const m of q) { const d = Math.hypot(m.zx - m.x, m.zy - m.y), s = d > 90 ? 1 : Math.min(1, dt * 11); m.x += (m.zx - m.x) * s; m.y += (m.zy - m.y) * s; m.moving = m.mv || d > 2; m.fr = m.moving ? (m.fr || 0) + dt * 9 : 0; m.swing = Math.max(0, (m.swing || 0) - dt); }
     const jetzt = performance.now(); if (q.length || M.mobs.some(m => m.ow)) M.mobs = M.mobs.filter(m => !m.ow || jetzt - m.ts < (M === EARTH ? 2500 : 6000));
-    if (posT < 0 && q.length) { posT = .1; const d = lage(); if (mobT < 0) { mobT = .14; const alles = allesT < 0; if (alles) allesT = 2; const l = M.mobs.filter(m => !m.ow && (alles && M !== EARTH || q.some(p => Math.hypot(p.x - m.x, p.y - m.y) < 560))); if (l.length) d.m = l.slice(0, 160).map(mobAls); } los({ t: 'pos', k: M.nk, d }); }
+    if (posT < 0 && q.length) { posT = .1; const d = lage(); if (mobT < 0 && !wartK) { mobT = .14; const alles = allesT < 0; if (alles) allesT = 2; const l = M.mobs.filter(m => !m.ow && (alles && M !== EARTH || q.some(p => Math.hypot(p.x - m.x, p.y - m.y) < 560))); if (l.length) d.m = l.slice(0, 160).map(mobAls); } los({ t: 'pos', k: M.nk, d }); }
     if (fernT < 0) { fernT = 1.5; los({ t: 'pos', d: lage() }); uebergabe(q); }
   }
   const lage = () => ({ k: M.nk, x: r1(P.x), y: r1(P.y), d: P.dir, mv: P.moving ? 1 : 0, s: P.swing > .06 ? 1 : 0, ...(M.ship ? { sh: M.ship, a: r1(P.a || 0) } : {}) });
@@ -144,7 +144,7 @@ const Netz = (() => {
   const sag = s => { if (s) los({ t: 'chat', s }); };
   function wo(q) { const k = q.k || 'erde'; if (k === 'erde') { const T = q.x != null && G.towns.filter(t => t.m === 'erde').sort((a, b) => Math.hypot(a.x * 16 - q.x, a.y * 16 - q.y) - Math.hypot(b.x * 16 - q.x, b.y * 16 - q.y))[0]; return T && Math.hypot(T.x * 16 - q.x, T.y * 16 - q.y) < 500 ? T.n : tr('Unterwegs'); } if (k === 'bunker') return tr('Torbunker'); const [a, b, c] = k.split('.'); return a === 'hoehle' ? tr('Höhle') + ' ' + c : a === 'raum' ? tr((SECTORS.find(s => s.id === b) || {}).n || 'Weltraum') : a === 'ziel' ? tr(DEST[b] ? DEST[b].n : b) : tr(weltOf(k).n); }
   function zu_(i) {   // zu einem Mitspieler springen
-    const q = leute.get(i); if (!q || q.x == null) return; UI.close(); const k = q.k, x = q.zx, y = q.zy + 6, [a, b, c] = k.split('.'); if (k === M.nk && !M.ship) { P.x = x; P.y = y; stop(); unstick(); cam.x = x; cam.y = y; View.fade(); return; } if (M.ship) return UI.toast('Erst musst du wieder landen.');
+    const q = leute.get(i); if (!q || q.x == null) return UI.toast('Gerade unterwegs. Versuch es gleich noch mal.'); UI.close(); const k = q.k, x = q.zx, y = q.zy + 6, [a, b, c] = k.split('.'); if (k === M.nk && !M.ship) { P.x = x; P.y = y; stop(); unstick(); cam.x = x; cam.y = y; View.fade(); return; } if (M.ship) return UI.toast('Erst musst du wieder landen.');
     if (k === 'erde') enter(EARTH, x, y); else if (k === 'bunker') { Gate.toBunker(); } else if (a === 'hoehle') { const f = EARTH.f.find(f => f.t === 'cave' && String(f.id) === b); if (!f) return; P.cave = f; toCave(+c); if (M.nk === k) { P.x = x; P.y = y; unstick(); } } else if (a === 'raum') return UI.toast('Dorthin kommst du nur mit dem Schiff.'); else enter(a === 'ziel' ? genPlanet(G.seed, b) : Gate.mapOf(k), x, y);
   }
   if (an) {
