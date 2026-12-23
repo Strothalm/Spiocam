@@ -6,31 +6,34 @@ const WArt = (() => {
   const ASH = Q.dark, BR = [C('2a120a'), C('56280f'), C('8a4a18'), C('ba7424'), C('e4a640'), C('ffdf8e')];
 
   /* ---------- Sternentor: zehn Bronzeklingen, die sich wie eine Bluete oeffnen ---------- */
-  const GW = 176, GH = 168, GX = 88, GY = 78;
-  const LAMPS = [[-70, 34], [-78, 2], [-68, -30], [68, -30], [78, 2], [70, 34]];
-  function blade(b, a, o, k = 1, gx = GX, gy = GY) {   // Blatt mit Mittelrippe, kippt beim Oeffnen nach aussen
+  const K = 1.42, GW = 256, GH = 240, GX = 128, GY = 112;
+  const LAMPS = [[-70, 34], [-78, 2], [-68, -30], [68, -30], [78, 2], [70, 34]].map(l => l.map(v => Math.round(v * K)));
+  function blade(b, a, o, k = K, gx = GX, gy = GY, rp = BR, ed = BR[5]) {   // Blatt mit Mittelrippe, kippt beim Oeffnen nach aussen
     const px = gx + Math.cos(a) * (31 + o * 13) * k, py = gy + Math.sin(a) * (42 + o * 11) * k, d = a + .95 - o * .8, cs = Math.cos(d), sn = Math.sin(d), L = 24 * k, W = 9.5 * k;
-    for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) { const u = (x * cs + y * sn + L * .62) / (L * 1.5), v = (-x * sn + y * cs) / W; if (u < 0 || u > 1) continue; const w = Math.pow(Math.sin(Math.PI * Math.pow(u, .8)), .75); if (Math.abs(v) > w) continue; const e = Math.abs(v) / (w + .01), r = Math.abs(v) < .1; b.set(px + x, py + y, r ? BR[5] : lev(BR, (v * (cs > 0 ? 1 : -1) > 0 ? .4 : .66) - e * .16 - (x + y) * .006 + (Math.abs(((u * 9) % 1) - .5) < .12 ? -.16 : 0), px + x | 0, py + y | 0, .35)); }
+    const R = Math.ceil(30 * k); for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const u = (x * cs + y * sn + L * .62) / (L * 1.5), v = (-x * sn + y * cs) / W; if (u < 0 || u > 1) continue; const w = Math.pow(Math.sin(Math.PI * Math.pow(u, .8)), .75); if (Math.abs(v) > w) continue; const e = Math.abs(v) / (w + .01), r = Math.abs(v) < .1; b.set(px + x, py + y, r ? ed : lev(rp, (v * (cs > 0 ? 1 : -1) > 0 ? .4 : .66) - e * .16 - (x + y) * .006 + (Math.abs(((u * 9) % 1) - .5) < .12 ? -.16 : 0), px + x | 0, py + y | 0, .35)); }
     b.ball(px - cs * 9 * k, py - sn * 9 * k, 2.6 * k, 2.6 * k, [Q.teal[2], Q.teal[4], Q.teal[5]]);
   }
+  const SILBER = [Q.teal[0], Q.teal[1], Q.metal[2], Q.metal[3], Q.metal[4], Q.metal[5]];
   const gateFrame = f => once('gate' + f, () => {
-    const b = new Buf(GW, GH), o = f / 7, by = GH - 30; b.shadow(GX, GH - 8, 76, 7, 110);
-    for (const [i, w, h] of [[0, 70, 9], [1, 56, 9], [2, 40, 10]]) b.tex(GX - w, by + 18 - i * 9, w * 2, h, i === 1 ? BR : Q.stone, (x, y) => y < 2 ? .92 : .56 - y * .035 - (x % 14 === 0 ? .2 : 0) + (noise(x * .2, y + i * 9) - .5) * .2);
-    for (let i = -3; i <= 3; i++) b.ball(GX + i * 15, by + 13, 2.6, 2.6, [Q.tile[2], Q.tile[4], Q.gold[5]]);
-    for (const s of [-1, 1]) for (const [lx, ly] of LAMPS.filter(l => Math.sign(l[0]) === s)) b.line(GX + s * 50, by + 4, GX + lx, GY + ly + 9, BR[1], 2).line(GX + s * 50, by + 3, GX + lx, GY + ly + 8, BR[3]);
-    for (const [lx, ly] of LAMPS) b.ball(GX + lx, GY + ly + 7, 6.5, 4, BR).rect(GX + lx - 6, GY + ly + 4, 13, 2, BR[4]).rect(GX + lx - 4, GY + ly + 3, 9, 1, INK);
-    for (let i = 0; i < 10; i++) blade(b, i / 10 * 6.283 + .314, o); b.outline(.36); return b.canvas();
+    const b = new Buf(GW, GH), o = f / 7, by = GH - 40; b.shadow(GX, GH - 8, 118, 8, 110);
+    for (const [i, w, h] of [[0, 112, 9], [1, 94, 9], [2, 76, 9], [3, 58, 10]]) b.tex(GX - w, by + 28 - i * 9, w * 2, h, i === 2 ? BR : Q.stone, (x, y) => y < 2 ? .92 : .56 - y * .035 - (x % 16 === 0 ? .2 : 0) + (noise(x * .2, y + i * 9) - .5) * .2);
+    for (let i = -5; i <= 5; i++) b.ball(GX + i * 16, by + 14, 3, 3, [Q.tile[2], Q.tile[4], Q.gold[5]]);
+    for (const s of [-1, 1]) { b.tex(GX + s * 101 - 9, by - 2, 18, 32, Q.stone, (x, y) => y < 3 ? .95 : .66 - x * .015 - (y % 11 === 0 ? .2 : 0)).ball(GX + s * 101, by - 9, 9, 8, BR).ball(GX + s * 101, by - 9, 5, 5, [Q.teal[2], Q.teal[4], Q.teal[5]]); for (const [lx, ly] of LAMPS.filter(l => Math.sign(l[0]) === s)) b.line(GX + s * 70, by + 6, GX + lx, GY + ly + 12, BR[1], 3).line(GX + s * 70, by + 5, GX + lx, GY + ly + 11, BR[3]); }
+    for (const [lx, ly] of LAMPS) b.ball(GX + lx, GY + ly + 8, 8, 5, BR).rect(GX + lx - 8, GY + ly + 5, 17, 2, BR[4]).rect(GX + lx - 5, GY + ly + 4, 11, 1, INK);
+    for (let i = 0; i < 10; i++) blade(b, i / 10 * 6.283, o, K * .8, GX, GY, SILBER, Q.white[5]); for (let i = 0; i < 10; i++) blade(b, i / 10 * 6.283 + .314, o); b.outline(.36); return b.canvas();
   });
   // Lichtvorhang aus senkrechten Faeden, 16 Bilder in Schleife
   const SILK = [Q.purple[1], Q.brick[2], Q.tile[4], Q.gold[4], Q.white[5], Q.teal[5], Q.teal[4], Q.teal[2]];
-  const curtain = f => once('cur' + f, () => { const b = new Buf(84, 104), T = f / 16 * 6.283; for (let y = 0; y < 104; y++) for (let x = 0; x < 84; x++) { const u = (x - 42) / 39, v = (y - 52) / 49, q = u * u + v * v; if (q > 1) continue; const th = Math.sin(x * 1.7 + Math.sin(y * .05 + T) * 2.2) * .14, w = .5 + Math.sin(y * .055 + x * .09 + T) * .22 + Math.sin(x * .16 - y * .03 - T) * .16 + th; b.set(x, y, q > .93 ? Q.white[5] : lev(SILK, w * .92 + (1 - q) * .06, x, y, .7)); } return b.canvas(); });
+  const curtain = (f, k = 1) => once('cur' + f + '_' + k, () => { const CW = Math.round(84 * k), CH = Math.round(104 * k), b = new Buf(CW, CH), T = f / 16 * 6.283; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const u = (x - CW / 2) / 39 / k, v = (y - CH / 2) / 49 / k, q = u * u + v * v; if (q > 1) continue; const th = Math.sin(x * 1.7 + Math.sin(y * .05 + T) * 2.2) * .14, w = .5 + Math.sin(y * .055 + x * .09 + T) * .22 + Math.sin(x * .16 - y * .03 - T) * .16 + th; b.set(x, y, q > .93 ? Q.white[5] : lev(SILK, w * .92 + (1 - q) * .06, x, y, .7)); } return b.canvas(); });
   // s: { o Oeffnung 0..1, lit Anzahl Lampen, on Vorhang 0..1 }
   function drawGate(cx, x, y, s, t, lights) {
     const X = x - GX | 0, Y = y - GH + 8 | 0, o = Math.max(0, Math.min(1, s.o || 0));
-    if (s.on > .02) { const w = 84 * Math.min(1, s.on), h = 104 * Math.min(1, s.on * 1.2); cx.globalAlpha = Math.min(1, s.on * 1.4); cx.drawImage(curtain(t * 10 & 15), X + GX - w / 2 | 0, Y + GY - h / 2 | 0, w | 0, h | 0); cx.globalAlpha = 1; }
+    if (s.on > .02) { const w = 84 * K * Math.min(1, s.on), h = 104 * K * Math.min(1, s.on * 1.2); cx.globalAlpha = Math.min(1, s.on * 1.4); cx.drawImage(curtain(t * 10 & 15, K), X + GX - w / 2 | 0, Y + GY - h / 2 | 0, w | 0, h | 0); cx.globalAlpha = 1; }
     cx.drawImage(gateFrame(Math.round(o * 7)), X, Y);
-    LAMPS.forEach(([a, b], i) => { if (i >= (s.lit || 0)) return; const f = Sprites.flame((t * 11 + i * 3 | 0) % 8, false); cx.drawImage(f, X + GX + a - 7, Y + GY + b - 16); if (lights) lights(X + GX + a, Y + GY + b - 6, 60, [255, 176, 92], .9, .2); });
-    if (s.on > .1 && lights) { lights(X + GX, Y + GY, 230, [255, 206, 130], s.on, .22); lights(X + GX, Y + GY + 30, 170, [130, 230, 220], s.on * .8, .12); }
+    LAMPS.forEach(([a, b], i) => { if (i >= (s.lit || 0)) return; const f = Sprites.flame((t * 11 + i * 3 | 0) % 8, false); cx.drawImage(f, X + GX + a - 7, Y + GY + b - 15); if (lights) lights(X + GX + a, Y + GY + b - 6, 60, [255, 176, 92], .9, .2); });
+    if (s.on > .02 && s.on < .98) { const k = s.on, a = cx.globalCompositeOperation; cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = (1 - k) * .75; const r = 90 + k * 260, g = Sprites.glow(255, 206, 130); cx.drawImage(g, X + GX - r, Y + GY - r, r * 2, r * 2); for (let i = 0; i < 20; i++) { const q = i / 20 * 6.283 + .15, l = 60 + k * 170; cx.fillStyle = i & 1 ? '#ffd06a' : '#8fe0d0'; for (let z = 50 + k * 60; z < l; z += 6) cx.fillRect(X + GX + Math.cos(q) * z | 0, Y + GY + Math.sin(q) * z | 0, 3, 3); } cx.globalAlpha = 1; cx.globalCompositeOperation = a; }
+    if (s.on > .5) for (let i = 0; i < 26; i++) { const q = (t * (.16 + hash(i, 2) * .16) + hash(i, 1)) % 1, x = X + GX + (hash(i, 3) - .5) * (90 + q * 120), y = Y + GY + 20 + q * 104 - Math.sin(q * 3.14) * 26; cx.globalAlpha = Math.sin(q * 3.14) * .9; cx.fillStyle = i % 3 ? '#ffe9b0' : '#8fe0d0'; cx.fillRect(x | 0, y | 0, i % 4 ? 2 : 3, i % 4 ? 2 : 3); } cx.globalAlpha = 1;
+    if (s.on > .1 && lights) { lights(X + GX, Y + GY, 340, [255, 206, 130], s.on, .24); lights(X + GX, Y + GY + 60, 260, [130, 230, 220], s.on * .8, .12); }
   }
 
   /* ---------- Voelker als kleine Figuren (26 x 38) ---------- */
@@ -105,14 +108,14 @@ const WArt = (() => {
     kiste: () => { const b = new Buf(28, 28); Houses.F.crate(b, 6, 10); return b.outline(.4); },
     lift: () => { const b = new Buf(76, 84); b.tex(2, 4, 72, 76, BR, (x, y) => x < 7 || x > 64 || y < 8 ? .8 - y * .003 : null).tex(9, 12, 58, 68, Q.dark, (x, y) => .28 + (x % 8 === 0 ? .3 : 0)).rect(36, 12, 3, 68, BR[4]).ball(38, 8, 4, 4, [Q.gold[4], Q.white[5]]); b.outline(.4); return b; },
     schild0: () => { const b = new Buf(34, 40); b.rect(15, 18, 4, 20, Q.log[2]).tex(2, 2, 30, 20, Q.log, (x, y) => .85 - y * .02 - (y % 7 === 0 ? .2 : 0)).rect(9, 9, 16, 3, Q.gold[4]).rect(15, 5, 4, 12, Q.gold[4]); return b.outline(.4); },
-    ruine: () => { const b = new Buf(150, 132), g = new Buf(GW, GH); for (let i = 0; i < 10; i++) if (i !== 3 && i !== 8) blade(g, i / 10 * 6.283 + .5, .25); g.outline(.36); for (let y = 0; y < 128; y++) for (let x = 0; x < 150; x++) { const u = x - 75, v = y - 68, c = g.get(GX + u * .96 + v * .28 | 0, GY + v * .96 - u * .28 | 0); if (c >>> 24) b.set(x, y, c); } for (let x = 0; x < 150; x++) { const h = Math.max(2, Math.sin(x / 150 * Math.PI) * 26 + noise(x * .1, 3) * 14 - 4); b.tex(x, 131 - h, 1, h, Q.sand, (a, c) => .75 - c * .014 + (hash(x, c) - .5) * .1); } return b; },
+    ruine: () => { const b = new Buf(150, 132), g = new Buf(GW, GH); for (let i = 0; i < 10; i++) if (i !== 3 && i !== 8) blade(g, i / 10 * 6.283 + .5, .25, 1); g.outline(.36); for (let y = 0; y < 128; y++) for (let x = 0; x < 150; x++) { const u = x - 75, v = y - 68, c = g.get(GX + u * .96 + v * .28 | 0, GY + v * .96 - u * .28 | 0); if (c >>> 24) b.set(x, y, c); } for (let x = 0; x < 150; x++) { const h = Math.max(2, Math.sin(x / 150 * Math.PI) * 26 + noise(x * .1, 3) * 14 - 4); b.tex(x, 131 - h, 1, h, Q.sand, (a, c) => .75 - c * .014 + (hash(x, c) - .5) * .1); } return b; },
     duene: () => { const b = new Buf(150, 60); for (let x = 0; x < 150; x++) { const h = Math.max(2, Math.sin(x / 150 * Math.PI) * 34 + noise(x * .1, 3) * 14 - 4); b.tex(x, 59 - h, 1, h, Q.sand, (a, c) => .78 - c * .012 + (hash(x, c) - .5) * .1); } return b; },
     zelt: r => { const b = new Buf(70, 62), c = { dunari: Q.sand, moos: Q.leafU, uhr: BR, klan: Q.red, vael: Q.teal }[r]; if (r === 'uhr') { b.tex(6, 22, 58, 36, BR, (x, y) => .7 - x * .006 - (y % 9 === 0 ? .2 : 0)).ball(35, 22, 28, 16, Q.metal).ball(35, 20, 8, 8, [Q.white[4], Q.white[5]]).line(35, 20, 35, 14, INK).rect(28, 40, 14, 18, Q.dark[1]); } else if (r === 'vael') { for (const [x, h] of [[14, 30], [35, 54], [54, 38]]) for (let q = 0; q < h; q++) { const w = Math.min(9, q * .4 + 1); b.tex(x - w, 58 - h + q, w * 2, 1, Q.teal, a => .95 - a * .04 - q * .005); } b.ball(35, 30, 4, 6, [Q.gold[4], Q.white[5]]); } else { for (let q = 0; q < 48; q++) { const w = 3 + q * .62; b.tex(35 - w, 10 + q, w * 2, 1, c, a => .85 - a / (w * 2) * .5 - (a % 11 === 0 ? .22 : 0) + (r === 'moos' ? (hash(a, q, 3) - .5) * .35 : 0)); } for (let q = 0; q < 24; q++) b.rect(35 - q * .36, 34 + q, q * .72 + 1, 1, INK); b.line(35, 2, 35, 12, Q.log[3], 2).rect(37, 2, 9, 6, r === 'klan' ? ASH[2] : Q.blue[3]); } b.outline(.4); return b.shadow(37, 58, 32, 4); },
     lager: () => { const b = new Buf(96, 70); for (let i = 0; i < 9; i++) { const x = 6 + i * 10; if (i > 2 && i < 6) continue; b.tex(x, 22, 7, 44, Q.log, a => .8 - a * .08); for (let q = 0; q < 7; q++) b.rect(x + 3 - q * .5, 15 + q, q + 1, 1, Q.log[4]); } b.rect(4, 40, 32, 3, Q.wood[1]).rect(64, 40, 30, 3, Q.wood[1]); b.outline(.4); return b.shadow(48, 66, 44, 4); },
     schrein: () => { const b = new Buf(44, 64); b.tex(6, 50, 32, 10, Q.marble, (x, y) => y < 2 ? .95 : .55).tex(12, 14, 20, 38, Q.marble, (x, y) => .8 - x * .02 - (y % 12 === 0 ? .2 : 0)).ball(22, 12, 9, 9, BR).ball(22, 12, 5, 5, [Q.teal[4], Q.white[5]]); for (let i = 0; i < 3; i++) b.rect(18 + i * 3, 24 + i * 7, 6, 2, Q.teal[4]); b.outline(.4); return b.shadow(24, 58, 18, 4); },
     turm: () => { const b = new Buf(60, 128); for (let q = 0; q < 110; q++) { const w = 6 + Math.sin(Math.min(1, q / 80) * 1.6) * 15; b.tex(30 - w, 14 + q, w * 2, 1, Q.white, a => .95 - a / (w * 2) * .45 - (q % 16 === 0 ? .2 : 0)); if (q % 16 === 8) for (let i = -1; i <= 1; i++) b.rect(29 + i * 8, 12 + q, 3, 6, Q.gold[5]); } b.ball(30, 12, 7, 11, BR).ball(30, 10, 3, 5, [Q.teal[4], Q.white[5]]); b.outline(.4); return b.shadow(32, 123, 24, 4); },
   };
-  const deco = (k, a) => once('deco' + k + a, () => DECO[k](a).canvas());
+  const deco = (k, a) => once('deco' + k + a, () => { const b = DECO[k](a), c = b.canvas(); c.lit = b.lights; return c; });
 
   /* ---------- Bunkerboden und Weltraum als Kachelstuecke ---------- */
   function* bunkerJob(m, cx, cy) {
@@ -154,7 +157,7 @@ const WArt = (() => {
     },
   };
   { const mk = Houses.make; Houses.make = (t, st, size, sn) => { if (XH[t]) return XH[t](st, sn); if (t !== 'tor') return mk(t, st, size, sn); const M = Houses.M, FW = 96, b = new Buf(FW + 2 * M, FW + Houses.TOP + 6), cx = M + 48, base = Houses.TOP + FW - 4, cy = base - 58, c = curtain(3).getContext('2d').getImageData(0, 0, 84, 104).data; for (let y = -36; y < 36; y++) for (let x = -29; x < 29; x++) { const i = (Math.floor(y / 72 * 104 + 52) * 84 + Math.floor(x / 58 * 84 + 42)) * 4; if (c[i + 3]) b.set(cx + x, cy + y, Art.pack(c[i], c[i + 1], c[i + 2])); } for (let i = 0; i < 10; i++) blade(b, i / 10 * 6.283 + .314, 1, .68, cx, cy); b.tex(cx - 44, base - 9, 88, 11, Q.slate, (x, y) => y < 2 ? .95 : .5 - (x % 12 === 0 ? .2 : 0)).tex(cx - 32, base - 16, 64, 8, BR, (x, y) => y < 2 ? .95 : .55); b.outline(.38); return { out: b.shadow(cx, base + 2, 46, 5).canvas(), fires: [[cx, cy, 150, 3], [cx, cy + 20, 110, 2]] }; }; }
-  return { drawGate, gateFrame, curtain, folk, portUrl, mob, MOB, ship, shipUrl, shipDir, deco, bunkerJob, spaceJob, EMB, BR, FOLK, GW, GH, LAMPS };
+  return { drawGate, gateFrame, curtain, folk, portUrl, mob, MOB, DECO, SH, PORT, once, ship, shipUrl, shipDir, deco, bunkerJob, spaceJob, EMB, BR, FOLK, GW, GH, GX, GY, K, LAMPS };
 })();
 // neue Erze und Reliktsteine
 Nature.NODE.sonnenerz = () => Nature.crystal(Nature.oreRamp('sonnenerz'), 1, '#fff0a8');

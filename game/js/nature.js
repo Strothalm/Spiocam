@@ -5,8 +5,9 @@ const Nature = (() => {
   const { C, RAMP: Q, lev, hash, rnd, noise, Buf, mixc, dark } = Art, T = 32, CH = 8, CP = CH * T;
   const PATH = 13;
   // Hoehenordnung fuer Kanten
-  const HGT = [0, 0, 2, 4, 4, 3, 4, 1, 1, 1, 1, 1, -1, 1.5, 1, 1, 1, 1, 1, 1, 2, 0, 3, -1, 2.5, 2.2];
+  const HGT = [0, 0, 2, 4, 4, 3, 4, 1, 1, 1, 1, 1, -1, 1.5, 1, 1, 1, 1, 1, 1, 2, 0, 3, -1, 2.5, 2.2, 1.6, 1.6, 1.6, 1.6];
   const LAVA = [Q.red[1], Q.red[2], Q.fallO[3], Q.gold[3], Q.gold[4]], RUST = [Q.brick[1], Q.brick[2], Q.dirt[4], Q.tile[3], Q.tile[4]];
+  const BRONZE = C('ba7424');
   const GRASS = [Q.grassS, Q.grassU, Q.grassH, Q.grassW];
   const PATHS = [Q.dirt, Q.dirt, Q.dirt, Q.rock, Q.stone, Q.stone, Q.slate, Q.slate, Q.white, Q.white, Q.marble, Q.marble];
   const cobble = (x, y, sx, sy) => { const r = Math.floor(y / sy), o = (r & 1) * (sx >> 1), c = Math.floor((x + o) / sx), a = ((x + o) % sx + sx) % sx, b = ((y % sy) + sy) % sy, h = hash(c, r, 5); return (a === 0 || b === 0) ? .12 : (a === 1 || b === 1 ? .82 : .45 + h * .3); };
@@ -34,6 +35,11 @@ const Nature = (() => {
       case 23: return lev(Q.snow, .12 + n * .62 + f * .2, x, y, .8);
       case 24: return lev(RUST, .16 + n * .5 + (f - .5) * .3 + (sp > .985 ? .3 : 0), x, y, .4);
       case 25: return lev(Q.leafD, .14 + n * .34 + (f - .5) * .3 + (sp > .98 ? .24 : 0), x, y, .3);
+      // Steinplaetze: 26 Sandstein, 27 Schlacke mit Glut, 28 heller Marmor, 29 Bohlen
+      case 26: { const r = Math.floor(y / 20), o = (r & 1) * 13, c = Math.floor((x + o) / 26), a = ((x + o) % 26 + 26) % 26, b = (y % 20 + 20) % 20, h = hash(c, r, 5); return h > .93 ? lev(GRASS[s], .3 + n * .3, x, y, .3) : lev(h > .5 ? Q.sand : Q.stone, a < 1 || b < 1 ? .1 : a === 1 || b === 1 ? .8 : .36 + h * .22 + (f - .5) * .3 + (h > .82 && Math.abs(a - 13) + Math.abs(b - 10) < 5 ? .22 : 0), x, y, .35); }
+      case 27: { const a = (x % 32 + 32) % 32, b = (y % 32 + 32) % 32, h = hash(x >> 5, y >> 5, 5); return a < 2 || b < 2 ? (noise(x * .05, y * .05) > .52 ? lev(LAVA, .4 + f * .5, x, y, .5) : Q.dark[0]) : lev(Q.dark, .34 + h * .16 + (f - .5) * .3 + (a === 2 || b === 2 ? .25 : 0), x, y, .3); }
+      case 28: { const u = x + y & 63, v = x - y & 63; return u < 1 || v < 1 ? BRONZE : lev(Q.marble, .62 + n * .2 + (u < 32 === v < 32 ? .1 : 0) + (u === 1 || v === 1 ? .15 : 0), x, y, .3); }
+      case 29: { const r = Math.floor(y / 11), b = (y % 11 + 11) % 11, h = hash(r, 1, 5), e = ((x + h * 60 | 0) % 58 + 58) % 58; return lev(Q.wood, b === 0 || e === 0 ? .1 : (b === 1 ? .7 : .42) + h * .14 + (noise(x * .05, y * .8) - .5) * .3, x, y, .3); }
       case PATH: { const r = PATHS[age]; let v = age < 3 ? .27 + n * .24 + (f - .5) * .3 + (sp > .96 ? .2 : 0) : age < 5 ? cobble(x, y, 9, 7) : age < 6 ? cobble(x, y, 12, 6) : age < 8 ? (y % 32 === 0 || x % 32 === 0 ? .2 : .36 + f * .1) : (x % 16 === 0 || y % 16 === 0 ? .3 : .62 + n * .15); const c = lev(r, v, x, y, .4); return s === 3 && f > .56 ? lev(Q.snow, .5 + n * .3, x, y) : age > 9 && x % 16 === 0 && y % 16 < 8 ? C('7fe0c0') : c; }
       default: { const h = hash(x, y, 9); return h > .9985 ? C('ffe9b0') : h > .997 ? C('8f98b8') : C('0d0a16'); }
     }
