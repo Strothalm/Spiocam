@@ -118,7 +118,9 @@ const Tutor = (() => {
   function start(id, hand) { const x = T[id]; if (!x || !x.s) return; cur = { x, i: 0, hand }; enter_(); }
   function enter_() { const s = step(); scrolled = null; if (!s) return end(); cur.b = s.b ? s.b() : 0; cur.t = 0; if (s.ok && s.w && s.ok(cur.b)) { cur.i++; return enter_(); } show(); }
   function next(done) { if (!cur) return; if (done) snd('good'); cur.i++; enter_(); }
-  function end() { if (cur) G.tu.d[cur.x.id] = 1; cur = null; gap = 6; show(); }
+  function end() { if (cur && cur.x.id !== '#') G.tu.d[cur.x.id] = 1; cur = null; gap = 6; show(); }
+  // Aus dem Nachschlagewerk: Fenster oeffnen und die Stelle leuchten lassen
+  function zeig(n, w) { cur = null; back = null; UI.close(); if (w.v) UI.open(...w.v); cur = { x: { id: '#', n: n, s: [{ t: w.t, sel: w.sel, at: w.at, nurda: 1 }] }, i: 0 }; enter_(); setTimeout(ring, 60); }
   const quiet = () => !cur || !started || scene || UI.talking() || Menu.asking();
   function show() {
     const b = $('#tut'); if (!b) return; const s = step(), off = !s || quiet(); b.hidden = off; root.classList.toggle('tut', !off); root.classList.toggle('bau', !!build); if (off) { $('#ring').hidden = true; cur && (cur.h = ''); return; }
@@ -128,7 +130,7 @@ const Tutor = (() => {
   function seen(e) { if (!e || !e.getClientRects().length) return false; const sh = $('#sheet'); return sh.hidden || !$('#hud').contains(e); }
   function ring() {
     const r = $('#ring'), s = step(); if (!r) return; if (!s || !s.sel || quiet()) { r.hidden = true; return; } let e = null; for (let q of s.sel) { if (typeof q === 'function') q = q(); if (!q) continue; e = [...root.querySelectorAll(q)].find(seen); if (e) break; }
-    if (!e && !$('#sheet').hidden) e = $('#sheet [data-a=close]'); if (!e || e.classList.contains('panel')) { r.hidden = true; return; }
+    if (!e && !s.nurda && !$('#sheet').hidden) e = $('#sheet [data-a=close]'); if (!e || e.classList.contains('panel')) { r.hidden = true; return; }
     const k = s.sel.join() + (e.dataset.a || e.id) + (e.dataset.v || ''); if ($('#sheet').contains(e) && scrolled !== k) { scrolled = k; e.scrollIntoView({ block: 'center' }); }
     const z = +getComputedStyle(root).zoom || 1, q = e.getBoundingClientRect(); r.hidden = false; r.style.cssText = `left:${q.left / z - 7}px;top:${q.top / z - 7}px;width:${q.width / z + 14}px;height:${q.height / z + 14}px`;
   }
@@ -175,6 +177,6 @@ const Tutor = (() => {
     hilf: v => { UI.open('hilfe', v || null); }, hfrage: () => { const v = UI.view(), t = topic(v); back = v === 'hilfe' ? null : [v, UI.kit.arg()]; UI.open('hilfe', t || null); }, hzur: () => { const b = back; back = null; if (b) UI.open(...b); },
     zeig: v => { back = null; UI.close(); start(v, true); }, tuton: () => { Opt.set('tut', Opt.get('tut') ? 0 : 1); }, 'tut-next': () => next(), 'tut-end': () => end(), 'tut-off': () => { Opt.set('tut', 0); end(); },
   });
-  return { init, tick, target, start, end, tips, how, L, cur: () => cur && [cur.x.id, cur.i] };
+  return { init, tick, zeig, target, start, end, tips, how, L, cur: () => cur && [cur.x.id, cur.i] };
 })();
 window.Tutor = Tutor;

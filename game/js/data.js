@@ -198,7 +198,7 @@ const maxLevel = (t, s) => t === 'zentrum' ? 12 : BUILD[t].maxL ? 1 : Math.max(0
 const FIRST = { haus: { holz: 10, fasern: 5 }, werkstatt: { holz: 8, stein: 6 }, wissen: { holz: 12, stein: 8 }, holz: { holz: 10, stein: 8 }, bruch: { holz: 14, stein: 5 }, jagd: { holz: 12, fasern: 8, feuerstein: 2 } };
 // Stufe 1 nutzt Material der vorigen Stufe, sonst braeuchte z. B. der Schmelzofen schon Bronze
 const levelCost = (t, l) => l === 1 ? FIRST[t] ? { ...FIRST[t] } : matCost(BUILD[t].u - .1, BUILD[t].w, t) : matCost(lvEra(BUILD[t].u, l), BUILD[t].w, t + l);
-const gearCost = (g, tier) => tier === 1 ? { tool: { holz: 6, stein: 6, feuerstein: 2 }, weapon: { holz: 15, fasern: 6 }, armor: { fell: 4, fasern: 10 } }[g] : { ...matCost(tier - 1, GEAR[g].w, g + tier) };
+const gearCost = (g, tier) => tier === 1 ? { tool: { holz: 6, stein: 6, feuerstein: 2 }, weapon: { holz: 15, fasern: 6 }, armor: { fell: 4, fasern: 10 } }[g] : { ...matCost(tier - 1, GEAR[g].w * (g === 'tool' && tier === 3 ? .55 : 1), g + tier) };   // die erste Bronzehacke ist ein Ziel der Geschichte und darum guenstiger
 const techCost = t => ({ wissen: amount('wissen', t.m * timeFactor(t.e), t.e) });
 // Kosten, um einen Zweig von Stufe s auf s+1 zu bringen (s = -1: Zweig freischalten)
 const lineCost = (l, s) => { const e = s < 0 ? LINES[l].start - 1 : s; return { wissen: amount('wissen', 4 * timeFactor(e), e), ...matCost(e, 2, l + e, 5) }; };

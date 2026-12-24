@@ -178,3 +178,5 @@ label{display:grid;gap:6px}
 
 #laufuhr{position:absolute;left:50%;transform:translateX(-50%);top:calc(136px + var(--t));z-index:5;padding:7px 18px;background:#2a130aee;color:#ffd06a;border:3px solid #8a5226;box-shadow:0 0 0 3px #1c0d0a;font-size:19px;font-weight:700;pointer-events:none;white-space:nowrap}
 #laufuhr[hidden]{display:none}#laufuhr.eilt{color:#ff9a6a;border-color:#ff6a3c}
+.anders{background:#e8b45a44;border-left:4px solid #b8641e;padding:6px 10px;margin:8px 0}.lxk span{overflow-wrap:anywhere;hyphens:auto}
+.weg li .cost{flex:1 1 100%;margin:0 0 0 36px}.weg .wq{flex:1 1 100%;display:grid;gap:4px;margin-left:36px}.weg .wq>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:2px dotted #8b5a3055;padding-top:4px}.weg .wq span{flex:1 1 200px}
