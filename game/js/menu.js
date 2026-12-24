@@ -59,9 +59,10 @@ const Menu = (() => {
   function merke(c) { Opt.set('runden', [c, ...runden().filter(x => x !== c)].slice(0, 5)); }
   // Antwort auf erstellen oder beitreten: { code, url } oder { fehler }
   function runde(r) { wart = ''; if (!r || !r.code) { note = RF[r && r.fehler] || RF.weg; return draw(); } note = ''; if (Netz.an) { Netz.passwort(r.code); page = 'haupt'; return draw(); } merke(r.code); location.href = r.url + '#' + r.code; }
+  async function kopie() { wart = 'kopie'; draw(); try { const a = await fetch('/runde?kopie=' + encodeURIComponent(Netz.pass()), { method: 'POST', headers: { 'X-Demiurge': '1' } }); runde(await a.json()); } catch (e) { runde(null); } }
   async function hole(c) { try { const a = await fetch(c ? '/runde?code=' + encodeURIComponent(c) : '/runde', c ? {} : { method: 'POST', headers: { 'X-Demiurge': '1' } }); runde(await a.json()); } catch (e) { runde(null); } }
   const frag = c => { note = ''; wart = c ? 'bei' : 'neu'; draw(); if (mitCode()) window.demiurge.runde(c); else hole(c); };
-  Object.assign(A, { 'r-neu': () => frag(''), 'r-bei': () => { const c = $('#rcode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c) frag(c); else { note = 'Tipp zuerst den Code ein.'; draw(); } }, 'r-alt': v => frag(v), 'r-kop': (v, e) => { kopiere(Netz.code()); return true; } });
+  Object.assign(A, { 'r-kopie': kopie, 'r-neu': () => frag(''), 'r-bei': () => { const c = $('#rcode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c) frag(c); else { note = 'Tipp zuerst den Code ein.'; draw(); } }, 'r-alt': v => frag(v), 'r-kop': (v, e) => { kopiere(Netz.code()); return true; } });
 
   // Startseite, wenn das Spiel von einem Server kommt
   // Lobby: wer ist da, wer hat seine Figur schon fertig, wann geht es los
@@ -84,6 +85,7 @@ const Menu = (() => {
     const s = Netz.stand(); let m = '';
     if (s === 'fragt' && Netz.raum()) m = `${btn('r-neu', '', wart === 'neu' ? 'Ich lege das Spiel an …' : 'Spiel erstellen', { c: 'go', dis: !!wart })}<div class="mbox"><div class="body">${codefeld()}${note || Netz.grund() ? `<p class="no">${note || Netz.grund()}</p>` : ''}</div></div>`;
     else if (s === 'fragt') m = `<div class="mbox"><div class="body"><label>Passwort des Servers<input id="npw" type="password" maxlength="60" autocomplete="off"></label>${Netz.grund() ? `<p class="no">${Netz.grund()}</p>` : ''}${btn('n-pass', '', 'Verbinden', { c: 'go' })}</div></div>`;
+    else if (s === 'host') m = `<div class="mbox"><div class="body"><p>${Netz.grund()}</p>${note ? `<p class="no">${note}</p>` : ''}<p class="dim">Du willst allein weiterspielen? Mach dir eine Kopie der Welt. Sie gehört dann dir und bekommt einen eigenen Code.</p>${btn('r-kopie', '', wart === 'kopie' ? 'Ich kopiere die Welt …' : 'Eigene Kopie machen', { c: 'go', dis: !!wart })}</div></div>`;
     else if (s === 'ende') m = `<div class="mbox"><div class="body"><p>${Netz.grund()}</p>${btn('n-noch', '', 'Noch mal versuchen', { c: 'go' })}</div></div>`;
     else if (s !== 'bereit') m = `<div class="mbox"><div class="body"><p>${s === 'weg' ? Netz.grund() || 'Der Server antwortet gerade nicht. Ich versuche es weiter.' : 'Verbinde mit dem Server …'}</p></div></div>`;
     return `<h1 translate="no">${GAME_TITLE}</h1>${s === 'bereit' && Netz.code() ? `<div class="mbox"><div class="body codebox"><p>Code für deine Freunde</p><b class="adr" translate="no">${esc(Netz.code())}</b>${btn('r-kop', '', 'Code kopieren')}</div></div>` : ''}<p>${s === 'bereit' ? Netz.frei() ? Netz.code() ? 'Dein Spiel ist bereit.' : 'Auf diesem Server gibt es noch keine Welt.' : l.length ? `${tr('Gerade hier:')} ${esc(l.map(q => q.n).join(', '))}` : 'Gerade ist niemand hier.' : 'Mehrspieler'}</p><nav>${m}${btn('m-page', 'opt', 'Einstellungen')}<div class="pick" translate="no">${Lang.list().map(([k, n]) => sw('lang', k, n)).join('')}</div>${window.demiurge && window.demiurge.heim ? btn('n-heim', '', 'Zurück zum Einzelspieler') : ''}</nav>`;

@@ -115,7 +115,42 @@ func (r *Raeume) neueRunde() (string, error) {
 	}
 }
 
-// runde legt eine neue Runde an (POST) oder sagt, ob es einen Code gibt (GET ?code=).
+// kopie legt eine neue Runde mit der Welt einer anderen an. Der Host der alten merkt davon nichts, Host der neuen wird, wer sie zuerst oeffnet.
+func (r *Raeume) kopie(von string) (string, error) {
+	d, da := r.ort(von)
+	if !da {
+		return "", errKein
+	}
+	r.mu.Lock()
+	a := r.offen[von]
+	r.mu.Unlock()
+	if a != nil {
+		if err := a.s.speichern(); err != nil {
+			return "", err
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(d, "welt.json"))
+	if err != nil {
+		return "", errKein
+	}
+	var w ablage
+	if err := json.Unmarshal(b, &w); err != nil {
+		return "", err
+	}
+	w.Wirt = ""
+	if b, err = json.Marshal(w); err != nil {
+		return "", err
+	}
+	c, err := r.neueRunde()
+	if err != nil {
+		return "", err
+	}
+	return c, schreibe(filepath.Join(r.e.Ordner, "runden", c, "welt.json"), b)
+}
+
+var errKein = errors.New("diesen Code gibt es nicht")
+
+// runde legt eine neue Runde an (POST, mit ?kopie= aus einer anderen) oder sagt, ob es einen Code gibt (GET ?code=).
 func (r *Raeume) runde(w http.ResponseWriter, q *http.Request) {
 	ip := herkunft(q)
 	w.Header().Set("Content-Type", "application/json")
@@ -131,7 +166,21 @@ func (r *Raeume) runde(w http.ResponseWriter, q *http.Request) {
 			sag(http.StatusTooManyRequests, map[string]string{"fehler": "warten"})
 			return
 		}
-		c, err := r.neueRunde()
+		var c string
+		var err error
+		if von := q.URL.Query().Get("kopie"); von != "" {
+			if r.fehl.zu(ip) {
+				sag(http.StatusTooManyRequests, map[string]string{"fehler": "warten"})
+				return
+			}
+			if c, err = r.kopie(glatt(von)); errors.Is(err, errKein) {
+				r.fehl.mehr(ip)
+				sag(http.StatusNotFound, map[string]string{"fehler": "falsch"})
+				return
+			}
+		} else {
+			c, err = r.neueRunde()
+		}
 		if err != nil {
 			r.e.Log("Neue Runde ging nicht: " + err.Error())
 			sag(http.StatusServiceUnavailable, map[string]string{"fehler": "voll"})

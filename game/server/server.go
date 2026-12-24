@@ -40,6 +40,7 @@ type spieler struct {
 	n, h, karte, ich  string
 	sicht, da         bool
 	fertig            bool // hat in der Lobby Name und Aussehen abgegeben
+	lahm              bool // schwacher Rechner, soll nicht auch noch fuer die anderen rechnen
 	aus               chan []byte
 	schluss           context.CancelFunc
 	konto             float64
@@ -58,6 +59,8 @@ type Server struct {
 	ende    time.Time // seit wann niemand mehr da ist
 	da      map[int]*spieler
 	leiter  int
+	wirt    string    // Kennung des Hosts, nur in Runden mit Code: Ohne ihn spielt hier niemand
+	wirtWeg time.Time // seit wann er fehlt, solange die anderen auf ihn warten
 	start   int       // dieser Mitspieler legt gerade die Welt an
 	seit    time.Time // seit wann
 	neu     bool      // ungespeicherte Aenderungen
@@ -76,6 +79,7 @@ type ablage struct {
 	Ende  int64           `json:"ende"`
 	Welt  json.RawMessage `json:"welt"`
 	Leute json.RawMessage `json:"leute"`
+	Wirt  string          `json:"wirt,omitempty"`
 }
 
 // Neu laedt die Welt aus dem Ordner oder beginnt leer.
@@ -179,7 +183,7 @@ func (s *Server) laden() error {
 			if m, ok := packe(l).(map[string]any); ok {
 				s.leute = m
 			}
-			s.nr, s.ende = a.Nr, time.Unix(a.Ende, 0)
+			s.nr, s.ende, s.wirt = a.Nr, time.Unix(a.Ende, 0), a.Wirt
 			return nil
 		}
 	}
@@ -200,7 +204,7 @@ func (s *Server) speichern() error {
 	}
 	w, err1 := json.Marshal(s.welt)
 	l, err2 := json.Marshal(s.leute)
-	b, err3 := json.Marshal(ablage{1, s.nr, ende.Unix(), w, l})
+	b, err3 := json.Marshal(ablage{1, s.nr, ende.Unix(), w, l, s.wirt})
 	s.neu = false
 	s.dick = len(b) > 6<<20 // eine echte Welt hat weit unter einem Megabyte
 	s.mu.Unlock()
@@ -407,6 +411,16 @@ func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *webs
 		nein("kennung")
 		return
 	}
+	if s.runde() && s.welt != nil {
+		if s.wirt == "" { // Welten von frueher und Kopien gehoeren dem, der sie zuerst oeffnet
+			s.wirt = b.Ich
+		}
+		if b.Ich != s.wirt && s.wirtDa() == nil && s.wirtWeg.IsZero() {
+			s.mu.Unlock()
+			nein("host")
+			return
+		}
+	}
 	s.nr++
 	p := &spieler{id: s.nr, ich: b.Ich, sicht: true, aus: make(chan []byte, 1024), schluss: schluss, konto: 400, zuletzt: time.Now(), n: "?"}
 	weg := 0.0
@@ -423,12 +437,19 @@ func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *webs
 	s.da[p.id] = p
 	s.neu = true
 	s.waehle()
+	if p.ich == s.wirt && !s.wirtWeg.IsZero() {
+		s.wirtWeg = time.Time{}
+		s.alle(j{"t": "weiter"}, p.id)
+	}
 	var welt any
 	if s.welt != nil {
 		welt = s.welt
 	}
 	p.sende(j{"t": "will", "id": p.id, "welt": welt, "ich": s.leute[p.ich], "leute": s.liste(), "lobby": s.lobby(), "leiter": s.leiter, "weg": int(weg), "max": s.e.Max, "adr": adr, "code": s.e.Code})
 	s.melde()
+	if !s.wirtWeg.IsZero() {
+		p.sende(j{"t": "pause", "s": int((frist - time.Since(s.wirtWeg)).Seconds())})
+	}
 	s.mu.Unlock()
 	c.SetReadLimit(8 << 20)
 
@@ -479,6 +500,18 @@ func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *webs
 	s.mu.Lock()
 	if s.da[p.id] == p {
 		delete(s.da, p.id)
+		if s.runde() && s.wirt == p.ich && len(s.da) > 0 { // nur kurz weg? Die anderen halten an und warten
+			weg := time.Now()
+			s.wirtWeg = weg
+			s.alle(j{"t": "pause", "s": int(frist.Seconds())}, 0)
+			time.AfterFunc(frist, func() {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if s.wirtWeg.Equal(weg) {
+					s.rauswurf()
+				}
+			})
+		}
 	}
 	if len(s.da) == 0 {
 		s.ende = time.Now()
@@ -572,7 +605,7 @@ func (s *Server) liste() []j {
 
 // waehle bestimmt, wessen Spiel die Wirtschaft rechnet: der Dienstaelteste, der das Spiel gerade sichtbar offen hat.
 func (s *Server) waehle() {
-	best, wert := 0, 0
+	best, wert := 0, 0 // unter sonst Gleichen rechnet nie der schwache Rechner
 	for _, p := range s.da {
 		w := 1
 		if p.da {
@@ -580,6 +613,10 @@ func (s *Server) waehle() {
 		}
 		if p.sicht {
 			w += 4
+		}
+		w *= 2
+		if !p.lahm {
+			w++
 		}
 		if w > wert || w == wert && p.id < best {
 			best, wert = p.id, w
@@ -591,6 +628,9 @@ func (s *Server) waehle() {
 // gastgeber ist, wer am laengsten da ist.
 func (s *Server) gastgeber() int {
 	g := 0
+	if p := s.wirtDa(); p != nil {
+		return p.id
+	}
 	for id := range s.da {
 		if g == 0 || id < g {
 			g = id
@@ -607,6 +647,32 @@ func (s *Server) lobby() []j {
 	}
 	sort.Slice(l, func(a, b int) bool { return l[a]["id"].(int) < l[b]["id"].(int) })
 	return l
+}
+
+// frist: so lange warten alle, wenn die Verbindung des Hosts abreisst.
+var frist = time.Minute
+
+func (s *Server) runde() bool { return s.e.Code != "" }
+
+func (s *Server) wirtDa() *spieler {
+	for _, p := range s.da {
+		if p.ich == s.wirt {
+			return p
+		}
+	}
+	return nil
+}
+
+// rauswurf beendet die Runde fuer alle, weil der Host gegangen ist. Die Welt bleibt gespeichert.
+func (s *Server) rauswurf() {
+	s.wirtWeg = time.Time{}
+	for id, p := range s.da {
+		p.sende(j{"t": "nein", "s": "hostweg", "raum": true})
+		delete(s.da, id)
+		time.AfterFunc(time.Second, p.schluss)
+	}
+	s.ende, s.neu = time.Now(), true
+	s.e.Log("Der Host ist gegangen, die Runde ist zu")
 }
 
 func (s *Server) melde() {
@@ -659,6 +725,9 @@ func (s *Server) nimm(p *spieler, b *botschaft) {
 			return
 		}
 		s.welt, s.neu, s.start = packe(m).(map[string]any), true, 0
+		if s.runde() {
+			s.wirt = p.ich
+		}
 		s.e.Log("Eine neue Welt beginnt")
 		p.sende(j{"t": "angelegt"})
 		for _, q := range s.da {
@@ -685,6 +754,20 @@ func (s *Server) nimm(p *spieler, b *botschaft) {
 	case "karte":
 		s.ort(p, b.K)
 		s.melde()
+	case "tschuess": // geht mit Absicht
+		if s.runde() && (p.ich == s.wirt || s.welt == nil && p.id == s.gastgeber()) {
+			p.sende(j{"t": "ade"})
+			delete(s.da, p.id)
+			time.AfterFunc(time.Second, p.schluss)
+			s.rauswurf()
+			return
+		}
+		p.schluss()
+	case "lahm":
+		if p.lahm != b.V {
+			p.lahm = b.V
+			s.melde()
+		}
 	case "sicht":
 		p.sicht = b.V
 		s.melde()

@@ -143,7 +143,7 @@ const View = (() => {
 
   /* ---------- Ein Bild ---------- */
   function render(t, dt = 0) {
-    tm = t; slowT = Math.max(-3, Math.min(3, slowT + (dt > .027 ? dt : -dt * .5))); { const q = Opt.get('gfx'); mid = q === 'mittel'; if (q !== 'auto') low = q === 'niedrig'; else if (slowT >= 3) low = true; else if (slowT <= -3) low = false; } // Sparmodus fuer langsame Rechner
+    tm = t; slowT = Math.max(-3, Math.min(3, slowT + (dt > .027 ? dt : -dt * .5))); { const q = Opt.get('gfx'); mid = q === 'mittel'; if (q !== 'auto') low = q === 'niedrig'; else if (slowT >= 3) low = true; else if (slowT <= -3) low = false;  if (slowT >= 3) Netz.kraft(true); else if (slowT <= -3) Netz.kraft(false); } // Sparmodus fuer langsame Rechner
     if (scene) { cv.style.transform = ''; return Scenes.draw(cx, VW, VH, text); }
     S = M === EARTH ? Season.now() : 1; if (M.home) daylight(); else nightV = 0; const pA = P.x * 2, pB = P.y * 2, ca = build ? cam.x * 2 : pA + Math.round(cam.x * 2 - pA), cb = build ? cam.y * 2 : pB + Math.round(cam.y * 2 - pB), lx0 = ca - (VW >> 1), ly0 = cb - (VH >> 1);
     ox = Math.floor(lx0); oy = Math.floor(ly0); cv.style.transform = `translate(${-Math.round((lx0 - ox) * SC) / dpr}px,${-Math.round((ly0 - oy) * SC) / dpr}px)`;

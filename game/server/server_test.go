@@ -310,3 +310,74 @@ func TestLobby(t *testing.T) {
 	}
 	_ = s.Schluss()
 }
+
+func TestHost(t *testing.T) {
+	frist = 700 * time.Millisecond
+	defer func() { frist = time.Minute }()
+	r, err := NeuRaeume(Einstellungen{Dateien: seiten_, Ordner: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := httptest.NewServer(r)
+	defer h.Close()
+	post := func(was string) string {
+		q, _ := http.NewRequest("POST", h.URL+"/runde"+was, nil)
+		q.Header.Set("X-Demiurge", "1")
+		a, err := http.DefaultClient.Do(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer a.Body.Close()
+		var m map[string]string
+		_ = json.NewDecoder(a.Body).Decode(&m)
+		return m["code"]
+	}
+	da := `{"t":"da","n":"A","h":"0","k":"erde"}`
+	c := post("")
+	x := rein_(t, h, c, a)
+	x.hoert("will")
+	x.beginnt()
+	x.hoert("angelegt")
+	x.sag(da)
+	y := rein_(t, h, c, b)
+	y.hoert("will")
+	y.sag(da)
+	x.c.CloseNow() // nur kurz weg
+	y.hoert("pause")
+	x = rein_(t, h, c, a)
+	x.hoert("will")
+	y.hoert("weiter")
+	x.c.CloseNow() // laenger weg
+	if v := y.hoert("nein"); v["s"] != "hostweg" {
+		t.Error(v)
+	}
+	if v := rein_(t, h, c, b).hoert("nein"); v["s"] != "host" {
+		t.Error("ohne Host hinein", v)
+	}
+	x = rein_(t, h, c, a)
+	if v := x.hoert("will"); v["welt"] == nil {
+		t.Error("Welt weg")
+	}
+	y = rein_(t, h, c, b)
+	y.hoert("will")
+	x.sag(`{"t":"tschuess"}`) // geht mit Absicht: sofort
+	if v := y.hoert("nein"); v["s"] != "hostweg" {
+		t.Error(v)
+	}
+	k := post("?kopie=" + c)
+	if len(k) != 6 || k == c {
+		t.Fatal("Kopie", k)
+	}
+	if v := rein_(t, h, k, b).hoert("will"); v["welt"] == nil {
+		t.Error("Kopie ist leer")
+	}
+	if v := rein_(t, h, c, b).hoert("nein"); v["s"] != "host" {
+		t.Error(v)
+	}
+	if k := post("?kopie=ZZZZZZ"); k != "" {
+		t.Error("Kopie aus dem Nichts")
+	}
+	if err := r.Schluss(); err != nil {
+		t.Error(err)
+	}
+}
