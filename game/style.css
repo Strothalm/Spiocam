@@ -180,3 +180,4 @@ label{display:grid;gap:6px}
 #laufuhr[hidden]{display:none}#laufuhr.eilt{color:#ff9a6a;border-color:#ff6a3c}
 .anders{background:#e8b45a44;border-left:4px solid #b8641e;padding:6px 10px;margin:8px 0}.lxk span{overflow-wrap:anywhere;hyphens:auto}
 .weg li .cost{flex:1 1 100%;margin:0 0 0 36px}.weg .wq{flex:1 1 100%;display:grid;gap:4px;margin-left:36px}.weg .wq>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:2px dotted #8b5a3055;padding-top:4px}.weg .wq span{flex:1 1 200px}
+#sheet:not([hidden])~#sea,#talk:not([hidden])~#sea{visibility:hidden}
