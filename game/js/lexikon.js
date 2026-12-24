@@ -166,7 +166,7 @@ const Lexikon = (() => {
       bauen('werkstatt', tief); for (let i = G.gear[g] + 1; i <= l; i++) { if (da.has(g + i)) continue; da.add(g + i); if (i > G.line.hand + 1) zweigBis('hand', i - 1); const c = disc(gearCost(g, i)), W = G.b.find(b => b.t === 'werkstatt'); if (tief < 4) kosten(c, tief + 1); z(`${tr('Stell in der Werkstatt her:')} ${tr(GEAR[g].names[i])}`, { c, b: W ? btn('showb', W.id, 'Zur Werkstatt', { c: 'go' }) : '' }); }
     }
     const hoehleB = btn('lxgeh', '#hoehle', 'Zur nächsten Höhle', { c: 'go' });
-    if (need.gear) werkzeug(need.gear, need.l, 0);
+    if (need.zw) S.push(...Anfang.weg(need.zw)); else if (need.gear) werkzeug(need.gear, need.l, 0);
     else if (need.b) {
       const t = need.b, l = best(t); if (!l) bauen(t, 0); if (l < need.l && need.l > 1) { let c = null; if (l) { if (maxLevel(t, lineOf(t)) <= l) zweigBis(BUILD[t].line, G.line[BUILD[t].line] + 1); if (t !== 'zentrum') { c = disc(levelCost(t, l + 1)); kosten(c, 0); } }
         z(`${tr('Bau es aus:')} ${tr(buildName(t, Math.max(1, l)))}`, { h: `${tr('Jetzt Stufe')} ${l}, ${tr('Ziel Stufe')} ${need.l}`, c, b: l ? btn('showb', G.b.find(b => b.t === t && b.l === l).id, 'Hingehen', { c: 'go' }) : '' }); }

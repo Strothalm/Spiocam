@@ -62,7 +62,7 @@ const Netz = (() => {
     if (hat(/^(b|line|tech|gt\/(rooms|relics|rel)|sats|wd\/z)/)) recalc();
     if (ichLeiter() && hat(/^b\/#/)) doppelt();
     for (const l in G.line) if (L.includes('line/' + l)) UI.toast(LINES[l].n + ': ' + LINES[l].st[Math.max(0, G.line[l])], LINES[l].i);
-    if (L.includes('age')) { recalc(); rebuild(); Films.era(G.age); snd('era'); } if (L.includes('q')) { for (let i = alteQ; i < G.q; i++) if (STORY[i]) UI.toast(tr('Geschafft: ') + UI.kit.fill(STORY[i].g).replace(/&quot;/g, '"').replace(/&amp;/g, '&'), 'star'); for (let i = alteQ + 1; i <= G.q; i++) if (STORY[i]) UI.story(STORY[i]); } alteQ = G.q;
+    if (L.includes('age')) { recalc(); rebuild(); Films.era(G.age); snd('era'); } if (L.includes('q')) { for (let i = alteQ; i < G.q; i++) if (STORY[i]) UI.toast(tr('Geschafft: ') + UI.kit.fill(STORY[i].g).replace(/&quot;/g, '"').replace(/&amp;/g, '&'), 'star'); for (let i = alteQ + 1; i <= G.q; i++) if (STORY[i]) UI.story(i === G.q ? Anfang.jetzt() : STORY[i]); } else if (L.some(p => /^zw(\/|$)/.test(p) && G.zw && G.zw[p.slice(3)] === 2)) { const id = L.find(p => /^zw\//.test(p) && G.zw[p.slice(3)] === 2).slice(3); UI.toast(tr('Geschafft: ') + tr(Anfang.ZZ[id].g), 'star'); if (Anfang.jetzt()) UI.story(Anfang.jetzt()); } alteQ = G.q;
     if (L.includes('sea/i')) UI.season(G.sea.i & 3); if (hat(/^gt\//)) Gate.abgleich(); if (hat(/^wd\/L/)) Wander.abgleich(); if (L.includes('won') && G.won && !scene) { scene = { k: 'end', t: 0 }; UI.close(); }
   }
 

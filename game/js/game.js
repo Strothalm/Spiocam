@@ -33,7 +33,7 @@ function tidy(g) {
   if (L.b.length || L.towns.length || Object.keys(L.res).length) g.lost = L; return g;
 }
 function start(state) {
-  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Neben.init(); Freizeit.init(); Koenig.init(); Krieg.init(); Politik.init(); Angeln.init(); Tutor.init(); started = true; npcs = [];
+  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Neben.init(); Freizeit.init(); Koenig.init(); Krieg.init(); Politik.init(); Angeln.init(); Anfang.init(); Tutor.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); EARTH.weit.wach(P.x, P.y, true); regrow(); rebuild();
   Netz.betrete(EARTH); const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
@@ -167,17 +167,17 @@ function upgrade(b, n) { let k = 0; while (k < n && b.l < maxLevel(b.t, lineOf(b
 
 /* ---------- Quests ---------- */
 function qProg(n) {
-  if (n.res) return [Math.floor(have(n.res)), n.n];
+  if (n.res) return [Math.floor(have(n.res)), n.n]; if (n.zw) return [Anfang.st(n.zw) ? 1 : 0, 1];
   if (n.b) return [best(n.b), n.l]; if (n.gear) return [G.gear[n.gear], n.l]; if (n.cit) return [G.cit.length, n.cit]; if (n.work) return [G.cit.filter(c => c.j && c.j !== Wander.KIND).length, n.work];
   if (n.line) return [Math.max(0, G.line[n.line]), n.l]; if (n.post) return [(G.dest[n.post] || {}).post || 0, n.l]; if (n.dest) return [(G.dest[n.dest] || {}).visited ? 1 : 0, 1]; if (n.sat) return [G.sats, n.sat]; if (n.final) return [G.won ? 1 : 0, 1];
   for (const k of ['rune', 'chest', 'depth', 'kill']) if (n[k]) return [G.st[k], n[k]];
   return [0, 1];
 }
 function checkQuest() {
-  const q = STORY[G.q]; if (!q) return; const [a, b] = qProg(q.need); if (a < b) return;
+  const q = Anfang.jetzt(); if (!q) return; const [a, b] = qProg(q.need); if (a < b) return;
   if (!Netz.leiter()) return; const e = Math.max(0, G.age), k = Math.sqrt(timeFactor(e)) * 1.6, rew = { wissen: amount('wissen', q.r * k, e) }; for (const [r, w] of Object.entries(MATS[e]).slice(0, 2)) rew[r] = amount(r, q.r * w * k, e);
-  for (const r in rew) gain(r, rew[r], true); G.q++; snd('good'); UI.questDone(q, rew);
-  if (STORY[G.q]) UI.story(STORY[G.q]);
+  for (const r in rew) gain(r, rew[r], true); if (q.need.zw) G.zw[q.id] = 2; else G.q++; snd('good'); UI.questDone(q, rew);
+  if (Anfang.jetzt()) UI.story(Anfang.jetzt());
 }
 const finalCost = () => matCost(11.8, 6, 'ende', 6);
 function finale() { if (G.won || !STORY[G.q] || !STORY[G.q].end || !pay(finalCost())) return; G.won = true; scene = { k: 'end', t: 0 }; UI.close(); snd('era'); }
@@ -257,7 +257,7 @@ const spuren = new Map(), RUHE = 240;
 function merkeKarte(m) { if (!m || !m.wk) return; const q = spuren.get(m.wk) || { m: {} }; q.n = []; if (m.weit) { for (const [i, t] of m.weit.tote) if (t > now()) q.n.push([i, t]); } else for (let i = 0; i < m.o.length; i++) if (m.o[i] && m.o[i].dead > now()) q.n.push([i, m.o[i].dead]); spuren.set(m.wk, q); }
 function erinnere(m) { if (!m.wk) return; const q = spuren.get(m.wk) || { m: {} }; spuren.set(m.wk, q); const L = (q.n || []).filter(e => e[1] > now()); if (m.weit) m.weit.merke(L); else for (const [i, t] of L) if (m.o[i]) { m.o[i].dead = t; m.o[i].hp = 0; } m.mobs.forEach((x, i) => { x.mi = i; }); m.mobs = m.mobs.filter(x => !(q.m[x.mi] > now())); }
 function enter(m, x, y) { if (M !== m) { merkeKarte(M); erinnere(m); } const wasShip = M && M.ship; if (M && M !== m && M !== EARTH) M.chunks.clear(); P.fern = null; M = m; if (m.weit) m.weit.wach(x, y, true); if (m.home && (OM !== m || m.weit && Koenig.neu())) { npcs = []; rebuild(); } if (wasShip && !m.ship) P.hp = maxHp(); P.x = x; P.y = y; stop(); parts = []; texts = []; Netz.betrete(m); unstick(); cam.x = P.x; cam.y = P.y; Gate.arrive(m); View.fade(); UI.place(); }
-function stop() { P.fern = null; P.hunt = null; P.path = null; P.target = null; P.auto = null; P.use = null; P.haus = null; }
+function stop() { P.fern = null; P.hunt = null; P.path = null; P.target = null; P.auto = null; P.use = null; P.haus = null; P.dann = null; }
 // Zu einem Gebaeude laufen, hineingehen und es dort bedienen
 function geheZu(b) {
   UI.close(); if (!b || !G.b.includes(b)) return; if (!onMap(b) || !M.home) { if (b.m) return UI.toast(tr(buildName(b.t, b.l)) + tr(' steht in ') + townOf(b).n + tr('. Reise zuerst dorthin.'), 'home'); goHome(); }
@@ -410,7 +410,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') act = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; act = false; joy = null; });
 const nodeNear = () => { const x = P.x >> 4, y = P.y >> 4; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const n = nodeAt(x + a, y + b); if (n && n.k !== 'block') return true; } return false; };
-function interact() { const f = nearFeature(); if (f) return useFeature(f); const b = nearBuilding(); if (b) return UI.open('geb', b); const v = vorHaus(); if (v) return geheZu(v); if (Angeln.ufer() && !nodeNear() && !M.mobs.some(m => m.angry)) return Angeln.los(); const c = Wander.nearNpc(); if (c) { stop(); Wander.villager(c); } }
+function interact() { const f = nearFeature(); if (f) return useFeature(f); if (Anfang.los()) return; const b = nearBuilding(); if (b) return UI.open('geb', b); const v = vorHaus(); if (v) return geheZu(v); if (Angeln.ufer() && !nodeNear() && !M.mobs.some(m => m.angry)) return Angeln.los(); const c = Wander.nearNpc(); if (c) { stop(); Wander.villager(c); } }
 function pressAct(v) { if (v && !blocked()) { const f = nearFeature(); if (f && !(M.mobs.some(m => Math.hypot(m.x - P.x, m.y - P.y) < 27))) { useFeature(f); return; } } act = v; }
 const world = e => View.world(e.clientX, e.clientY);
 cv.addEventListener('pointerdown', e => { if (scene) { if (scene.t > 1) Films.skip(); return; } if (blocked()) return; joy = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { } });
@@ -422,7 +422,7 @@ function tap(x, y) {
   stop();
   for (const m of M.mobs) if (Math.hypot(m.x - x, m.y - 6 - y) < 16) { P.hunt = m; P.huntT = 0; return; }
   for (const f of M.f) if (!Gate.hidden(f) && Math.abs(f.x - x) < (f.r ? f.r * .8 : 16) && y < f.y + 8 && y > f.y - (f.r > 30 ? 60 : 28)) { if (nearFeature() === f) return useFeature(f); const gx = f.x >> 4, gy = (f.y >> 4), p = findPath((a, b) => Math.hypot(a * 16 + 8 - f.x, b * 16 + 8 - f.y - (f.t === 'cave' ? 6 : 0)) < (f.r || 22) - 4); if (p) { P.path = p; P.use = f; } return; }
-  if (Wander.tapNpc(x, y)) return;
+  if (Wander.tapNpc(x, y)) return; if (Anfang.tipp(x, y)) return;
   if (M === OM) { let b = occ.get(ty * M.w + tx) || (occ.get((ty + 1) * M.w + tx)); if (b && feuer(b) && (Math.abs(x - FX(b)) > 17 || y > FY(b) + 10 || y < FY(b) - 30)) b = null; if (b && b.kg) b = null; if (b) { const h = drin(); if (h !== b || !hohl(b)) return geheZu(b); if (ty > b.y) { const p = findPath((x, y) => x === tx && y === ty, 60, b); if (p && p.length) { P.path = p; return; } } return UI.open('geb', b); } }
   let n = nodeAt(tx, ty), nx = tx, ny = ty; if ((!n || n.k === 'block') && !NODES.fels[M.kind]) { const m = nodeAt(tx, ty + 1); if (m && m.k !== 'block' && !NODES[m.k].wall) { n = m; ny = ty + 1; } }
   if (n && n.k !== 'block') { if (!toolOk(n)) return UI.toast(NODES[n.k].n + ' braucht: ' + GEAR.tool.names[nodeTier(n)], 'pick'); if (goNode(nx, ny)) { if (G.tech.auto && n.k !== 'fels') P.auto = n.res; return; } }
@@ -440,11 +440,11 @@ function update(dt) {
   const manual = vx || vy; if (manual) stop(); const sp = (M.ship ? 125 * SHIPS[M.ship].sp : 74 * mult.s) * (D.spd > 1 ? 2 : 1);
   if (P.hunt) chase(dt);
   if (P.path && P.path.length) { const k = P.path[0], [X, Y] = wegpunkt(k), d = Math.hypot(X - P.x, Y - P.y); if (d < Math.max(1.5, sp * dt)) { P.x = X; P.y = Y; P.path.shift(); P.lag = P.eck = 0; P.nah = 1e9; } else { vx = (X - P.x) / d; vy = (Y - P.y) / d; if (P.ziel !== k || d < P.nah - 6) { P.ziel = k; P.nah = d; P.lag = 0; } P.lag += dt; if (P.lag > .7 && !P.eck) { P.eck = 1; P.path.unshift((P.y >> 4) * M.w + (P.x >> 4)); } if (P.lag > 1.5) { P.lag = 0; const a = P.auto; stop(); P.auto = a; if (a) goAuto(); } } }
-  else if (P.path) { P.path = null; if (P.use) { const f = P.use; P.use = null; if (nearFeature() === f) useFeature(f); } else if (P.haus) { const b = P.haus; P.haus = null; if (bei(b)) { P.dir = 1; UI.open('geb', b); } } }
+  else if (P.path) { P.path = null; if (P.dann) { const d = P.dann; P.dann = null; d(); } else if (P.use) { const f = P.use; P.use = null; if (nearFeature() === f) useFeature(f); } else if (P.haus) { const b = P.haus; P.haus = null; if (bei(b)) { P.dir = 1; UI.open('geb', b); } } }
   const l = Math.hypot(vx, vy); if (l > 1) { vx /= l; vy /= l; }
   if (l) { face(vx, vy); P.vx = vx; P.vy = vy; const n_ = Math.ceil(sp * dt / 3), st = sp * dt / n_; for (let i = 0; i < n_; i++) { const nx = P.x + vx * st, ny = P.y + vy * st; if (!hits(nx, P.y)) P.x = nx; else if (manual && Math.abs(vx) > .5 && !vy) slide('y', nx, st); if (!hits(P.x, ny)) P.y = ny; else if (manual && Math.abs(vy) > .5 && !vx) slide('x', ny, st); } P.fr += dt * 9; } else P.fr = 0;
   { const h = drin(); if (h !== P.in) { if (h || P.in) snd('door'); P.in = h; } } P.moving = !!l; if (!l && P.target && !P.path) { if (nodeAt(...P.target)) strike(); else { P.target = null; if (P.auto) goAuto(); } }
-  if (act) strike(); if (P.hurt < -4) P.hp = Math.min(maxHp(), P.hp + dt * maxHp() * .05 * (1 + .4 * Gate.room('kranken'))); Gate.update(dt); Neben.update(dt);
+  if (act) strike(); if (P.hurt < -4) P.hp = Math.min(maxHp(), P.hp + dt * maxHp() * .05 * (1 + .4 * Gate.room('kranken'))); Gate.update(dt); Neben.update(dt); Anfang.update(dt);
   if (M.weit) land(l ? vx : 0, l ? vy : 0);
   Netz.takt(dt); if (!Netz.wartet()) for (const m of [...M.mobs]) m.ow ? Netz.geist(m, dt) : mobAI(m, dt); Krieg.update(dt);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0); for (const t of texts) { t.y -= 16 * dt; t.t -= dt * 1.1; } texts = texts.filter(t => t.t > 0);
