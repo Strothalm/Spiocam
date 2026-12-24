@@ -161,7 +161,7 @@ const gearOk = g => { const t = G.gear[g] + 1; return t <= 12 && t <= G.line.han
 function buyGear(g) { const t = gearOk(g); if (!t) return; UI.close(); Spiel.los({ titel: GEAR[g].names[t], phasen: Spiel.schritte(g, t), fertig: q => baueGear(g, t, q) }); }
 function baueGear(g, t, q = 0) {
   const c = disc(gearCost(g, t)); if (gearOk(g) !== t || !pay(c)) return UI.toast('Dafür fehlt noch Material.'); G.gear[g] = t; const gut = q > .92; if (gut && !D.free) for (const r in c) gain(r, Math.round(c[r] * .15), true);
-  snd('level'); refreshAge(); Fund.zeige({ bild: 'g:' + g + ':' + t, n: GEAR[g].names[t], d: gut ? 'Ein Meisterstück! Du hast so sauber gearbeitet, dass Material übrig ist.' : 'Selbst gebaut. Das hält.', lied: 'held' }); save();
+  snd(Opt.get('films') ? 'craft' : 'held'); refreshAge(); Fund.zeige({ bild: 'g:' + g + ':' + t, n: GEAR[g].names[t], d: gut ? 'Ein Meisterstück! Du hast so sauber gearbeitet, dass Material übrig ist.' : 'Selbst gebaut. Das hält.', lied: 'held' }); save();
 }
 function upgrade(b, n) { let k = 0; while (k < n && b.l < maxLevel(b.t, lineOf(b.t)) && pay(disc(levelCost(b.t, b.l + 1)))) { b.l++; k++; } if (k) { snd('build'); burst((b.x + BUILD[b.t].s / 2) * 16, (b.y + BUILD[b.t].s) * 16, '#f6edd2', 14); refreshAge(); } }
 
@@ -291,7 +291,7 @@ function toCave(d) { if (G.gear.tool < DEPTH[d].tier) return UI.toast('Du brauch
 function openChest(f) {
   if (f.id) G.opened[f.id] = 1; f.open = true; Netz.truhe(f); G.st.chest++; Neben.melde('truhe'); const e = M === EARTH ? G.age : Math.min(11, M.lv), k = 1.2 + Math.random(), l = { wissen: amount('wissen', k * 1.5, e), ...(M.welt ? { sonnenerz: amount('sonnenerz', k, e), relikt: 1 + (Math.random() * 3 | 0) } : {}) };
   const pool = M.depth ? Object.keys(DEPTH[M.depth].ores) : DEST[M.kind] ? DEST[M.kind].res : M.welt ? weltOf(M.id).res : Object.keys(MATS[e]).filter(r => G.seen[r]); for (let i = 0; i < 2 && pool.length; i++) { const r = pool[Math.random() * pool.length | 0]; l[r] = amount(r, k, e); }
-  for (const r in l) gain(r, l[r], true); burst(f.x, f.y - 6, '#ffd45c', 16); if (Spiel.auto) snd('good'); Fund.zeige({ truhe: l, kopf: 'Truhe geöffnet', n: Object.keys(l).map(r => tr(RES[r].n)).join(', ') });
+  for (const r in l) gain(r, l[r], true); burst(f.x, f.y - 6, '#ffd45c', 16); if (Spiel.auto) snd('good'); Fund.zeige({ truhe: l, gross: G.st.chest === 1 || M.depth > 1 || G.st.chest % 10 === 0, kopf: 'Truhe geöffnet', n: Object.keys(l).map(r => tr(RES[r].n)).join(', ') });
 }
 
 /* ---------- Abbau und Kampf ---------- */

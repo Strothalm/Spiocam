@@ -29,5 +29,6 @@
 | `js/netz.js`, `server/` | Mehrspieler: Abgleich im Spiel und der Server dazu. Ohne Server ist `netz.js` untätig |
 | `js/art.js`, `js/nature.js`, `js/forms.js`, `js/build.js`, `js/worldart.js`, `js/cities.js`, `js/figures.js`, `js/portrait.js` | Grafik, alles im Code gezeichnet |
 | `js/render.js`, `js/ui.js`, `js/menu.js`, `js/films.js` | Darstellung, Oberfläche, Startbild, Filme |
+| `js/fanfaren.js` | Fanfaren für die großen Momente: Truhe, neues Material, Werkzeug, Zeitalter, Sieg, Aufgabe, Republik |
 | `js/options.js`, `js/lang.js`, `js/lang-en.js`, `js/addons.js` | Einstellungen, Ton, Sprachen, Erweiterungen |
 | `desktop/` | Programm für Windows (`klein/` ist die ausgelieferte EXE, der Rest die frühere große mit Electron) |
