@@ -127,8 +127,8 @@ const BUILD = {
   kraftwerk: { line: 'ener', u: 5, s: 3, w: .6, max: () => 1, boost: .02, names: ['Kohlekraftwerk', 'Atomkraftwerk', 'Solarkraftwerk', 'Verbundnetz'], d: 'Strom für alle: +2 % Produktion pro Stufe.' },
   fusion: { line: 'ener', u: 8, s: 3, w: .8, max: () => 1, boost: .03, names: ['Fusionsreaktor', 'Plasmakern', 'Kunstsonne'], d: 'Sonnenfeuer im Kessel: +3 % Produktion pro Stufe.' },
   dyson: { line: 'ener', u: 9, s: 3, w: 1.1, max: () => 1, boost: .04, names: ['Dyson-Kontrolle'], d: 'Startet Spiegel um die Sonne: +4 % Produktion pro Stufe.' },
-  rampe: { line: 'raum', u: 7, s: 3, w: .8, max: () => 1, names: ['Startrampe', 'Raumhafen', 'Sternenhafen'], d: 'Baue Raketen, starte Satelliten und fliege zu anderen Welten.' },
-  tor: { line: 'raum', u: 10, s: 3, w: 1, max: () => 1, names: ['Ferntor'], d: 'Ein eigenes Tor, gespeist von einem ganzen Stern. Es reicht weiter als das alte: bis nach Kepler-442b.' },
+  rampe: { line: 'raum', u: 7, s: 3, w: .8, max: () => 1, boost: .01, names: ['Startrampe', 'Raumhafen', 'Sternenhafen'], d: 'Baue Raketen, starte Satelliten und fliege zu anderen Welten.' },
+  tor: { line: 'raum', u: 10, s: 3, w: 1, max: () => 1, boost: .05, names: ['Ferntor'], d: 'Ein eigenes Tor, gespeist von einem ganzen Stern. Es reicht weiter als das alte: bis nach Kepler-442b.' },
   galaxis: { line: 'raum', u: 11, s: 3, w: 1.4, max: () => 1, boost: .06, names: ['Galaktisches Netz'], d: 'Verbindet Milliarden Sterne: +6 % Produktion pro Stufe.' },
 };
 const REFINER = {}; for (const t in BUILD) for (const r of BUILD[t].pick || []) if (RECIPES[r]) REFINER[r] = t;
@@ -203,7 +203,8 @@ const techCost = t => ({ wissen: amount('wissen', t.m * timeFactor(t.e), t.e) })
 // Kosten, um einen Zweig von Stufe s auf s+1 zu bringen (s = -1: Zweig freischalten)
 const lineCost = (l, s) => { const e = s < 0 ? LINES[l].start - 1 : s; return { wissen: amount('wissen', 4 * timeFactor(e), e), ...matCost(e, 2, l + e, 5) }; };
 const slots = l => 1 + Math.floor((l - 1) / 10);
-const homeCap = l => 2 + Math.floor((l - 1) / 7);
+const homeCap = l => 2 + Math.floor((l - 1) / 5);   // jedes neue Haus-Aussehen bringt einen Menschen mehr
+const ZWEITE = .2;                                  // so viel schafft jeder weitere Arbeiter zusaetzlich zum ersten
 const prodPerMin = (t, l, res) => BUILD[t].f * rate(lvEra(BUILD[t].u, l)) * RES[res].r;
 const partCost = (d, i) => matCost(DEST[d].e, 1.6, d + i);
 const fuelCost = d => d === 'exo' ? { anti: amount('anti', .3, 10) } : { oel: amount('oel', .5, DEST[d].e) };

@@ -64,7 +64,23 @@ const LOOKS = new Map(); function lookOf(c) { if (typeof c.h === 'string') retur
 const skill = c => Math.min(10, Math.floor(Math.sqrt(c.xp / 6)));
 const workersOf = b => G.cit.filter(c => c.j === b.id);
 const isProd = t => !!BUILD[t].pick;
-const effOf = b => workersOf(b).reduce((s, c) => s + .7 + .06 * skill(c), 0) / slots(b.l);
+// Der erste Arbeiter traegt den Betrieb, jeder weitere legt etwas drauf. So wird ein Betrieb durch Ausbauen nie schlechter.
+const effOf = b => workersOf(b).sort((a, c) => c.xp - a.xp).reduce((s, c, i) => s + (.7 + .06 * skill(c)) * (i ? ZWEITE : 1), 0);
+const komfort = () => { let n = 0, s = 0; for (const b of G.b) if (b.t === 'haus') { n++; s += b.l; } return n ? s / n * .01 : 0; };
+/* Was eine Stufe bringt: [Text, jetzt, danach, gross]. "gross" sind die Spruenge, auf die man hinarbeitet. */
+function nutzen(b) {
+  const t = b.t, l = b.l, B = BUILD[t], o = [], z = (n, a, c, g) => { if (a !== c) o.push([n, a, c, g]); }, pc = x => String(Math.round(x * 1000) / 10).replace('.', DEC()) + ' %', nk = n => n < 10 ? n.toFixed(1).replace('.', DEC()) : fmt(n);
+  if (B.pick) { const r = b.p || B.pick[0], q = perMin(b) || prodPerMin(t, l, r) * mult.p, f = prodPerMin(t, l + 1, r) / prodPerMin(t, l, r); z(RES[r].n + ' pro Minute', nk(q), nk(q * f)); z('Arbeitsplätze', slots(l), slots(l + 1), 1); }
+  if (t === 'haus') { z('Platz für Bürger', homeCap(l), homeCap(l + 1), 1); z('Bewohner lernen schneller', '+' + l + ' %', '+' + (l + 1) + ' %'); }
+  if (B.boost) z('Alle Betriebe', '+' + pc(B.boost * l), '+' + pc(B.boost * (l + 1)));
+  if (t === 'markt') { const k = x => Math.round((.4 + .5 * (1 - Math.exp(-x / 14))) * 1000) / 10; z('Kurs beim Tauschen', String(k(l)).replace('.', DEC()) + ' %', String(k(l + 1)).replace('.', DEC()) + ' %'); }
+  if (t === 'schule') z('Bürger lernen schneller', '+' + l * 10 + ' %', '+' + (l + 1) * 10 + ' %'); if (t === 'rampe') z('Platz für Satelliten', l * 2, l * 2 + 2);
+  if (t === 'kaserne') { z('Platz für Soldaten', Krieg.platzVon(l), Krieg.platzVon(l + 1)); z('Stärke der Soldaten', '', '+9 %'); }
+  if (buildName(t, l) !== buildName(t, l + 1)) o.push(['Neuer Name und neues Aussehen', '', tr(buildName(t, l + 1)), 1]); else if (buildStyle(t, l) !== buildStyle(t, l + 1)) o.push(['Neues Aussehen', '', '', 1]);
+  for (const d in DEST) if (DEST[d].via === t && DEST[d].pl === l + 1) o.push(['Neues Ziel', '', tr(DEST[d].n), 1]); return o;
+}
+// Der naechste grosse Sprung, damit man weiss, worauf man hinarbeitet
+function grosserSchritt(b) { const B = BUILD[b.t], f = B.pick ? slots : b.t === 'haus' ? homeCap : null; if (!f) return null; for (let l = b.l + 1; l < b.l + 12; l++) if (f(l) > f(b.l)) return [l, B.pick ? 'ein Arbeitsplatz mehr' : 'Platz für einen Bürger mehr']; return null; }
 const perMin = b => { const r = b.p; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b) * Krieg.lauf(b); };
 const eatPerMin = () => G.cit.length * .006 * rate(Math.max(0, G.age)) * (1 - Math.min(.5, Politik.eff('essen')));
 function pickList(b) {
@@ -84,7 +100,7 @@ function economy(dt) {
   Gate.economy(m); Dorf.wirtschaft(m);
   const food = eatPerMin() * m, hungry = have('nahrung') < food && G.cit.length > 3; G.res.nahrung = Math.max(0, have('nahrung') - food);
   if (hungry && !G.hungry) UI.toast('Deine Bürger haben Hunger! Sie arbeiten nur halb so schnell.', 'nahrung'); G.hungry = hungry;
-  const learn = m * (1 + .1 * best('schule') + Politik.eff('lern')); for (const c of G.cit) if (c.j) c.xp += learn;
+  const learn = m * (1 + .1 * best('schule') + Politik.eff('lern') + komfort()); for (const c of G.cit) if (c.j) c.xp += learn;
   G.citT += dt * (1 + Politik.eff('zuzug')); const cap = capCit() - Wander.hold(), full = G.cit.length >= cap;   // die letzten Plaetze fuellen sich langsam: Raum fuer Leute von draussen
   if (!full && !G.wd.still && G.citT > (G.cit.length < cap * .6 ? 14 : 75) && !hungry && have('nahrung') > 3) { G.citT = 0; addCitizen(); } else if (full) G.citT = 0;
   G.reqT -= dt; if (G.reqT <= 0 && G.req.length < 3 && G.cit.length > 1) { G.reqT = 240; addRequest(); }

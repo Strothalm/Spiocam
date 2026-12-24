@@ -14,7 +14,7 @@ const Krieg = (() => {
   let S = null, flecken = [], leer = 0, funkT = 0; const fremd = new Map();   // S = laufende Schlacht hier bei dir
 
   /* ---------- Truppen ---------- */
-  const platz = () => G.b.reduce((n, b) => n + (b.t === 'kaserne' && !b.kap ? 3 + Math.ceil(b.l * .7) : 0), 0), alle = () => G.cit.filter(c => c.j === J), fertig = c => !(c.ab > G.time), fit = c => fertig(c) && !(c.vw > G.time) && !c.zg, bereit = () => alle().filter(fit);
+  const platzVon = l => 3 + l, platz = () => G.b.reduce((n, b) => n + (b.t === 'kaserne' && !b.kap ? platzVon(b.l) : 0), 0), alle = () => G.cit.filter(c => c.j === J), fertig = c => !(c.ab > G.time), fit = c => fertig(c) && !(c.vw > G.time) && !c.zg, bereit = () => alle().filter(fit);
   const stufe = () => { const l = best('kaserne'); return l ? Math.min(era(), lvEra(1, l) + .4) : 0; }, name = tr => TR[tr].n[Math.min(11, Math.max(0, Math.floor(stufe())))], offen = tr => best('kaserne') > 0 && era() >= TR[tr].e;
   const bonus = () => 1 + (window.Politik ? Politik.eff('heer') : 0), kraftVon = c => TR[c.tr].k * 1.6 * Math.pow(1.5, stufe()) * (1 + .03 * skill(c)) * bonus();
   const gemischt = L => 1 + .06 * Math.max(0, new Set(L.map(c => c.tr)).size - 1), kraft = (L, D_ = []) => (L.reduce((s, c) => s + kraftVon(c), 0) * gemischt(L) + D_.reduce((s, i) => s + dorfKraft(i), 0));
@@ -151,7 +151,7 @@ const Krieg = (() => {
 
   function tick(dt) { const h = H(); if (!h) return; if (Netz.leiter()) { for (const q of [...h.zug]) if (G.time >= q.t) ankunft(q); plant(); } angriff(dt); if (S && !S.U.length && !S.leer) { S.leer = 1; leiste(); } }
   const fremdes = (von, l) => { if (!l.length) fremd.delete(von); else fremd.set(von, { t: performance.now(), l }); };
-  return { J, TR, init, platz, alle, bereit, fertig, fit, stufe, name, offen, kraftVon, kraft, preis, bilde, entlasse, doerfer, dorfLeute, dorfKraft, mit, leute, macht, lager, zielMacht, zielOrt, chance, schicke, stelleAuf, befehl, schluss, ziel, geschoss, platzt, update, tick, schlacht: () => S, flecken: () => flecken, fremd, fremdes, gegnerTot, blutM, kommt, abgewehrt, lauf, besetzt, reparatur, repariere, befreie, befreit, heim, gemischt, angriffJetzt: (id, T = 0, t = 3) => { H().an = { id, T, t: Math.round(G.time + t), n: Math.max(4, Math.round(leute(id) * .6)) }; } };
+  return { J, TR, init, platz, platzVon, alle, bereit, fertig, fit, stufe, name, offen, kraftVon, kraft, preis, bilde, entlasse, doerfer, dorfLeute, dorfKraft, mit, leute, macht, lager, zielMacht, zielOrt, chance, schicke, stelleAuf, befehl, schluss, ziel, geschoss, platzt, update, tick, schlacht: () => S, flecken: () => flecken, fremd, fremdes, gegnerTot, blutM, kommt, abgewehrt, lauf, besetzt, reparatur, repariere, befreie, befreit, heim, gemischt, angriffJetzt: (id, T = 0, t = 3) => { H().an = { id, T, t: Math.round(G.time + t), n: Math.max(4, Math.round(leute(id) * .6)) }; } };
 })();
 window.Krieg = Krieg;
 
