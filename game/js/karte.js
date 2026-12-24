@@ -109,7 +109,7 @@ const Karte = (() => {
   }
 
   /* ---------- Ansicht ---------- */
-  const cv = document.createElement('canvas'), minis = new Map(); cv.id = 'mapc'; cv.tabIndex = 0; let z = 0, vx = 0, vy = 0, last = '', raf = 0, drag = null, sel = null, hin = null, L = [], ptr = new Map(), pin = 0;
+  const cv = document.createElement('canvas'), minis = new Map(); cv.id = 'mapc'; cv._fest = 1; cv.tabIndex = 0; let z = 0, vx = 0, vy = 0, last = '', raf = 0, drag = null, sel = null, hin = null, L = [], ptr = new Map(), pin = 0;
   const mini = b => { const k = b.t + buildStyle(b.t, b.l) + '_' + b.v; if (!minis.has(k)) { const o = Sprites.house(b.t, b.l, 0, b.v).out, s = .3, c = document.createElement('canvas'); c.width = Math.ceil(o.width * s); c.height = Math.ceil(o.height * s); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(o, 0, 0, c.width, c.height); minis.set(k, c); } return minis.get(k); };
   const Z = [.12, .25, .5, 1, 2, 3], dpr = () => Math.max(1, Math.round(devicePixelRatio || 1)), W_ = () => cv.width; let grenze = { k: '', r: null };
   // Schieben kann man nur, soweit schon etwas entdeckt ist

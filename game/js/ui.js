@@ -113,7 +113,7 @@ const UI = (() => {
   function draw() {
     if (!cur) return; const v = VIEWS[cur](arg); if (!v) return close(); const s = $('#sheet'), a = document.activeElement; if (html && a && s.contains(a) && /SELECT|TEXTAREA|INPUT/.test(a.tagName) && a.isConnected) return;
     if (s.hidden || !$('.panel') || s.dataset.v !== cur) { s.dataset.v = cur; s.hidden = false; s.innerHTML = `<div class="panel" role="dialog" aria-modal="true"><header><h2></h2>${cur === 'hilfe' || cur === 'dev' ? '' : btn('hfrage', '', '?')}${btn('close', '', 'Schließen')}</header><div class="body"></div></div>`; html = ''; }
-    if (html !== v[0] + v[1]) { html = v[0] + v[1]; $('.panel h2').textContent = v[0]; const b = $('.panel .body'), y = b.scrollTop, f = a && b.contains(a) && a.dataset.a ? `[data-a="${a.dataset.a}"][data-v="${CSS.escape(a.dataset.v)}"]` : null; b.innerHTML = v[1]; b.scrollTop = y; if (f) { const e = b.querySelector(f); e && e.focus({ preventScroll: true }); } }
+    if (html !== v[0] + v[1]) { const neu = !html; html = v[0] + v[1]; const h = $('.panel h2'); if (h._h !== v[0]) h.textContent = h._h = v[0]; const b = $('.panel .body'), y = b.scrollTop, f = a && b.contains(a) && a.dataset.a ? `[data-a="${a.dataset.a}"][data-v="${CSS.escape(a.dataset.v)}"]` : null; Flicken(b, v[1], neu); if (b.scrollTop !== y) b.scrollTop = y; if (f && !a.isConnected) { const e = b.querySelector(f); e && e.focus({ preventScroll: true }); } }
     if (cur === 'fort') cosmos(); if (cur === 'karte') Karte.after();
   }
   function open(n, a) { if (!started) return; if (n === 'geb' && !bei(a) && !D.fern) return geheZu(a); if (cur !== n || a !== arg) { msg = ''; } const same = cur === n; cur = n; arg = a || null; html = ''; stop(); act = false; draw(); if (!same) { const b = $('.panel .body'); if (b) b.scrollTop = 0; } }
@@ -126,7 +126,7 @@ const UI = (() => {
     else { const f = best('galaxis') / 5; for (let i = 0; i < 900; i++) { const r = Math.sqrt(H(i, 11)) * 34, a = r * .16 + (i % 2) * 3.14 + (H(i, 12) - .5) * 1.1; p(H(i, 13) < f ? '#5cf0b4' : i % 4 ? '#7d86a8' : '#f6edd2', 120 + Math.cos(a) * r * 2.4 | 0, 36 + Math.sin(a) * r * .9 | 0); } Sprites.blob(p, 120, 36, 4, '#fff3b0'); }
   }
   /* ---------- HUD ---------- */
-  const set = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
+  const set = (e, h) => { if (e._h !== h) { e._h = h; Flicken(e, h); } };
   function tick() {
     if (Menu.news) Menu.news();
     if (!started) return; document.documentElement.style.setProperty('--ac', ERAS[G.age].ac); $('#hud').hidden = !!scene; const k = kNow(), dv = devVal();

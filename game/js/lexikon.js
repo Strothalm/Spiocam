@@ -126,7 +126,7 @@ const Lexikon = (() => {
     if (a) { offen = a; }
     return ['Nachschlagen', `<div class="lxs"><input id="lxq" type="search" autocomplete="off" spellcheck="false" maxlength="40" value="${esc(q)}" placeholder="Was suchst du? Zum Beispiel: Kupfer" aria-label="Suchen">${offen || q ? btn('lxalle', '', 'Alles zeigen') : ''}${zurueck ? btn('lxzur', '', 'Zurück') : ''}</div><div id="lxl">${treffer()}</div>`];
   };
-  const neu = () => { const l = $('#lxl'); if (l) l.innerHTML = treffer(); };
+  const neu = () => { const l = $('#lxl'); if (l) Flicken(l, treffer()); };
   root.addEventListener('input', e => { if (e.target.id !== 'lxq') return; q = e.target.value; offen = null; neu(); const b = $('.panel .body'); if (b) b.scrollTop = 0; });
   root.addEventListener('keydown', e => { if (e.target.id !== 'lxq') return; if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { if (q) { q = ''; e.target.value = ''; neu(); } else UI.close(); } });
   function zeige(id) { const v = UI.view(); if (v && v !== 'lex') zurueck = [v, UI.kit.arg()]; offen = id; if (v === 'lex') { const i = $('#lxq'); if (i) i.blur(); UI.redraw(); const b = $('.panel .body'); if (b) b.scrollTop = 0; return; } if (!v) zurueck = null; UI.open('lex'); }

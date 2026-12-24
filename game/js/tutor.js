@@ -188,7 +188,7 @@ const Tutor = (() => {
   function show() {
     const b = $('#tut'); if (!b) return; const s = step(), off = !s || quiet(); b.hidden = off; root.classList.toggle('tut', !off); root.classList.toggle('bau', !!build); if (off) { $('#ring').hidden = true; cur && (cur.h = ''); return; }
     const go = !s.ok || s.w, h = `<div class="row"><b class="grow">${esc(tr(cur.x.n))}</b><span class="dim">${cur.i + 1}/${cur.x.s.length}</span>${btn('tut-end', '', '×')}</div><p>${fill(text(s))}</p><div class="row wrap">${go ? btn('tut-next', '', cur.i + 1 < cur.x.s.length ? 'Weiter' : 'Verstanden', { c: 'go' }) : `<span class="dim grow">${tr('Probier es gleich aus.')}</span>${btn('tut-next', '', 'Überspringen')}`}</div>`;
-    if (cur.h !== h) { cur.h = h; b.innerHTML = h; b.querySelector('[data-a=tut-end]').setAttribute('aria-label', tr('Tipp schließen')); }
+    if (cur.h !== h) { cur.h = h; Flicken(b, h); b.querySelector('[data-a=tut-end]').setAttribute('aria-label', tr('Tipp schließen')); }
   }
   function seen(e) { if (!e || !e.getClientRects().length) return false; const sh = $('#sheet'); return sh.hidden || !$('#hud').contains(e); }
   function ring() {

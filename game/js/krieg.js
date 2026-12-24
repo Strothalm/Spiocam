@@ -145,7 +145,7 @@ const Krieg = (() => {
   let el = null, lh = '';
   function leiste() {
     if (!el) { el = document.createElement('div'); el.id = 'heer'; el.hidden = true; UI.kit.$('#hud').append(el); el.style.pointerEvents = 'auto'; } if (!S) { el.hidden = true; lh = ''; document.body.classList.remove('schlacht'); return; }
-    const g = M.mobs.filter(m => m.feind && (m.kg || m.raid || m.bes != null)).length, h = `<div class="hz"><b>${tr('Deine Leute')}: ${S.U.length}</b><span>${tr('Gegner')}: ${g}</span></div><div class="row">${[['angriff', 'Angriff', 1], ['halten', 'Halten', 2], ['folgen', 'Mir nach', 3], ['rueck', 'Rückzug', 4]].map(([o, n, k]) => `<button data-a="hrord" data-v="${o}" class="${S.ord === o ? 'on' : ''}">${tr(n)} <small>${k}</small></button>`).join('')}</div>`; if (h !== lh) { lh = h; el.innerHTML = h; } el.hidden = false; document.body.classList.add('schlacht');
+    const g = M.mobs.filter(m => m.feind && (m.kg || m.raid || m.bes != null)).length, h = `<div class="hz"><b>${tr('Deine Leute')}: ${S.U.length}</b><span>${tr('Gegner')}: ${g}</span></div><div class="row">${[['angriff', 'Angriff', 1], ['halten', 'Halten', 2], ['folgen', 'Mir nach', 3], ['rueck', 'Rückzug', 4]].map(([o, n, k]) => `<button data-a="hrord" data-v="${o}" class="${S.ord === o ? 'on' : ''}">${tr(n)} <small>${k}</small></button>`).join('')}</div>`; if (h !== lh) { lh = h; Flicken(el, h); } el.hidden = false; document.body.classList.add('schlacht');
   }
   addEventListener('keydown', e => { if (!S || UI.modal() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const o = { 1: 'angriff', 2: 'halten', 3: 'folgen', 4: 'rueck' }[e.key]; if (o) befehl(o); });
 
