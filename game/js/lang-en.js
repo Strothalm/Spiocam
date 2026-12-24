@@ -1961,7 +1961,6 @@ Lang.add('en', 'English', {
   "Zu weit weg vom Dorf. Bleib im gestrichelten Kreis.": "Too far from the village. Stay inside the dashed circle.",
   "Platz vorschlagen": "Suggest a spot",
   "Im Kreis ist kein Platz mehr frei. Mit dem nächsten Zeitalter wird er größer.": "There is no free space left in the circle. It grows with the next age.",
-  "": "",
   "Mach dir einen Faustkeil. Geh dafür in die Werkstatt, die Tür ist vorn.": "Make yourself a hand axe. Go into the workshop for that, the door is at the front.",
   "Anfangsfilm ansehen": "Watch the opening film",
   "Benutzen": "Use",
@@ -4058,4 +4057,10 @@ Lang.add('en', 'English', {
   "−2 % Produktion": "−2 % production",
   "Rakete": "Rocket",
   "„Ich verspreche: weniger Löcher im Dach!“": "“I promise: fewer holes in the roof!”",
+  "Hier gibt es noch nichts zu tun.": "There is nothing to do here yet.",
+  "Entwickle zuerst diesen Zweig weiter: {0}.": "First develop this branch further: {0}.",
+  "Finde zuerst selbst: {0}.": "First find this yourself: {0}.",
+  "Finde zuerst selbst: {0} und {1}.": "First find these yourself: {0} and {1}.",
+  "So geht das": "How to do it",
+  "Dieses Fenster geht gerade nicht auf. Dein Spiel läuft normal weiter.": "This window can't open right now. Your game carries on as normal.",
 });

@@ -81,10 +81,17 @@ function nutzen(b) {
 }
 // Der naechste grosse Sprung, damit man weiss, worauf man hinarbeitet
 function grosserSchritt(b) { const B = BUILD[b.t], f = B.pick ? slots : b.t === 'haus' ? homeCap : null; if (!f) return null; for (let l = b.l + 1; l < b.l + 12; l++) if (f(l) > f(b.l)) return [l, B.pick ? 'ein Arbeitsplatz mehr' : 'Platz für einen Bürger mehr']; return null; }
-const perMin = b => { const r = b.p; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b) * Krieg.lauf(b); };
+const perMin = b => { const r = b.p; if (!r) return 0; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b) * Krieg.lauf(b); };
 const eatPerMin = () => G.cit.length * .006 * rate(Math.max(0, G.age)) * (1 - Math.min(.6, Politik.eff('essen') + Angeln.spart()));
+// Kupfer und Zinn schafft schon die erste Grube, sonst haette sie bis zur Bronzezeit nichts zu tun
+const zweig = t => Math.max(t === 'mine' ? 2 : 1, lineOf(t));
 function pickList(b) {
-  return BUILD[b.t].pick.filter(r => r === 'wissen' || (RECIPES[r] ? RES[r].e <= lineOf(b.t) && Object.keys(RECIPES[r]).every(k => G.seen[k]) : G.seen[r] && RES[r].e <= Math.max(1, lineOf(b.t))));
+  return BUILD[b.t].pick.filter(r => r === 'wissen' || (RECIPES[r] ? RES[r].e <= lineOf(b.t) && Object.keys(RECIPES[r]).every(k => G.seen[k]) : G.seen[r] && RES[r].e <= zweig(b.t)));
+}
+// Warum ein Betrieb noch nichts zu tun hat
+function wasFehlt(b) {
+  const l = zweig(b.t), L = BUILD[b.t].pick.filter(r => RES[r].e <= l), r = L[0] || BUILD[b.t].pick[0]; if (!L.length) return [r, 'Entwickle zuerst diesen Zweig weiter: ' + LINES[BUILD[b.t].line].n];
+  return [r, 'Finde zuerst selbst: ' + (RECIPES[r] ? Object.keys(RECIPES[r]).filter(k => !G.seen[k]) : [r]).map(k => RES[k].n).join(' und ')];
 }
 const reserve = r => amount(r, 1, G.age);   // so viel lassen Betriebe zum Bauen uebrig
 function economy(dt) {
@@ -115,7 +122,7 @@ function assign(b, d) {
   else { const c = workersOf(b).pop(); if (c) c.j = null; }
 }
 function autoAssign() {
-  const list = G.b.filter(b => isProd(b.t)).map(b => ({ b, n: workersOf(b).length })); let free = G.cit.filter(c => !c.j);
+  const list = G.b.filter(b => isProd(b.t) && pickList(b).length).map(b => ({ b, n: workersOf(b).length })); let free = G.cit.filter(c => !c.j);
   const food = x => x.b.p === 'nahrung' && x.n === 0 ? -1 : 0;
   while (free.length) { const t = list.filter(x => x.n < slots(x.b.l)).sort((a, b) => food(a) - food(b) || a.n / slots(a.b.l) - b.n / slots(b.b.l))[0]; if (!t) break; free.shift().j = t.b.id; t.n++; }
 }
