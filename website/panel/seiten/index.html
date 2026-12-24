@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main>
+<noscript>Das Panel braucht JavaScript.</noscript>
+<form id="rein" class="glas eng" hidden>
+  <h1>Anmelden</h1>
+  <label>Name<input id="r-name" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="24"></label>
+  <label>Passwort<input id="r-pass" type="password" autocomplete="current-password" required maxlength="200"></label>
+  <button class="voll">Anmelden</button>
+</form>
+<form id="neu" class="glas eng" hidden>
+  <h1>Konto anlegen</h1>
+  <p>Such dir einen Namen und ein Passwort mit mindestens 12 Zeichen aus. Nimm eins, das du sonst nirgends benutzt.</p>
+  <label>Name<input id="n-name" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="24"></label>
+  <label>Passwort<input id="n-pass" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label>
+  <label>Passwort noch einmal<input id="n-pass2" type="password" autocomplete="new-password" required maxlength="200"></label>
+  <button class="voll">Konto anlegen</button>
+</form>
+<div id="drin" hidden>
+  <header><h1>Hallo <span id="ich"></span></h1><p><a href="/" target="_blank" rel="noopener">Seite ansehen</a><button id="raus" type="button" class="still">Abmelden</button></p></header>
+  <section class="glas">
+    <h2>Deine Links</h2>
+    <p>Sie erscheinen unten auf deiner Hauptseite, in dieser Reihenfolge.</p>
+    <ol id="links"></ol>
+    <p class="reihe"><button id="dazu" type="button">Link hinzufügen</button><button id="sichern" type="button" class="voll" disabled>Speichern</button></p>
+  </section>
+  <section class="glas" id="leutebox" hidden>
+    <h2>Wer darf rein?</h2>
+    <p>Eingeladene können Links ändern, aber niemanden einladen oder entfernen.</p>
+    <ul id="leute"></ul>
+    <p class="reihe"><button id="einladen" type="button">Jemanden einladen</button></p>
+    <div id="einladung" hidden><p>Schick diesen Link nur der einen Person. Er gilt 48 Stunden und funktioniert genau einmal.</p><p class="reihe"><input id="e-link" readonly aria-label="Einladungslink"><button id="kopieren" type="button">Kopieren</button></p></div>
+  </section>
+  <section class="glas"><details><summary>Passwort ändern</summary><form id="pw"><input class="weg" autocomplete="username" id="pw-name" tabindex="-1" aria-hidden="true"><label>Altes Passwort<input id="p-alt" type="password" autocomplete="current-password" required maxlength="200"></label><label>Neues Passwort<input id="p-neu" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label><button>Ändern</button></form></details>
+  <details id="logbox" hidden><summary>Was zuletzt passiert ist</summary><ul id="log"></ul></details></section>
+</div>
+<p id="sagt" role="status" aria-live="polite"></p>
+</main>
+<script src="zeichen.js"></script><script src="panel.js"></script>
+</body>
+</html>

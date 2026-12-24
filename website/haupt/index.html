@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Strothalm</title>
+<meta name="description" content="Strothalm: Spiele, FPV und KI.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#041214">
+<meta property="og:title" content="Strothalm">
+<meta property="og:description" content="Spiele, FPV und KI.">
+<link rel="icon" href="zeichen.svg" type="image/svg+xml">
+<link rel="preload" href="schrift/host.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<canvas id="flug" aria-hidden="true"></canvas>
+<main>
+<header>
+  <h1>Strothalm</h1>
+  <p class="vor">Spiele, FPV und KI.</p>
+</header>
+
+<section id="spiel">
+  <a class="glas schau" href="https://spiel.__DOMAIN__/" tabindex="-1" aria-hidden="true"><img src="bilder/z4.webp" width="1200" height="675" alt=""></a>
+  <div>
+    <h2>Demiurge</h2>
+    <p>Mein Pixelspiel. Es fängt an einem Lagerfeuer an und hört in einer Galaxie auf.</p>
+    <a class="glas knopf" href="https://spiel.__DOMAIN__/">Zum Spiel</a>
+  </div>
+</section>
+
+<section id="karten">
+  <div class="glas karte"><h2>FPV</h2><p>Brille auf und mitten im Flug sitzen. So wie hier im Hintergrund.<b class="maus"> Du steuerst mit der Maus.</b></p></div>
+  <div class="glas karte"><h2>KI</h2><p>Den Code schreibt die KI. Von mir kommen die Ideen und die Kritik.</p></div>
+  <a class="glas karte" href="https://powi-test.__DOMAIN__/"><h2>Politiktest</h2><p>Zwölf Achsen, direkt im Browser. Deine Antworten bleiben bei dir.</p><span>Test machen</span></a>
+</section>
+
+<section id="folgen" hidden><h2 class="weg">Links</h2><ul class="links" id="linkliste"></ul></section>
+</main>
+<footer><button id="halt" type="button">Flug anhalten</button><a href="/admin/">Admin</a></footer>
+<script src="zeichen.js"></script>
+<script src="flug.js"></script>
+<script src="seite.js"></script>
+</body>
+</html>
