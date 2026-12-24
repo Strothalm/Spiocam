@@ -1,6 +1,8 @@
 'use strict';
 /* Kartengenerator: Oberflaeche, Hoehlen und fremde Welten. */
-const WORLD = 192, CX = 96, CY = 96;
+/* Die Heimatwelt ist WORLD x WORLD Kacheln gross (siehe weite.js). In der Mitte liegt das Kernland (HEIM x HEIM) und darin unveraendert die allererste Karte (ALT x ALT),
+   deshalb passen alte Spielstaende weiter: Ihre Orte werden beim Laden nur um OFF Kacheln verschoben (siehe verschiebe). */
+const WORLD = 65536, HEIM = 608, ALT = 192, OFF = (WORLD - ALT) / 2, CX = WORLD / 2, CY = WORLD / 2;
 const NODES = {
   baum: { res: 'holz', hp: 6, tier: 0, n: 'Baum' }, stein: { res: 'stein', hp: 6, tier: 0, n: 'Felsbrocken', extra: ['feuerstein', .3] }, schilf: { res: 'fasern', hp: 5, tier: 0, n: 'Schilf' }, sand: { res: 'sand', hp: 6, tier: 1, n: 'Sandhaufen' }, kalk: { res: 'kalk', hp: 6, tier: 2, n: 'Kalkstein' }, busch: { res: 'nahrung', hp: 5, tier: 0, n: 'Beerenbusch' },
   lehm: { res: 'lehm', hp: 7, tier: 1, n: 'Lehmgrube' }, quarz: { res: 'silizium', hp: 8, tier: 6, n: 'Quarz' }, oelq: { res: 'oel', hp: 10, tier: 5, n: 'Ölquelle' }, rune: { res: 'wissen', hp: 5, tier: 0, n: 'Runenstein' },
@@ -24,7 +26,8 @@ function reach(m, x, y, walk) {
   return seen;
 }
 
-function genEarth(seed) {
+function genAlt(seed) {   // die erste Karte, genau wie immer
+  const WORLD = ALT, CX = ALT / 2, CY = ALT / 2;
   const m = blank('erde', WORLD, WORLD, 0), nh = noise(seed), nf = noise(seed + 1), nr = noise(seed + 2), nt = noise(seed + 3), r = rng(seed);
   for (let y = 0; y < WORLD; y++) for (let x = 0; x < WORLD; x++) {
     const d = Math.hypot(x - CX, y - CY), i = y * WORLD + x;

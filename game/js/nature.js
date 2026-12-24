@@ -55,7 +55,7 @@ const Nature = (() => {
     // malt ein Bodenstueck von 8 x 8 Kacheln; paths(k) sagt, ob dort ein Weg liegt
   function* chunkJob(m, cx, cy, s, age, paths, tuer) {
     const W = CP + 12, ox = cx * CP - 6, oy = cy * CP - 6, b = new Buf(CP, CP), mw = m.w, mh = m.h, TM = new Uint8Array(W * W);
-    const at = (a, c) => { a = a < 0 ? 0 : a >= mw ? mw - 1 : a; c = c < 0 ? 0 : c >= mh ? mh - 1 : c; const k = c * mw + a; return m.g[k]; }, belegt = (a, c) => paths && paths.has(c * mw + a), WT = new Float32Array(W * W).fill(-99), hw = age < 1 ? 11.5 : age < 3 ? 12.5 : 14.5, zack = age < 3 ? 1 : age < 6 ? .22 : 0;
+    const at = (a, c) => { a = a < 0 ? 0 : a >= mw ? mw - 1 : a; c = c < 0 ? 0 : c >= mh ? mh - 1 : c; const k = c * mw + a; return gB(m, k); }, belegt = (a, c) => paths && paths.has(c * mw + a), WT = new Float32Array(W * W).fill(-99), hw = age < 1 ? 11.5 : age < 3 ? 12.5 : 14.5, zack = age < 3 ? 1 : age < 6 ? .22 : 0;
     // gleiche Kacheln rundum? Dann entfaellt die Kantenrechnung.
     for (let ty = -1; ty <= CH; ty++) { yield; for (let tx = -1; tx <= CH; tx++) {
       const gx = cx * CH + tx, gy = cy * CH + ty, g = at(gx, gy); let same = true; for (let q = -1; q <= 1 && same; q++) for (let w = -1; w <= 1; w++) if (at(gx + w, gy + q) !== g) { same = false; break; }

@@ -110,7 +110,7 @@ const SECTORS = [
 ];
 
 /* Raeume, Staedte, Grenzen */
-const townMax = age => 1 + (age > 0) + Math.floor(Math.max(0, age) / 2);
+const townMax = age => 1 + (age > 0) + Math.floor(Math.max(0, age) * 1.5);
 const foundCost = (n, age) => ({ ...matCost(Math.max(.9, age - .2), 1.6 + n * .5, 'stadt' + n, 4), nahrung: amount('nahrung', 4 + n, Math.max(0, age)) });
 
 /* Zweite Geschichte: das Sternentor. Laeuft neben der Hauptgeschichte, ab der Industriezeit. */
@@ -149,11 +149,11 @@ const MEETT = { dunari: 'Sahira lacht. „Wasser! Dann seid ihr mir jetzt schon 
 
 /* ---------- Kartengeneratoren ---------- */
 const BIOM = {   // a Grundboden, b zweiter Boden, w Wasser/Abgrund, wl Anteil davon, n Vorkommen, v Baumart, amb Licht
-  wueste: { a: 2, b: 5, w: 1, wl: .2, n: { stein: .025, quarz: .012, baum: .008 }, v: 2, amb: [255, 236, 200] }, wiese: { a: 3, b: 4, w: 1, wl: .3, n: { baum: .05, busch: .02, stein: .015, schilf: .012 }, v: 0, amb: [255, 246, 224] },
-  wald: { a: 4, b: 3, w: 1, wl: .24, n: { baum: .16, busch: .03, schilf: .02 }, v: 0, amb: [206, 214, 170] }, rost: { a: 24, b: 20, w: 1, wl: .14, n: { mstein: .04, stein: .02 }, v: 2, amb: [244, 200, 164] },
-  fels: { a: 5, b: 3, w: 1, wl: .22, n: { stein: .06, kalk: .04, baum: .015 }, v: 0, amb: [250, 226, 196] }, eis: { a: 6, b: 5, w: 1, wl: .24, n: { baum: .04, stein: .03 }, v: 1, amb: [226, 218, 232] },
-  inseln: { a: 3, b: 2, w: 1, wl: .46, n: { baum: .03, schilf: .03, busch: .015 }, v: 0, amb: [186, 206, 220] }, moor: { a: 25, b: 4, w: 0, wl: .3, n: { schilf: .05, baum: .03, stein: .01 }, v: 0, amb: [142, 138, 150] },
-  lava: { a: 20, b: 5, w: 21, wl: .3, n: { mstein: .04, stein: .02 }, v: 2, amb: [220, 150, 126] }, wolken: { a: 22, b: 3, w: 23, wl: .36, n: { baum: .03, busch: .02 }, v: 0, amb: [255, 238, 226] }, asche: { a: 20, b: 10, w: 21, wl: .24, n: { mstein: .05 }, v: 2, amb: [168, 122, 118] },
+  wueste: { a: 2, b: 5, w: 1, wl: .2, nb: ['fels', 'rost'], n: { stein: .025, quarz: .012, baum: .008 }, v: 2, amb: [255, 236, 200] }, wiese: { a: 3, b: 4, w: 1, wl: .3, nb: ['wald', 'fels'], n: { baum: .05, busch: .02, stein: .015, schilf: .012 }, v: 0, amb: [255, 246, 224] },
+  wald: { a: 4, b: 3, w: 1, wl: .24, nb: ['moor', 'wiese'], n: { baum: .16, busch: .03, schilf: .02 }, v: 0, amb: [206, 214, 170] }, rost: { a: 24, b: 20, w: 1, wl: .14, nb: ['wueste', 'asche'], n: { mstein: .04, stein: .02 }, v: 2, amb: [244, 200, 164] },
+  fels: { a: 5, b: 3, w: 1, wl: .22, nb: ['wiese', 'eis'], n: { stein: .06, kalk: .04, baum: .015 }, v: 0, amb: [250, 226, 196] }, eis: { a: 6, b: 5, w: 1, wl: .24, nb: ['fels', 'wald'], n: { baum: .04, stein: .03 }, v: 1, amb: [226, 218, 232] },
+  inseln: { a: 3, b: 2, w: 1, wl: .4, nb: ['wald', 'wiese'], n: { baum: .03, schilf: .03, busch: .015 }, v: 0, amb: [186, 206, 220] }, moor: { a: 25, b: 4, w: 0, wl: .3, nb: ['wald', 'inseln'], n: { schilf: .05, baum: .03, stein: .01 }, v: 0, amb: [142, 138, 150] },
+  lava: { a: 20, b: 5, w: 21, wl: .3, nb: ['asche', 'fels'], n: { mstein: .04, stein: .02 }, v: 2, amb: [220, 150, 126] }, wolken: { a: 22, b: 3, w: 23, wl: .36, nb: ['wiese', 'eis'], n: { baum: .03, busch: .02 }, v: 0, amb: [255, 238, 226] }, asche: { a: 20, b: 10, w: 21, wl: .24, nb: ['lava', 'rost'], n: { mstein: .05 }, v: 2, amb: [168, 122, 118] },
 };
 const SOLID = new Set([0, 1, 12, 19, 21, 23]);
 /* Stadtplan der Voelker: [x, y] = linke untere Kachel eines Hauses, vom Stadtkern aus */
@@ -164,7 +164,7 @@ function genWelt(seed, id, st = {}, orte = []) {
   const W = weltOf(id), B = BIOM[W.b], S = 128, m = blank(id, S, S, B.w), sd = (seed + strHash(id)) >>> 0, n = noise(sd), n2 = noise(sd + 5), n3 = noise(sd + 11), r = rng(sd), far = (x, y, q) => orte.every(t => Math.hypot(t.x - x, t.y - y) >= q), gx = [64, 42, 86, 30, 98].find(x => far(x, 104, 16)) || 64, gy = 104, art = W.race || W.stadt || '', stein = PFLASTER[art] || 26;
   let stadt = null; for (let t = 0; t < 400 && art && !stadt; t++) { const x = 22 + r() * (S - 44) | 0, y = 24 + r() * (S - 60) | 0, d = Math.hypot(x - gx, y - gy); if (d > 36 && d < 62 + t * .1 && far(x, y, t < 300 ? 34 : 24)) stadt = [x, y]; }
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const q = Math.hypot(x - 64, y - 64), i = y * S + x, h = n(x / 13, y / 13) + (q > 52 ? -(q - 52) * .09 : 0) + (q < 9 ? .25 : 0), dg = Math.hypot(x - gx, y - gy + 2);
+    const q = Math.hypot(x - 64, y - 64), i = y * S + x, h = n(x / 13, y / 13) + (q < 9 ? .25 : 0), dg = Math.hypot(x - gx, y - gy + 2);
     m.g[i] = dg < 10 || (Math.abs(x - gx + Math.sin(y * .3) * 2) < 2.4 && y > 60 && y < gy) || (stadt && Math.hypot(x - stadt[0], y - stadt[1]) < 18) || !far(x, y, 13) ? B.a : h < B.wl ? B.w : n2(x / 11, y / 11) > .58 ? B.b : B.a;
   }
   const pflaster = (x, y, q, k) => { for (let b = -q; b <= q; b++) for (let a = -q; a <= q; a++) if (a * a + b * b <= q * q && x + a > 1 && x + a < S - 2 && y + b > 1 && y + b < S - 2 && (k >= 1 || n3((x + a) / 2.3 + 60, (y + b) / 2.3) < k)) m.g[(y + b) * S + x + a] = stein; };
@@ -244,11 +244,97 @@ function genRaum(seed, s) {   // Flugkarte fuer eine Raumschlacht
   return Object.assign(m, { id: 'raum', paint: 'spaceJob', name: s.n, amb: [236, 214, 206], sx: 46 * 16, sy: 74 * 16, lv: s.lv, res: 'sonnenerz', sector: s.id });
 }
 /* Zusatz fuer die Heimatwelt: Raeuberlager und das alte Tor im Sand. Eigener Zufall, damit alte Karten gleich bleiben. */
-function earthExtras(m, seed) {
+function altExtras(m, seed) {
+  const WORLD = ALT, CX = ALT / 2, CY = ALT / 2;
   const r = rng(seed + 7717), ok = reach(m, CX, CY + 3, n => m.g[n] > 1), F = (x, y) => m.f.every(f => Math.hypot(f.x / 16 - x, f.y / 16 - y) > 9); m.deco = []; let best = null;
   const flat = (x, y, q, want) => { let c = 0; for (let b = -q; b <= q; b++) for (let a = -q; a <= q; a++) { const i = (y + b) * WORLD + x + a; if (ok[i] && (want == null || m.g[i] === want)) c++; } return c / (q * 2 + 1) ** 2; };
   for (let t = 0; t < 6000; t++) { const x = 10 + r() * (WORLD - 20) | 0, y = CY + 14 + r() * (WORLD - CY - 24) | 0, d = Math.hypot(x - CX, y - CY); if (d < 26 || !F(x, y)) continue; const v = flat(x, y, 4, 2) * 2 + flat(x, y, 4) - d / 220; if (!best || v > best[2]) best = [x, y, v]; }
   const [x, y] = best; for (let b = -5; b <= 4; b++) for (let a = -6; a <= 6; a++) if (Math.hypot(a, b) < 6.5) { const i = (y + b) * WORLD + x + a; m.o[i] = null; if (m.g[i] > 1) m.g[i] = 2; } for (let a = -3; a <= 3; a++) m.o[(y - 1) * WORLD + x + a] = { k: 'block', dead: 0 }; m.f.push({ t: 'ruine', x: x * 16 + 8, y: y * 16 + 4, r: 44, id: 'ruine' }); m.ruine = [x, y];
   let n = 0; for (let t = 0; t < 6000 && n < 7; t++) { const a = 10 + r() * (WORLD - 20) | 0, b = 10 + r() * (WORLD - 20) | 0, d = Math.hypot(a - CX, b - CY); if (d < 24 || !F(a, b) || flat(a, b, 3) < .95) continue; for (let q = -3; q <= 3; q++) for (let w = -4; w <= 4; w++) m.o[(b + q) * WORLD + a + w] = null; for (let w = -3; w < 3; w++) m.o[(b - 2) * WORLD + a + w] = { k: 'block', dead: 0 }; m.f.push({ t: 'camp', x: a * 16 + 8, y: b * 16 + 8, id: 'c' + n++, r: 24 }); }
-  Object.assign(m, { id: 'erde', home: true, folk: [], lights: [] }); return m;
+  return m;
 }
+
+/* Die ganze Heimatwelt: alte Karte in der Mitte, neues Land ringsum. Wo frueher das Meer anfing, geht es jetzt weiter. */
+function genEarth(seed) {
+  const W = HEIM, OFF = (HEIM - ALT) / 2, CX = W / 2, CY = W / 2, A = altExtras(genAlt(seed), seed), m = blank('erde', W, W, 0), nh = noise(seed), nf = noise(seed + 1), nr = noise(seed + 2), nt = noise(seed + 3), nb = noise(seed + 51), nk = noise(seed + 52), r = rng(seed + 60013);
+  const st = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, alt = new Uint8Array(W * W), c = ALT / 2;
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+    const X = x - OFF, Y = y - OFF, i = y * W + x, d = Math.hypot(X - c, Y - c), innen = X >= 0 && Y >= 0 && X < ALT && Y < ALT, ai = Y * ALT + X, ag = innen ? A.g[ai] : 0;
+    if (innen && (d < 58 || Math.hypot(X - A.ruine[0], Y - A.ruine[1]) < 8)) { m.g[i] = ag; alt[i] = 1; continue; }
+    const f = Math.pow(Math.min(d, 60) / 92, 3) * .75 * (1 - st(60, 86, d) * .75), far = st(72, 116, d), gross = (nb(X / 62 + 500, Y / 62 + 500) - .5) * 1.1 * far;
+    const h = nh(X / 26 + 0, Y / 26 + 0) * 1.1 + .22 - f + gross, dy = (Y - c) / 96, temp = dy * (1 - far * .84) + ((nk(X / 58 + 300, Y / 58 + 300) - .5) * 2.1 + (nk(X / 25 + 700, Y / 25) - .5) * 1.1) * far + (nt(X / 30, Y / 30) - .5) * .7, rock = nr(X / 17, Y / 17);
+    let g = h < .38 ? 0 : h < .46 ? 1 : h < .5 ? 2 : temp < -.42 ? 6 : temp > .38 ? 2 : rock > .63 ? 5 : nf(X / 14, Y / 14) > .53 ? 4 : 3;
+    if (innen && ag > 1) { alt[i] = 1; if (g < 2 || d < 66) g = ag; } m.g[i] = g;   // aus altem Land wird nie Wasser
+  }
+  for (let y = 0; y < ALT; y++) for (let x = 0; x < ALT; x++) { const o = A.o[y * ALT + x]; if (o) m.o[(y + OFF) * W + x + OFF] = o; }
+  for (const f of A.f) { f.x += OFF * 16; f.y += OFF * 16; if (f.tx != null) { f.tx += OFF; f.ty += OFF; } m.f.push(f); } m.ruine = [A.ruine[0] + OFF, A.ruine[1] + OFF];
+  const ok = m.ok = reach(m, CX, CY + 3, n => m.g[n] > 1), near = (x, y, w) => { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2], [-2, 0], [0, -2]]) if (m.g[(y + b) * W + x + a] === w) return true; return false; };
+  for (let y = 3; y < W - 3; y++) for (let x = 3; x < W - 3; x++) {
+    const i = y * W + x, g = m.g[i]; if (alt[i] || !ok[i]) continue; const p = r(); let k = null;
+    if (g === 3) k = p < .038 ? 'baum' : p < .052 ? 'busch' : p < .068 ? 'schilf' : p < .08 ? 'stein' : p > .9985 ? 'rune' : null;
+    else if (g === 4) k = p < .2 ? 'baum' : p < .23 ? 'busch' : p < .24 ? 'stein' : p < .242 ? 'rune' : null;
+    else if (g === 5) k = p < .09 ? 'stein' : p < .16 ? 'kalk' : p < .175 ? 'baum' : p < .179 ? 'rune' : null;
+    else if (g === 6) k = p < .09 ? 'baum' : p < .12 ? 'stein' : p < .123 ? 'rune' : null;
+    else if (g === 2) k = near(x, y, 1) ? (p < .06 ? 'lehm' : p < .17 ? 'schilf' : null) : p < .016 ? 'quarz' : p < .023 ? 'oelq' : p < .05 ? 'sand' : p < .068 ? 'baum' : p < .088 ? 'stein' : p < .091 ? 'rune' : null;
+    if (k) { const n = m.o[i] = mkNode(k); if (k === 'baum') n.v = g === 6 ? 1 : g === 2 ? 2 : 0; }
+  }
+  m.sx = CX * 16 + 8; m.sy = (CY + 3) * 16; m.res = 'holz'; return m;
+}
+/* Alles, was es draussen zu finden gibt: Vorkommen, Tempel, Ruinen, Hoehlen, Lager und Truhen. */
+function earthExtras(m, seed) {
+  const W = HEIM, CX = W / 2, CY = W / 2, r = rng(seed + 88117), ok = m.ok; m.deco = []; m.vork = []; m.spots = []; delete m.ok;
+  const flat = (x, y, q) => { let c = 0; for (let b = -q; b <= q; b++) for (let a = -q; a <= q; a++) if (ok[(y + b) * W + x + a]) c++; return c / (q * 2 + 1) ** 2; }, ent = (x, y) => Math.hypot(x - CX, y - CY);
+  const nah = (x, y, v = 9) => m.f.every(f => Math.hypot(f.x / 16 - x, f.y / 16 - y) > (f.t === 'chest' ? 5 : Math.max(8, v) + (f.t === 'tempel' ? 5 : 0))) && m.vork.every(q => Math.hypot(q.x / 16 - x, q.y / 16 - y) > v), a0 = r() * 6.283;
+  const leer = (x, y, a, b) => { for (let q = -b; q <= b; q++) for (let w = -a; w <= a; w++) if (Math.hypot(w / (a + .5), q / (b + .5)) <= 1) m.o[(y + q) * W + x + w] = null; }, block = (x, y) => { m.o[y * W + x] = { k: 'block', dead: 0 }; };
+  // Rohstofffelder. [Art, von, bis, Anzahl, Felder rundum]
+  const feld = (k, x, y, n) => {
+    const erz = !NODES[k], fest = k === 'kalk' || erz ? 5 : k === 'lehm' ? 0 : 2, L = [], zu = new Set(); let z = 0;
+    for (let b = -4; b <= 4; b++) for (let a = -5; a <= 5; a++) { const j = (y + b) * W + x + a, e = Math.hypot(a * .82, b) + (r() - .5) * 1.1; if (!ok[j] || e > 4.1 || m.o[j] && m.o[j].k === 'block') continue; m.o[j] = null; if (fest && m.g[j] !== 6 && e < 3.7) m.g[j] = fest; if (e < 3.8) L.push([e + r() * 2.6, j, a, b]); }
+    for (const [, j, a, b] of L.sort((p, q) => p[0] - q[0])) { if (z >= n) break; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([u, v]) => zu.has((b + v) * 99 + a + u)).length > 1) continue; zu.add(b * 99 + a); if (erz) { const o = m.o[j] = mkNode('erzstein', k); o.lvl = ERZTIEF[k]; } else m.o[j] = mkNode(k); z++; }
+    if (z) m.vork.push({ r: erz ? k : NODES[k].res, k, x: x * 16 + 8, y: y * 16 + 8, n: z });
+  };
+  [['lehm', 19, 28, 11, 4], ['sand', 22, 32, 11, 4], ['kalk', 24, 36, 12, 4], ['kupfer', 26, 38, 8, 3], ['zinn', 28, 40, 8, 3], ['quarz', 32, 46, 9, 4], ['oelq', 38, 54, 7, 4], ['kohle', 40, 56, 8, 3], ['lehm', 44, 66, 13, 4], ['sand', 46, 68, 13, 4], ['kalk', 48, 70, 13, 4], ['kupfer', 52, 84, 11, 4], ['zinn', 54, 86, 11, 4], ['eisen', 60, 88, 10, 4],
+    ['silber', 90, 160, 9, 5], ['gold', 105, 190, 9, 5], ['eisen', 95, 180, 12, 7], ['kohle', 90, 180, 12, 7], ['salz', 80, 170, 11, 6], ['schwefel', 110, 200, 9, 5], ['quarz', 90, 190, 13, 7], ['oelq', 95, 200, 10, 7], ['bauxit', 120, 230, 9, 5], ['kupfer', 95, 190, 13, 6], ['zinn', 95, 190, 13, 6], ['lehm', 90, 190, 15, 7], ['kalk', 90, 190, 15, 7], ['sand', 90, 190, 15, 7],
+    ['eisen', 185, 290, 15, 9], ['kohle', 185, 290, 15, 9], ['kupfer', 190, 290, 15, 8], ['zinn', 190, 290, 15, 8], ['silber', 180, 290, 13, 7], ['gold', 195, 290, 13, 7], ['bauxit', 200, 290, 13, 6], ['schwefel', 200, 290, 12, 6], ['quarz', 190, 290, 15, 8], ['oelq', 200, 290, 12, 8], ['lehm', 190, 290, 16, 8], ['kalk', 190, 290, 16, 8], ['sand', 190, 290, 16, 8]].filter(([k]) => NODES[k] || RES[k]).forEach(([k, von, bis, n, vier], i) => {
+    for (let q = 0; q < vier; q++) {
+      let best = null; for (let t = 0; t < 220; t++) { const w = a0 + (q + i * .37) * 6.283 / vier + (r() - .5) * 1.3, d = von + r() * (bis - von), x = CX + Math.cos(w) * d | 0, y = CY + Math.sin(w) * d | 0; if (x < 9 || y < 9 || x > W - 10 || y > W - 10 || !ok[y * W + x] || !nah(x, y)) continue; const v = flat(x, y, 4) + r() * .15; if (!best || v > best[2]) best = [x, y, v]; if (v > 1.02) break; }
+      if (best && best[2] > .6) feld(k, best[0], best[1], n);
+    }
+  });
+  // Alte Tempel: einer in jeder Richtung, je weiter weg, desto schwerer
+  TEMPEL.forEach((T, i) => {
+    let best = null; for (let t = 0; t < 900; t++) { const w = a0 + .5 + i * 2.4 + (r() - .5) * (t < 500 ? 1 : 3), d = T.d[0] + r() * (T.d[1] - T.d[0]), x = CX + Math.cos(w) * d | 0, y = CY + Math.sin(w) * d | 0; if (x < 14 || y < 14 || x > W - 15 || y > W - 15 || !ok[y * W + x] || !nah(x, y, 15)) continue; const g = m.g[(y - 2) * W + x], v = flat(x, y - 1, 7) + (T.g.includes(g) ? .35 : 0) + r() * .05; if (!best || v > best[2]) best = [x, y, v]; }
+    if (!best || best[2] < .7) return; const [x, y] = best; leer(x, y - 1, 9, 7); for (let b = -7; b <= 4; b++) for (let a = -8; a <= 8; a++) { const j = (y + b) * W + x + a; if (ok[j] && Math.hypot(a / 8, (b + 1.5) / 5.6) < 1 + (r() - .5) * .2) m.g[j] = Math.hypot(a / 5, (b - .5) / 3.4) < 1 ? 26 : m.g[j]; }
+    for (let b = -4; b <= -1; b++) for (let a = -4; a <= 4; a++) block(x + a, y + b); m.f.push({ t: 'tempel', i, id: 'tempel' + i, x: x * 16 + 8, y: y * 16 + 8, r: 30 });
+    for (const s of [-1, 1]) { m.deco.push({ k: 'saeule', a: (i + (s > 0 ? 1 : 0)) % 4, x: (x + s * 6) * 16 + 8, y: (y + 1) * 16 + 12 }); block(x + s * 6, y + 1); m.deco.push({ k: 'feuerschale', a: i, x: (x + s * 3) * 16 + 8, y: (y + 1) * 16 + 10 }); block(x + s * 3, y + 1); }
+  });
+  // Kleine Entdeckungen
+  const D = (k, a, x, y) => { m.deco.push({ k, a, x: x * 16 + 8, y: y * 16 + 14 }); block(x, y); };
+  const BAU = {
+    turm: (x, y) => { for (const a of [-1, 0, 1]) for (const b of [-2, -1]) block(x + a, y + b); }, brunnen: (x, y) => { for (const a of [-1, 0, 1]) block(x + a, y - 1); }, statue: (x, y) => { block(x, y - 1); }, grab: (x, y) => { for (const a of [-2, -1, 0, 1, 2]) for (const b of [-2, -1]) block(x + a, y + b); }, karren: (x, y) => { for (const a of [-1, 0, 1]) block(x + a, y - 1); },
+    kreis: (x, y) => { for (let i = 0; i < 8; i++) { const w = i / 8 * 6.283 + .39; D('menhir', i % 4, x + Math.round(Math.cos(w) * 3.4), y + Math.round(Math.sin(w) * 2.8)); } },
+    ruinen: (x, y) => { for (const [a, b, v] of [[-4, -2, 0], [-2, -3, 1], [2, -3, 2], [4, -2, 3], [-4, 1, 3], [4, 1, 0]]) D('saeule', v, x + a, y + b); },
+  };
+  for (const [t, n, von, bis, pl] of [['turm', 18, 34, 280, 4], ['kreis', 13, 30, 280, 6], ['brunnen', 12, 26, 280, 4], ['statue', 20, 30, 285, 3], ['grab', 13, 40, 285, 5], ['karren', 15, 24, 270, 3], ['ruinen', 22, 32, 285, 6]]) for (let i = 0; i < n; i++) {
+    let at = null; for (let v = 0; v < 160 && !at; v++) { const w = a0 + (i + r() * .9) * 6.283 * .618, d = von + (bis - von) * Math.sqrt((i + r()) / n), x = CX + Math.cos(w) * d | 0, y = CY + Math.sin(w) * d | 0; if (x < 12 || y < 12 || x > W - 13 || y > W - 13 || !ok[y * W + x] || !nah(x, y, 9) || flat(x, y, pl) < .94) continue; at = [x, y]; }
+    if (!at) continue; const [x, y] = at; leer(x, y - 1, pl + 1, pl); BAU[t](x, y); if (t === 'ruinen') for (let b = -2; b <= 1; b++) for (let a = -3; a <= 3; a++) if (r() < .8) m.g[(y + b) * W + x + a] = 26;
+    m.f.push(t === 'ruinen' ? { t: 'chest', ru: 1, x: x * 16 + 8, y: y * 16 + 10, id: 'u' + i } : { t: 'fund', k: t, i, id: t + i, x: x * 16 + 8, y: y * 16 + 8, r: t === 'kreis' ? 30 : 26 });
+  }
+  // Weitere Hoehlen, Raeuberlager und Truhen im neuen Land
+  let c = m.f.filter(f => f.t === 'cave').length; for (let t = 0; t < 9000 && c < 60; t++) { const x = 9 + r() * (W - 18) | 0, y = 9 + r() * (W - 18) | 0; if (ent(x, y) < 72 || !ok[y * W + x] || !ok[(y + 2) * W + x] || !nah(x, y, 11) || m.f.some(f => f.t === 'cave' && Math.hypot(f.tx - x, f.ty - y) < 27)) continue; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) m.o[(y + b) * W + x + a] = null; for (let b = -1; b <= 0; b++) for (let a = -1; a <= 0; a++) block(x + a, y + b); m.f.push({ t: 'cave', x: x * 16, y: (y + 1) * 16, id: c++, tx: x, ty: y }); }
+  let n = m.f.filter(f => f.t === 'camp').length; for (let t = 0; t < 9000 && n < 36; t++) { const a = 10 + r() * (W - 20) | 0, b = 10 + r() * (W - 20) | 0; if (ent(a, b) < 74 || !nah(a, b, 11) || flat(a, b, 3) < .95) continue; leer(a, b, 4, 3); for (let w = -3; w < 3; w++) block(a + w, b - 2); m.f.push({ t: 'camp', x: a * 16 + 8, y: b * 16 + 8, id: 'c' + n++, r: 24 }); }
+  for (let t = 0, z = 0; t < 14000 && z < 110; t++) { const x = 8 + r() * (W - 16) | 0, y = 8 + r() * (W - 16) | 0, i = y * W + x; if (!ok[i] || m.o[i] || ent(x, y) < 70 || !nah(x, y, 7)) continue; m.f.push({ t: 'chest', x: x * 16 + 8, y: y * 16 + 14, id: 'f' + z++ }); }
+  Object.assign(m, { id: 'erde', home: true, folk: [], lights: [] }); return weite(m, seed, 'erde', erdBoden(seed));
+}
+const ERZTIEF = { kupfer: 1, zinn: 1, salz: 2, kohle: 2, eisen: 3, silber: 4, gold: 4, schwefel: 5, bauxit: 6 };
+/* Alte Spielstaende (kleine Karte) auf die grosse Karte umrechnen. Laeuft genau einmal je Stand. */
+function verschiebe(g) {
+  if (!g || g.wv) return g; g.wv = 1; const alt = (g.ex || '').padEnd(576, '0'), P_ = OFF * 16, da = o => !o.m || o.m === 'erde' ? OFF : WEIT / 2 - 64; delete g.ex; g.kt = { erde: {} };
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (alt[y * 24 + x] === '1') zeigeZelle(g, 'erde', x + OFF / 8, y + OFF / 8);
+  for (const b of g.b.concat(g.lost ? g.lost.b : [])) { const d = da(b); b.x += d; b.y += d; } for (const t of (g.towns || []).concat(g.lost ? g.lost.towns : [])) { const d = da(t); t.x += d; t.y += d; }
+  if (g.px || g.py) { g.px += P_; g.py += P_; } if (g.wd) for (const q of g.wd.L || []) { q.x += P_; q.y += P_; for (const p of q.p || []) if (p.x != null) { p.x += P_; p.y += P_; } } return g;
+}
+/* Was schon entdeckt ist: G.kt[welt]["bx_by"] = 256 Zeichen, je Zelle von 8 x 8 Kacheln eine 0 oder 1, je Block 16 x 16 Zellen */
+const LEER = '0'.repeat(256);
+function zeigeZelle(g, w, x, y) { const K_ = g.kt[w] || (g.kt[w] = {}), k = (x >> 4) + '_' + (y >> 4), i = (y & 15) * 16 + (x & 15), s = K_[k] || LEER; if (s[i] === '1') return false; K_[k] = s.slice(0, i) + '1' + s.slice(i + 1); return true; }
+const zelleDa = (w, x, y) => { const K_ = G.kt && G.kt[w], s = K_ && K_[(x >> 4) + '_' + (y >> 4)]; return !!s && s[(y & 15) * 16 + (x & 15)] === '1'; };

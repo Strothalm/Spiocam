@@ -16,7 +16,7 @@ const Gate = (() => {
 
   /* ---------- Karten ---------- */
   function mapOf(id) {
-    if (id === 'erde') return EARTH; let m = worlds.get(id); if (!m) { m = genWelt(G.seed, id, W(id), townsOn(id)); if (W(id).free) m.frei_ = 1; for (const k of [...worlds.keys()]) if (worlds.size > 3 && worlds.get(k) !== M && worlds.get(k) !== OM) worlds.delete(k); } worlds.delete(id); worlds.set(id, m); return m;
+    if (id === 'erde') return EARTH; let m = worlds.get(id); if (!m) { { const A = WEIT / 2 - 64; m = weite(genWelt(G.seed, id, W(id), townsOn(id).map(t => ({ x: t.x - A, y: t.y - A })).filter(t => t.x > -20 && t.y > -20 && t.x < 148 && t.y < 148)), G.seed, id, weltBoden(G.seed, id)); } if (W(id).free) m.frei_ = 1; for (const k of [...worlds.keys()]) if (worlds.size > 3 && worlds.get(k) !== M && worlds.get(k) !== OM) worlds.delete(k); } worlds.delete(id); worlds.set(id, m); return m;
   }
   function bunker() { const s = JSON.stringify(T_().rooms); if (!bunkerMap || bunkerMap.sig !== s) { bunkerMap = genBunker(T_().rooms); bunkerMap.sig = s; } return bunkerMap; }
   function toBunker(gate) { if (!best('bunker')) return; for (const r in RACES) if (RACES[r].ship && relLv(r) === 3 && !T_().ships[RACES[r].ship]) T_().ships[RACES[r].ship] = 1; const m = bunker(); UI.close(); enter(m, gate ? m.gx * 16 + 8 : m.sx, gate ? (m.gy + 2) * 16 : m.sy); snd('door'); }
@@ -31,15 +31,16 @@ const Gate = (() => {
   /* ---------- Staedte ---------- */
   const folkOf = T => { const n = G.towns.length; if (n < 2) return G.cit.filter(c => c.j == null || c.j > 0 || c.j === Wander.KIND); const by = new Map(G.b.map(b => [b.id, b.c || 0])); return G.cit.filter(c => c.j > 0 ? by.get(c.j) === T.id : (!c.j || c.j === Wander.KIND) && G.towns[c.id % n] === T); };
   const freeWorld = id => id === 'erde' || W(id).free;
-  function flat(m, x, y) { let c = 0; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const X = x + a, Y = y + b; if (X < 2 || Y < 2 || X > m.w - 3 || Y > m.h - 3) return 0; if (!SOLID.has(m.g[Y * m.w + X])) c++; else if (Math.abs(a) < 3 && Math.abs(b) < 4) return 0; const o = m.o[Y * m.w + X]; if (o && o.k === 'block' && Math.abs(a) < 4 && Math.abs(b) < 5) return 0; } return c / 121; }
+  function flat(m, x, y) { let c = 0; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const X = x + a, Y = y + b; if (X < 2 || Y < 2 || X > m.w - 3 || Y > m.h - 3) return 0; if (!SOLID.has(gB(m, Y * m.w + X))) c++; else if (Math.abs(a) < 3 && Math.abs(b) < 4) return 0; const o = oB(m, Y * m.w + X); if (o && o.k === 'block' && Math.abs(a) < 4 && Math.abs(b) < 5) return 0; } return c / 121; }
+  const eigene = () => G.towns.filter(t => !t.kg).length;   // eroberte Staedte zaehlen nicht mit
   function foundErr(m = M, x = P.x >> 4, y = P.y >> 4) {
-    if (G.towns.length >= townMax(G.age)) return G.age < 11 ? 'Mehr Städte gehen erst in einem späteren Zeitalter.' : 'Mehr Städte kann dein Reich nicht verwalten.';
-    if (!m.home) return 'Hier kann keine Stadt stehen.'; if (!freeWorld(m.id)) return 'Erst muss diese Welt frei sein.'; if (m.id !== 'erde' && townsOn(m.id).length) return 'Auf dieser Welt steht schon eine Stadt von dir.';
-    if (townsOn(m.id).some(t => Math.hypot(t.x - x, t.y - y) < 44)) return 'Zu nah an einer anderen Stadt. Geh ein Stück weiter weg.'; if (m.stadt && Math.hypot(m.stadt[0] - x, m.stadt[1] - y) < 34) return 'Hier steht schon eine Stadt. Geh ein Stück weiter weg.'; if (m.gx && Math.hypot(m.gx - x, m.gy - y) < 17) return 'Zu nah am Tor. Geh ein Stück weiter weg.'; if (m.f.some(f => f.t !== 'chest' && Math.hypot(f.x / 16 - x, f.y / 16 - y) < 9)) return 'Hier ist etwas im Weg. Such dir einen anderen Platz.'; if (flat(m, x, y) < .72) return 'Zu wenig ebener Boden. Such dir eine freie Fläche.'; return '';
+    if (eigene() >= townMax(G.age)) return G.age < 11 ? 'Mehr Städte gehen erst in einem späteren Zeitalter.' : 'Mehr Städte kann dein Reich nicht verwalten.';
+    if (!m.home) return 'Hier kann keine Stadt stehen.'; if (!freeWorld(m.id)) return 'Erst muss diese Welt frei sein.'; 
+    if (townsOn(m.id).some(t => Math.hypot(t.x - x, t.y - y) < 44)) return 'Zu nah an einer anderen Stadt. Geh ein Stück weiter weg.'; if (m.stadt && Math.hypot(m.stadt[0] - x, m.stadt[1] - y) < 34 || m === OM && Koenig.nah(x, y, 34)) return 'Hier steht schon eine Stadt. Geh ein Stück weiter weg.'; if (m.gx && Math.hypot(m.gx - x, m.gy - y) < 17) return 'Zu nah am Tor. Geh ein Stück weiter weg.'; if (m.f.some(f => f.t !== 'chest' && Math.hypot(f.x / 16 - x, f.y / 16 - y) < 9)) return 'Hier ist etwas im Weg. Such dir einen anderen Platz.'; if (flat(m, x, y) < .72) return 'Zu wenig ebener Boden. Such dir eine freie Fläche.'; return '';
   }
   const TN = ['Neufunken', 'Glutheim', 'Sonnfurt', 'Eichgrund', 'Bronzebach', 'Lichtau', 'Sternfeld', 'Morgenrot'];
   function addTown(m, x, y, name) { const id = G.nid++, T = { id, m: m.id, x, y, n: (name || '').trim().slice(0, 18) || TN[id % TN.length] }; G.towns.push(T); const b = { id: G.nid++, t: 'zentrum', x: x - 2, y: y - 2, l: G.age + 1, c: id }; if (m.id !== 'erde') b.m = m.id; G.b.push(b); return T; }
-  function found(name) { const e = foundErr(); if (e) return UI.toast(e); const c = disc(foundCost(G.towns.length, G.age)); if (!pay(c)) return UI.toast('Dafür fehlt noch Material.'); const T = addTown(M, P.x >> 4, P.y >> 4, name); rebuild(); unstick(); burst(P.x, P.y, '#ffd45c', 40); snd('era'); UI.close(); UI.toast(T.n + ' ist gegründet!', 'home'); save(); }
+  function found(name) { const e = foundErr(); if (e) return UI.toast(e); const c = disc(foundCost(eigene(), G.age)); if (!pay(c)) return UI.toast('Dafür fehlt noch Material.'); const T = addTown(M, P.x >> 4, P.y >> 4, name); rebuild(); unstick(); burst(P.x, P.y, '#ffd45c', 40); snd('era'); UI.close(); UI.toast(T.n + ' ist gegründet!', 'home'); save(); }
   function travel(id) { const T = G.towns.find(t => t.id === id); if (!T) return; UI.close(); enter(mapOf(T.m), T.x * 16 + 8, (T.y + 3) * 16); }
 
   /* ---------- Trupps ---------- */
@@ -75,7 +76,7 @@ const Gate = (() => {
     if (up && pay(disc(levelCost(up.t, up.l + 1)))) { up.l++; refreshAge(); return buildName(up.t, up.l) + ' Stufe ' + up.l; } return '';
   }
   const levelSum = t => Object.values(levelCost(t, 1)).reduce((a, b) => a + b, 0);
-  function townSpot(m) { let b = null, bs = -1; for (let i = 0; i < 700; i++) { const x = 8 + rnd(m.w - 16), y = 8 + rnd(m.h - 16); if (foundErr(m, x, y)) continue; const v = flat(m, x, y) - Math.hypot(x - (m.gx || m.w / 2), y - (m.gy || m.h / 2)) / 300; if (v > bs) { bs = v; b = [x, y]; } } return b; }
+  function townSpot(m) { let b = null, bs = -1; for (let i = 0; i < 700; i++) { const x = m.w / 2 - 90 + rnd(180), y = m.h / 2 - 90 + rnd(180); if (foundErr(m, x, y)) continue; const v = flat(m, x, y) - Math.hypot(x - (m.gx || m.w / 2), y - (m.gy || m.h / 2)) / 300; if (v > bs) { bs = v; b = [x, y]; } } return b; }
   function squads(sec) {
     for (const s of T_().sq) {
       const f = force(s); if (!f) { s.wait = 'Der Trupp ist leer.'; continue; } if (s.trav > 0) { s.trav -= sec; continue; } s.wait = '';
@@ -84,7 +85,7 @@ const Gate = (() => {
       if (s.o === 'wache') continue; s.p += sec * f;
       if (s.o === 'kampf') { const D_ = fightT(s.w); if (W(s.w).free) { s.o = 'sammeln'; continue; } if (s.p > D_) { s.p = Math.min(s.p - D_, D_); progress(s.w); gain(weltOf(s.w).res[0], hitGain(weltOf(s.w).res[0]) * 4 / D.spd, true); } }
       if (s.o === 'bauen' && s.p > buildT()) {
-        if (s.c == null) { const m = mapOf(s.w), c = disc(foundCost(G.towns.length, G.age)); if (townsOn(s.w).length) { s.c = townsOn(s.w)[0].id; continue; } if (G.towns.length >= townMax(G.age)) { s.wait = 'Mehr Städte gehen erst in einem späteren Zeitalter.'; continue; } if (!can(c)) { s.wait = 'Wartet auf Material für die neue Stadt.'; continue; } const at = townSpot(m); if (!at || !pay(c)) { s.wait = 'Findet keinen guten Platz.'; continue; } const T = addTown(m, at[0], at[1]); s.c = T.id; s.p = 0; if (M === m) rebuild(); UI.toast(`Dein Trupp hat ${T.n} auf ${m.name} gegründet!`, 'home'); continue; }
+        if (s.c == null) { const m = mapOf(s.w), c = disc(foundCost(eigene(), G.age)); if (townsOn(s.w).length) { s.c = townsOn(s.w)[0].id; continue; } if (eigene() >= townMax(G.age)) { s.wait = 'Mehr Städte gehen erst in einem späteren Zeitalter.'; continue; } if (!can(c)) { s.wait = 'Wartet auf Material für die neue Stadt.'; continue; } const at = townSpot(m); if (!at || !pay(c)) { s.wait = 'Findet keinen guten Platz.'; continue; } const T = addTown(m, at[0], at[1]); s.c = T.id; s.p = 0; if (M === m) rebuild(); UI.toast(`Dein Trupp hat ${T.n} auf ${m.name} gegründet!`, 'home'); continue; }
         const n = autoBuild(townOf({ c: s.c })); if (n) { s.p = 0; s.last = n; if (!G.quiet) UI.toast(`${placeName(s)}: ${n} fertig`, 'build'); } else { s.p = buildT(); s.wait = 'Wartet auf Material oder bessere Technik.'; }
       }
     }
@@ -95,7 +96,7 @@ const Gate = (() => {
   const goal = id => { const t = weltOf(id).task; return t.kill || t.relikt || 1; }, done = id => { const w = W(id), t = weltOf(id).task; return w.free ? goal(id) : t.kill ? w.kill : t.relikt ? Object.keys(w.teile).length : 0; };
   function progress(id, i) { const w = W(id), t = weltOf(id).task; if (w.free) return; if (t.kill) w.kill++; else if (t.relikt) { if (i == null) for (i = 0; w.teile[i]; i++); w.teile[i] = 1; const m = worlds.get(id); if (m) m.f = m.f.filter(f => f.t !== 'teil' || f.i !== i); } if (done(id) >= goal(id)) liberate(id); }
   function liberate(id) {
-    const w = W(id), d = weltOf(id); if (w.free) return; w.free = 1; const m = worlds.get(id); if (m) { m.frei_ = 1; m.mobs = m.mobs.filter(b => !b.feind); m.shots = []; m.deco = m.deco.filter(x => x.k !== 'lager'); }
+    const w = W(id), d = weltOf(id); if (w.free) return; w.free = 1; const m = worlds.get(id); if (m) { m.frei_ = 1; m.mobs = m.mobs.filter(b => !b.feind || b.camp || b.kg); m.shots = []; m.deco = m.deco.filter(x => x.k !== 'lager'); }
     const e = Math.min(11, d.lv), k = Math.sqrt(timeFactor(G.age)); for (const r of d.res) gain(r, amount(r, 4 * k, e), true); gain('sonnenerz', amount('sonnenerz', 3 * k, e), true); gain('relikt', 6 + d.lv, true); if (d.race) addRel(d.race, 30);
     if (d.rnd) { T_().rndFree++; } recalc(); snd('era'); const last = id === 'aschenthron', msg = () => UI.toast(d.sieg, 'star'); if (M.id === id) Films.play(last ? 'sieg' : d.boss ? 'boss' : 'frei', { id }, msg); else msg();
   }
@@ -142,8 +143,8 @@ const Gate = (() => {
     if (def >= n) return UI.toast(`Ein Überfall auf ${where_} wurde abgewehrt.`, 'home'); const L = Object.keys(G.res).filter(r => RES[r] && r !== 'wissen' && have(r) > 40).sort(() => Math.random() - .5).slice(0, 2); if (!L.length) return; for (const r of L) G.res[r] *= .97; UI.toast(`Überfall auf ${where_}: Etwas ${L.map(r => RES[r].n).join(' und ')} ist weg. Wachtürme und Trupps helfen dagegen.`, 'home');
   }
   function spawn(k, x, y, lv, o) { const m = Object.assign(mkMob(k, x, y, Math.max(0, lv)), { feind: 1 }, o); M.mobs.push(m); return m; }
-  function camps() { // Raeuberlager auf der Heimatwelt fuellen sich, wenn man in die Naehe kommt
-    for (const f of EARTH.f) if (f.t === 'camp') { const d = Math.hypot(f.x - P.x, f.y - P.y); if (d < 330 && !f.on && G.age > 0 && (T_().camps[f.id] || 0) < G.time) { f.on = 1; if (M.mobs.some(m => m.camp === f.id)) continue; const lv = Math.min(G.age, G.gear.weapon); for (let i = 0; i < 3 + Math.min(4, G.age >> 1); i++) for (let t = 0; t < 12; t++) { const x = f.x + (Math.random() - .5) * 90, y = f.y + (Math.random() - .3) * 70; if (!solid(x >> 4, y >> 4)) { spawn(i % 3 === 2 ? 'bogner' : 'raeuber', x, y, lv, { camp: f.id }); break; } } } else if (f.on && d > 700) { f.on = 0; M.mobs = M.mobs.filter(m => m.camp !== f.id || m.ow); } }
+  function camps() { // Raeuberlager fuellen sich, wenn man in die Naehe kommt. Auf fremden Welten sitzen dort die Gegner dieser Welt.
+    const We = M.welt && weltOf(M.id); for (const f of M.f) if (f.t === 'camp') { const d = Math.hypot(f.x - P.x, f.y - P.y); if (d < 330 && !f.on && G.age > 0 && (T_().camps[f.id] || 0) < G.time) { f.on = 1; if (M.mobs.some(m => m.camp === f.id)) continue; const lv = We ? We.lv : Math.min(G.age, G.gear.weapon); for (let i = 0; i < 3 + Math.min(4, G.age >> 1); i++) for (let t = 0; t < 12; t++) { const x = f.x + (Math.random() - .5) * 90, y = f.y + (Math.random() - .3) * 70; if (!solid(x >> 4, y >> 4)) { spawn(We ? We.mobs[i % We.mobs.length] : i % 3 === 2 ? 'bogner' : 'raeuber', x, y, lv, { camp: f.id }); break; } } } else if (f.on && d > 700) { f.on = 0; M.mobs = M.mobs.filter(m => m.camp !== f.id || m.ow); } }
   }
 
   /* ---------- Kampf ---------- */
@@ -159,7 +160,7 @@ const Gate = (() => {
   function shots(dt) {
     const L = M.shots; if (!L || !L.length) return;
     for (const s of L) {
-      s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; if (s.t <= 0) continue; const g = M.g[(s.y >> 4) * M.w + (s.x >> 4)]; if (g === 12 || g === 19 || g === undefined) { s.t = 0; continue; } const n = nodeAt(s.x >> 4, (s.y + 4) >> 4); if (n && n.k !== 'block' && !M.ship) { s.t = 0; burst(s.x, s.y, s.c, 3); continue; }
+      s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; if (s.t <= 0) continue; const g = gB(M, (s.y >> 4) * M.w + (s.x >> 4)); if (g === 12 || g === 19 || g === undefined) { s.t = 0; continue; } const n = nodeAt(s.x >> 4, (s.y + 4) >> 4); if (n && n.k !== 'block' && !M.ship) { s.t = 0; burst(s.x, s.y, s.c, 3); continue; }
       if (s.own) { for (const m of M.mobs) { const r = MOBINFO[m.k].boss ? 24 : M.ship ? 14 : 11, cy = M.ship ? m.y : m.y - (MOBINFO[m.k].boss ? 18 : 7); if (Math.abs(m.x - s.x) < r && Math.abs(cy - s.y) < r) { s.t = 0; burst(s.x, s.y, '#ffd06a', 5); if (!s.geist) damage(m, s.d); schlag(m, 1); break; } } }
       else if (Math.abs(P.x - s.x) < (M.ship ? 12 : 7) && Math.abs(P.y - (M.ship ? 0 : 7) - s.y) < (M.ship ? 12 : 10)) { s.t = 0; if (s.m) hurt(s.m); }
     }
@@ -174,15 +175,17 @@ const Gate = (() => {
     else if (see) {
       const R = I.rng || 0; if (R) { const k = d > R * .8 ? 1 : d < R * .45 ? -1 : 0, st = Math.sin(m.an * .9 + m.max) > 0 ? .55 : -.55; vx = (ux * k - uy * st * (k ? .3 : 1)) * I.sp; vy = (uy * k + ux * st * (k ? .3 : 1)) * I.sp; if (m.cd <= 0 && d < R) { m.cd = (I.boss ? 1.5 : 1.7) + Math.random() * .8; const a = Math.atan2(dy - (M.ship ? 0 : 7), dx), n = m.k === 'krone' ? 9 : m.mini ? 5 : m.k === 'dorn' ? 2 : m.k === 'fuerst' ? 3 + (m.hp < m.max / 2 ? 2 : 0) : 1; for (let i = 0; i < n; i++) shot(m.x, m.y - (M.ship ? 0 : I.boss ? 26 : 8), m.k === 'krone' && m.ring ? i / n * 6.283 : a + (i - (n - 1) / 2) * .22, M.ship ? 190 : 125, { m, c: '#f07a30' }); m.ring = !m.ring; snd('fire2'); } }
       else { vx = ux * I.sp; vy = uy * I.sp; if (I.boss) { m.rush = (m.rush == null ? 3 : m.rush) - dt; if (m.rush < 0) { vx *= 4.5; vy *= 4.5; if (m.rush < -.7) m.rush = 2.4 + Math.random() * 2; } } }
-      if (I.boss && !m.half && m.hp < m.max * .5) { m.half = 1; for (let i = 0; i < 4; i++) { const a = i * 1.57, x = m.x + Math.cos(a) * 34, y = m.y + Math.sin(a) * 34; if (fly || !solid(x >> 4, y >> 4)) spawn(I.brut || 'garde', x, y, m.lv); } UI.toast((m.name || I.n) + ' ruft Verstärkung!', 'star'); }
+      if (I.boss && !m.half && m.hp < m.max * .5) { m.half = 1; for (let i = 0; i < 4; i++) { const a = i * 1.57, x = m.x + Math.cos(a) * 34, y = m.y + Math.sin(a) * 34; if (fly || !solid(x >> 4, y >> 4)) spawn(I.brut || (M.tempel != null ? 'steinmann' : 'garde'), x, y, m.lv, m.kg ? { kg: m.kg } : null); } UI.toast((m.name || I.n) + ' ruft Verstärkung!', 'star'); }
     } else { if ((m.t -= dt) <= 0) { m.t = 1.5 + Math.random() * 2; const a = Math.random() * 6.283, s = Math.random() < .5 ? 0 : I.sp * .35; m.wx = Math.cos(a) * s; m.wy = Math.sin(a) * s; } vx = m.wx || 0; vy = m.wy || 0; }
     m.vx = vx; m.vy = vy; if (move(m, dt, fly)) { m.t = 0; if (m.raid && !(m.side > 0)) { m.side = .7; m.sg = Math.random() < .5 ? 1 : -1; } } if (ich && d < (I.boss ? 26 : M.ship ? 16 : 13)) hurt(m); return true;
   }
   function steal(m) { M.mobs.splice(M.mobs.indexOf(m), 1); const L = Object.keys(G.res).filter(r => RES[r] && r !== 'wissen' && have(r) > 60), r = L[rnd(L.length)]; if (r) { G.res[r] *= .99; UI.toast(`Ein Räuber ist mit etwas ${RES[r].n} entkommen.`, r); } }
   function kill(m) {   // true: Beute ist hier schon vergeben
     if (!m.feind) return false; burst(m.x, m.y, m.k === 'kaefer' ? '#c25b3a' : '#f07a30', 14); snd('good'); const e = Math.max(0, Math.min(G.age, m.lv)), drop = (r, n, i = 0) => { n = Math.max(1, Math.round(n)); gain(r, n); float(m.x, m.y - 8 - i * 9, '+' + fmt(n), r); };
+    if (M.tempel != null && MOBINFO[m.k].boss) { Tempel.tot(m, drop); return true; }
     if (m.wd) { drop('fell', hitGain('fell') * 3 / D.spd); if (!M.mobs.some(x => x.wd === m.wd)) UI.toast('Geschafft! Die Räuber sind weg. Rede jetzt mit den Leuten.', 'star'); return true; }
-    if (m.camp) { drop('fell', hitGain('fell') * 4 / D.spd); if (!M.mobs.some(x => x.camp === m.camp)) { T_().camps[m.camp] = G.time + 1500; const f = EARTH.f.find(f => f.id === m.camp); f.on = 0; const L = Object.keys(MATS[e]).filter(r => G.seen[r]), l = { wissen: amount('wissen', 2, e), nahrung: amount('nahrung', 2, e) }; for (let i = 0; i < 2 && L.length; i++) { const r = L[rnd(L.length)]; l[r] = amount(r, 2.5, e); } let i = 0; for (const r in l) { gain(r, l[r]); float(f.x, f.y - 10 - i++ * 9, '+' + fmt(l[r]), r); } G.st.camp = (G.st.camp || 0) + 1; UI.toast('Das Räuberlager ist leer. Die Beute gehört dir!', 'star'); } return true; }
+    if (m.kg) { Koenig.tot(m, drop); return true; }
+    if (m.camp) { drop('fell', hitGain('fell') * 4 / D.spd); if (!M.mobs.some(x => x.camp === m.camp)) { T_().camps[m.camp] = G.time + 1500; const f = M.f.find(f => f.id === m.camp) || { x: m.x, y: m.y }; f.on = 0; Koenig.lager(f); const L = Object.keys(MATS[e]).filter(r => G.seen[r]), l = { wissen: amount('wissen', 2, e), nahrung: amount('nahrung', 2, e) }; for (let i = 0; i < 2 && L.length; i++) { const r = L[rnd(L.length)]; l[r] = amount(r, 2.5, e); } let i = 0; for (const r in l) { gain(r, l[r]); float(f.x, f.y - 10 - i++ * 9, '+' + fmt(l[r]), r); } G.st.camp = (G.st.camp || 0) + 1; UI.toast(M.welt ? 'Das Lager ist leer. Die Beute gehört dir!' : 'Das Räuberlager ist leer. Die Beute gehört dir!', 'star'); } if (M.welt && weltOf(M.id).task.kill) progress(M.id); return true; }
     if (m.raid || M.id === 'bunker') { drop('wissen', amount('wissen', .4, e)); return true; }
     if (M.ship) { drop('sonnenerz', amount('sonnenerz', MOBINFO[m.k].boss ? 3 : .3, e)); return true; }
     if (M.welt) { drop(M.res, hitGain(M.res) * 5 / D.spd); if (Math.random() < .3) drop('relikt', 1, 1); if (m.mini) { W(M.id).mini = 1; const n = 5 + M.lv; gain('relikt', n); float(m.x, m.y - 26, '+' + n, 'relikt'); gain('wissen', amount('wissen', 6, G.age)); burst(m.x, m.y - 10, '#ffd45c', 40); UI.toast((m.name || MOBINFO[m.k].n) + ' ist besiegt!', 'star'); if (weltOf(M.id).task.kill) progress(M.id); } else if (MOBINFO[m.k].boss) { if (weltOf(M.id).task.boss && m.boss) liberate(M.id); } else if (weltOf(M.id).task.kill) progress(M.id); return true; } return true;
@@ -190,12 +193,13 @@ const Gate = (() => {
   function down() { if (M.ship) { UI.toast('Dein Schiff ist schwer getroffen. Der Autopilot bringt dich heim.', 'rocket'); toBunker(); P.hp = maxHp(); return true; } if (M.welt) { UI.toast('Dein Team hat dich durch das Tor zurückgezogen.', 'home'); toBunker(true); P.hp = maxHp(); return true; } if (M.id === 'bunker') { P.hp = maxHp(); M.mobs = M.mobs.filter(m => m.ow); raid = null; toBunker(); UI.toast('Deine Leute haben die Angreifer zurückgedrängt.', 'home'); return true; } return false; }
 
   /* ---------- Benutzen ---------- */
-  const NEAR = { stor: 'Tor', harfe: 'Wählen', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager', wander: 'Reden' };
-  const hidden = f => f.t === 'schrein' ? !!G.opened[f.id] : f.t === 'camp' ? true : f.t === 'ruine' ? T_().ring > 1 : false;
+  const NEAR = { ...Tempel.WAS, stor: 'Tor', harfe: 'Wählen', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager', wander: 'Reden', burg: 'Ansehen' };
+  const hidden = f => Tempel.versteckt(f) ? true : f.t === 'schrein' ? !!G.opened[f.id] : f.t === 'camp' ? true : f.t === 'ruine' ? T_().ring > 1 : f.t === 'burg' ? (Koenig.hol(f.kg) || {}).st !== 0 : false;
   const label = f => NEAR[f.t];
   function use(f) {
-    if (!NEAR[f.t]) return false; if (dialing) return true;
-    if (f.t === 'wander') Wander.talk(f.g);
+    if (!NEAR[f.t]) return false; if (dialing) return true; if (Tempel.use(f)) return true;
+    if (f.t === 'burg') { if ((Koenig.hol(f.kg) || {}).st !== 1) { snd('door'); UI.open('koenig', f.kg); } }
+    else if (f.t === 'wander') Wander.talk(f.g);
     else if (f.t === 'stor') { if (M.welt) dial('bunker'); else UI.open('reich', 'tor'); }
     else if (f.t === 'harfe') { snd('gate'); UI.open('reich', 'tor'); }
     else if (f.t === 'npc') { if (!T_().met[f.race]) meet(f.race); else UI.open('reich', 'volk'); }
@@ -227,7 +231,7 @@ const Gate = (() => {
   }
 
   /* ---------- Takt ---------- */
-  function tick(dt) { if (Netz.leiter()) raids(dt); if (M === EARTH) camps(); if (Netz.an || !scene && !UI.talking()) checkQuest_(); if (raid && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid || m.ow); raid = null; } }
+  function tick(dt) { if (Netz.leiter()) raids(dt); if (M.weit) camps(); Koenig.tick(dt); Tempel.tick(dt); if (Netz.an || !scene && !UI.talking()) checkQuest_(); if (raid && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid || m.ow); raid = null; } }
   function update(dt) {
     shots(dt); const g = M.gate; if (g) { if (dialing) { dialing.t += dt * (D.spd > 1 ? 2 : 1); const t = dialing.t; const l = Math.min(6, t / .3 | 0); if (l > g.lit) snd('lamp'); g.lit = Math.max(g.lit, l); g.o = Math.max(g.o, Math.min(1, (t - 1.6) * 1.1)); if (t > 2.3) g.on = Math.min(1, (t - 2.3) * 1.1); if (t > 2.1 && !dialing.sn) { dialing.sn = 1; snd('gate'); } if (t > 3.6) { const id = dialing.id; dialing = null; go(id); return; } } else if (g.shut > 0) g.shut -= dt; else if (g.lit || g.o > 0) { g.on = Math.max(0, g.on - dt); g.o = Math.max(0, g.o - dt * .6); if (g.o <= 0) g.lit = 0; } }
     if (M.ship) { if (P.moving) P.a = turn(P.a, Math.atan2(P.vy || 0, P.vx || 1), dt * 7); if (!M.mobs.some(m => m.feind) && Netz.wirt() && !Netz.wartet()) { if ((winT += dt) > 1.6) { winT = -1e9; Netz.ev({ a: 'sieg' }, { k: M.nk }); sectorWon(); return; } } }
@@ -243,6 +247,8 @@ const Gate = (() => {
 
   // Kamera hebt sich zum Tor, solange es offen ist und du davor stehst
   const pan = () => M.gate && (dialing || M.gate.on > .3) && Math.abs(P.x - M.gx * 16 - 8) < 90 && P.y - M.gy * 16 < 110 && P.y > M.gy * 16 - 20 ? 46 : 0;
-  return { heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, raidNow: () => { T_().raidT = 0; } };
+  // Begleiter auf der Heimatwelt, wenn es gegen einen Koenig geht
+  const gefolge = L => { if (M.home) mates = L.map((c, i) => ({ c, x: P.x + (i % 2 ? 14 : -14), y: P.y + 10 + i * 4, cd: 1, fr: 0, d: 0 })); };
+  return { gefolge, eigene, heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, raidNow: () => { T_().raidT = 0; } };
 })();
 window.Gate = Gate;

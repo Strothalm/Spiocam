@@ -19,7 +19,7 @@ const Wege = (() => {
       // Dijkstra mit Faechern. Zustand = Kachel und Richtung, damit Knicke etwas kosten
       const best = new Map(), von = new Map(), F = [[s * 4 + 2]]; best.set(s * 4 + 2, 0); let ziel = -1, zk = 1e9;
       for (let c = 0; c < F.length && c < zk; c++) for (let i = 0; F[c] && i < F[c].length; i++) {
-        const q = F[c][i], k = q >> 2, r = q & 3; if (best.get(q) !== c) continue;
+        const q = F[c][i], k = Math.floor(q / 4), r = q % 4; if (best.get(q) !== c) continue;
         if (dist.has(k)) { const e = c + dist.get(k) * 4; if (e < zk) { zk = e; ziel = q; } continue; }
         for (let d = 0; d < 4; d++) {
           if ((d ^ 1) === r && k !== s) continue; const n = k + D4[d], x = n % W, y = n / W | 0; if (x < 1 || y < 1 || x > W - 2 || y > m.h - 2 || Math.hypot(x - T.x, y - T.y) > R + 5 || !frei(n)) continue;
@@ -27,7 +27,7 @@ const Wege = (() => {
           const w = n * 4 + d; if (e < (best.has(w) ? best.get(w) : 1e9)) { best.set(w, e); von.set(w, q); (F[e] = F[e] || []).push(w); }
         }
       }
-      if (ziel < 0) { tuer.delete(s); continue; } let d = dist.get(ziel >> 2); for (let q = von.get(ziel); q !== undefined; q = von.get(q)) nimm(q >> 2, ++d);
+      if (ziel < 0) { tuer.delete(s); continue; } let d = dist.get(Math.floor(ziel / 4)); for (let q = von.get(ziel); q !== undefined; q = von.get(q)) nimm(Math.floor(q / 4), ++d);
     }
     return z;
   }

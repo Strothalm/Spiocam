@@ -151,3 +151,15 @@ label{display:grid;gap:6px}
 @media(max-width:560px){.codebox.zeile{grid-template-columns:1fr;text-align:center;justify-items:center}}
 #ui .mitte,#start .mitte{justify-content:center}
 #ui:has(#hud[hidden]) #chat{display:none}
+
+/* Nachschlagen, Schritte zum Ziel, Hinweis an der Maus */
+.lxs{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:-14px;z-index:2;background:var(--pap);padding:6px 0}.lxs input{flex:1 1 220px;font-size:21px}
+#lxl{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.lxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.lxk{display:flex;align-items:center;gap:8px;text-align:left;padding:6px 10px}
+.lxauf h4,.weg h4{margin:8px 0 2px;font-weight:400;font-size:1.08em;color:#8e2415}.lz{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-top:2px dotted #8b5a3055}.lz>span{flex:1 1 220px}.lz .cost{flex:0 1 auto}
+.weg ol{margin:0;padding:0;list-style:none;counter-reset:w;display:grid;gap:4px}.weg li{counter-increment:w;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 8px;background:#8b5a301a}.weg li:before{content:counter(w);flex:none;width:26px;height:26px;display:grid;place-items:center;background:#8b5a30;color:#fff0cf}.weg li>span{flex:1 1 200px}.weg li.jetzt{background:#e8a03c3d;box-shadow:0 0 0 2px #c8641e}.weg li.jetzt:before{background:#c4452a}
+.wie{display:block;font-size:.86em;opacity:.92;color:#ffe3a6}
+#tip{position:absolute;z-index:60;pointer-events:none;display:grid;gap:2px;max-width:290px;padding:9px 13px;background:#fbe6b8;color:var(--ink);box-shadow:0 0 0 2px #2a130a,0 0 0 5px #a86a34,0 8px 18px #0007;font-size:17px}#tip[hidden]{display:none}#tip b{display:flex;align-items:center;gap:7px;font-weight:400;font-size:1.15em}#tip strong{font-weight:400}
+.cost [data-n]{cursor:help}
+#lexb{position:absolute;top:calc(142px + var(--t));right:calc(8px + var(--r));width:48px;padding:0;background:var(--w1) var(--wood)}#lexb .ic{margin:0}#ui.w1 #lexb{top:calc(196px + var(--t))}#ui.w2 #lexb{top:calc(252px + var(--t))}
+#mit,#ui.w1 #mit{right:calc(62px + var(--r))}#mit{top:calc(142px + var(--t))}#ui.w2 #place{right:calc(62px + var(--r))}
+#dev{top:calc(200px + var(--t))!important}#ui.w1 #dev{top:calc(254px + var(--t))!important}#ui.w2 #dev{top:calc(364px + var(--t))!important}

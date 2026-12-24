@@ -12,14 +12,15 @@ const Netz = (() => {
 
   /* ---------- Was wie abgeglichen wird (Pfade mit / getrennt, #12 ist das Element mit der Kennung 12) ---------- */
   const EIGEN = new Set(['name', 'hair', 'px', 'py', 'tu', 'last', 'mute', 'lk', 'slot', 'play', 'addons', 'nid', 'quiet', 'lost', 'gt/sqN', 'gt/films', 'gt/told', 'sea/told', 'sea/warn']);
-  const KEYED = /^(b|cit|towns|req|gt\/sq|wd\/L|wd\/L\/#[^/]+\/p)$/, PLATZ = /^sea\/d(\/\d)?$/, PLUS = /^(res\/.+|st\/(rune|chest|kill|camp)|sea\/(d\/\d\/\d|ok)|gt\/(w\/[^/]+\/kill|rel\/.+|rndFree)|wd\/[jz]|reqs|sats)$/;
+  const KEYED = /^(b|cit|towns|req|gt\/sq|wd\/L|wd\/L\/#[^/]+\/p)$/, PLATZ = /^sea\/d(\/\d)?$/, PLUS = /^(res\/.+|st\/(rune|chest|kill|camp)|sea\/(d\/\d\/\d|ok)|gt\/(w\/[^/]+\/kill|rel\/.+|rndFree)|kg\/[^/]+\/[rn]|st\/kg|wd\/[jz]|reqs|sats)$/;
   const FLUECHTIG = /^wd\/L\/#[^/]+\/p\/#[^/]+\/(x|y|d|fr|mv)$/, LEITER = /^(citT|reqT|gt\/raidT|wd\/t|gt\/sq\/#[^/]+\/(p|trav)|cit\/#[^/]+\/xp)$/;
+  const KT = /^kt\/[^/]+\/[^/]+$/, oder = (a, b) => { if (!a || a.length !== b.length) return b; let r = ''; for (let i = 0; i < b.length; i++) r += a[i] === '1' || b[i] === '1' ? '1' : '0'; return r; };
   const nicht = p => EIGEN.has(p) || p.length > 8 && p[0] === 'w' && FLUECHTIG.test(p) || (p === 'time' ? !ichLeiter() || !langsam : ichLeiter() && !langsam && LEITER.test(p));
   function diff(a, b, pf, o) {
     for (const k in b) {
       const p = pf + k, y = b[k], x = a[k]; if (y === undefined || y === x || nicht(p)) continue;
       if (typeof y !== 'object' || y === null) {
-        if (typeof y === 'number' && PLUS.test(p)) { const d = y - (x || 0); if (Math.abs(d) > 1e-9) { o.push(['+', p, d]); a[k] = y; } } else if (p === 'ex') { o.push(['|', p, y]); a[k] = y; } else if (y !== y || y === null && x === undefined) continue; else { o.push(['=', p, y]); a[k] = y; }
+        if (typeof y === 'number' && PLUS.test(p)) { const d = y - (x || 0); if (Math.abs(d) > 1e-9) { o.push(['+', p, d]); a[k] = y; } } else if (KT.test(p) && x && x.length === y.length) { o.push(['|', p, y]); a[k] = y; } else if (y !== y || y === null && x === undefined) continue; else { o.push(['=', p, y]); a[k] = y; }
       } else if (KEYED.test(p) && Array.isArray(x)) {
         const alt = new Map(x.map(e => [e.id, e])); for (const e of y) { const v = alt.get(e.id), q = p + '/#' + e.id; if (v) { alt.delete(e.id); diff(v, e, q + '/', o); } else { const n = klon(e); o.push(['=', q, n]); x.push(klon(n)); } } if (alt.size) { for (const i of alt.keys()) o.push(['-', p + '/#' + i]); a[k] = x.filter(e => !alt.has(e.id)); }
       } else if (x === undefined || x === null || typeof x !== 'object' || Array.isArray(y) && !(PLATZ.test(p) && y.length >= x.length)) { const s = JSON.stringify(y); if (s !== JSON.stringify(x)) { o.push(['=', p, JSON.parse(s)]); a[k] = JSON.parse(s); } } else diff(x, y, p + '/', o);
@@ -46,7 +47,10 @@ const Netz = (() => {
     for (const [p, v] of m.o) {
       const del = v === undefined;
       if (!del && typeof v === 'number' && PLUS.test(p)) { const alt = hol(srv, p) || 0; setz(srv, p, v); const k = v - alt - (u && u.d.get(p) || 0); if (Math.abs(k) > 1e-9) { setz(G, p, (hol(G, p) || 0) + k); setz(base, p, (hol(base, p) || 0) + k); if (!mein) neu.add(p); } continue; }
-      setz(srv, p, klon(v), del); if (p === 'ex') { const e = [...v]; for (let i = 0; i < e.length; i++) if (G.ex[i] === '1') e[i] = '1'; if (!mein) { G.ex = e.join(''); base.ex = v; } continue; } if (mein) continue;
+      setz(srv, p, klon(v), del); if (/^kt/.test(p) && !del) {   // entdecktes Land vereinen, nie ueberschreiben
+        if (KT.test(p)) { const w = p.split('/')[1]; if (!G.kt[w]) G.kt[w] = {}; if (!base.kt) base.kt = {}; if (!base.kt[w]) base.kt[w] = {}; if (!mein) { setz(G, p, oder(hol(G, p), v)); setz(base, p, v); ktRev++; } continue; }
+        if (!mein) { const W = p === 'kt' ? v : { [p.split('/')[1]]: v }; if (!base.kt) base.kt = {}; for (const w in W) { const g = G.kt[w] || (G.kt[w] = {}); for (const k in W[w]) g[k] = oder(g[k], W[w][k]); base.kt[w] = klon(W[w]); } ktRev++; } continue;
+      } if (mein) continue;
       if (p === 'time') { base.time = v; if (Math.abs(G.time - v) > .6) G.time = v; continue; } if ([...unterwegs.values()].some(q => q.p.has(p))) continue;
       const g = hol(G, p), b = hol(base, p), lokal = !del && typeof v !== 'object' && g !== undefined && typeof g !== 'object' && g !== b; setz(base, p, klon(v), del); if (!lokal) setz(G, p, klon(v), del); neu.add(p);
     }
@@ -54,7 +58,7 @@ const Netz = (() => {
   // Nach fremden Aenderungen: Karte, Werte und Geschichte nachziehen
   function nachher() {
     if (!neu.size || !spielt) return; const L = [...neu]; neu = new Set(); const hat = r => L.some(p => r.test(p)); window.WORKSHOP_STYLE = G.line.hand;
-    if (hat(/^towns|^b\/#[^/]+(\/(x|y|t|c|m))?$/)) { if (P.haus && !G.b.includes(P.haus)) stop(); rebuild(); if (build) { build.T = G.towns.find(t => t.id === build.T.id) || G.towns[0]; if (build.move && !G.b.includes(build.move)) { build = null; UI.buildBar(); } } if (hits(P.x, P.y)) unstick(); if (P.in && !G.b.includes(P.in)) P.in = null; }
+    if (hat(/^towns|^kg(\/[^/]+\/st)?$|^b\/#[^/]+(\/(x|y|t|c|m))?$/)) { if (P.haus && !G.b.includes(P.haus)) stop(); rebuild(); if (build) { build.T = G.towns.find(t => t.id === build.T.id) || G.towns[0]; if (build.move && !G.b.includes(build.move)) { build = null; UI.buildBar(); } } if (hits(P.x, P.y)) unstick(); if (P.in && !G.b.includes(P.in)) P.in = null; }
     if (hat(/^(b|line|tech|gt\/(rooms|relics|rel)|sats|wd\/z)/)) recalc();
     if (ichLeiter() && hat(/^b\/#/)) doppelt();
     for (const l in G.line) if (L.includes('line/' + l)) UI.toast(LINES[l].n + ': ' + LINES[l].st[Math.max(0, G.line[l])], LINES[l].i);
@@ -70,7 +74,7 @@ const Netz = (() => {
   }
 
   /* ---------- Karten: wer ist wo? ---------- */
-  const karteVon = m => m === EARTH ? 'erde' : m.id === 'bunker' ? 'bunker' : m.sector ? 'raum.' + m.sector : m.depth ? `hoehle.${P.cave ? P.cave.id : 0}.${m.depth}` : m.welt ? m.id : 'ziel.' + m.kind;
+  const karteVon = m => m === EARTH ? 'erde' : m.id === 'bunker' ? 'bunker' : m.tempel != null ? 'tempel.' + m.tempel : m.sector ? 'raum.' + m.sector : m.depth ? `hoehle.${P.cave ? P.cave.id : 0}.${m.depth}` : m.welt ? m.id : 'ziel.' + m.kind;
   const ort = i => i === id ? M && M.nk : (leute.get(i) || {}).k, da = k => [...leute.values()].filter(q => q.k === k), hier = () => an && spielt && M ? da(M.nk).filter(q => q.id !== id && q.x != null) : [];
   const wirtVon = k => { const l = da(k); return l.length ? l.reduce((a, b) => a.e < b.e ? a : b).id : 0; }, wirt = () => !an || !!M && wirtVon(M.nk) === id, wartet = () => !!wartK;
   function betrete(m) { if (!an) return; m.nk = karteVon(m); m.mobs = m.mobs.filter(x => !x.ow); if (!spielt) return; wartK = m.nk; fernT = 0; los({ t: 'karte', k: m.nk }); }
@@ -80,7 +84,7 @@ const Netz = (() => {
     for (const q of leute.values()) if (q.id !== id && q.k === M.nk && (!alt.has(q.id) || alt.get(q.id) && altK.get(q.id) !== q.k)) { if (wirtVon(M.nk) === id && M !== EARTH) ev({ a: 'stand', k: M.nk, n: knoten(), c: M.f.filter(f => f.open).map(f => [f.x, f.y]) }, { an: q.id }); posT = mobT = 0; allesT = 0; }
     altK.clear(); for (const q of leute.values()) altK.set(q.id, q.k); const w = wirtVon(M.nk); for (const m of M.mobs) if (m.ow && ort(m.ow) !== M.nk) m.ow = w === id ? 0 : w;
   }
-  const altK = new Map(), knoten = () => { const o = []; for (let i = 0; i < M.o.length; i++) { const n = M.o[i]; if (n && n.dead > G.time) o.push([i, Math.min(1e15, Math.round(n.dead))]); } return o; };
+  const altK = new Map(), knoten = () => { const o = [], t = Math.max(0, G.time); if (M.weit) { for (const [i, d] of M.weit.tote) if (d > t) o.push([i, Math.min(1e15, Math.round(d))]); } else for (let i = 0; i < M.o.length; i++) { const n = M.o[i]; if (n && n.dead > t) o.push([i, Math.min(1e15, Math.round(n.dead))]); } return o; };
 
   /* ---------- Bewegung, Tiere und Gegner ---------- */
   let posT = 0, fernT = 0, mobT = 0, allesT = 0; const r1 = v => Math.round(v * 10) / 10;
@@ -93,14 +97,14 @@ const Netz = (() => {
     if (fernT < 0) { fernT = 1.5; los({ t: 'pos', d: lage() }); uebergabe(q); }
   }
   const lage = () => ({ k: M.nk, x: r1(P.x), y: r1(P.y), d: P.dir, mv: P.moving ? 1 : 0, s: P.swing > .06 ? 1 : 0, ...(M.ship ? { sh: M.ship, a: r1(P.a || 0) } : {}) });
-  const mobAls = m => { if (!m.nr) m.nr = id + '.' + ++lauf; const o = [m.nr, m.k, r1(m.x), r1(m.y), Math.round(m.hp / m.max * 1000) / 1000, m.lv, (m.feind ? 1 : 0) | (m.boss ? 2 : 0) | (m.angry ? 4 : 0) | (m.raid ? 8 : 0) | (m.mini ? 16 : 0), Math.round(m.max * 100) / 100]; if (m.name || m.camp || m.wd) o.push(m.name || 0, m.camp || 0, m.wd || 0); return o; };
+  const mobAls = m => { if (!m.nr) m.nr = id + '.' + ++lauf; const o = [m.nr, m.k, r1(m.x), r1(m.y), Math.round(m.hp / m.max * 1000) / 1000, m.lv, (m.feind ? 1 : 0) | (m.boss ? 2 : 0) | (m.angry ? 4 : 0) | (m.raid ? 8 : 0) | (m.mini ? 16 : 0), Math.round(m.max * 100) / 100]; if (m.name || m.camp || m.wd || m.kg) o.push(m.name || 0, m.camp || 0, m.wd || 0, m.kg || 0); return o; };
   function posVon(q, d) {
     if (d.k !== q.k) return; if (q.x == null) { q.x = d.x; q.y = d.y; } q.zx = d.x; q.zy = d.y; q.dir = d.d; q.mv = d.mv; if (d.s && !(q.swing > 0)) q.swing = .34; q.ship = d.sh; q.a = d.a; if (M.nk !== d.k || !d.m || wartK) return; const t = performance.now(), L = new Map(M.mobs.filter(m => m.nr).map(m => [m.nr, m]));
-    for (const e of d.m) { let m = L.get(e[0]); if (m && !m.ow) continue; if (!MOBINFO[e[1]]) continue; if (!m) { m = mkMob(e[1], e[2], e[3], e[5]); m.nr = e[0]; M.mobs.push(m); } m.ow = q.id; m.ts = t; m.zx = e[2]; m.zy = e[3]; m.max = e[7]; m.hp = e[4] * e[7]; const f = e[6]; if (f & 1) m.feind = 1; if (f & 2) m.boss = 1; m.angry = f & 4 ? 1 : 0; if (f & 8) m.raid = 1; if (f & 16) m.mini = 1; if (e[8]) m.name = e[8]; if (e[9]) m.camp = e[9]; if (e[10]) m.wd = e[10]; }
+    for (const e of d.m) { let m = L.get(e[0]); if (m && !m.ow) continue; if (!MOBINFO[e[1]]) continue; if (!m) { m = mkMob(e[1], e[2], e[3], e[5]); m.nr = e[0]; M.mobs.push(m); } m.ow = q.id; m.ts = t; m.zx = e[2]; m.zy = e[3]; m.max = e[7]; m.hp = e[4] * e[7]; const f = e[6]; if (f & 1) m.feind = 1; if (f & 2) m.boss = 1; m.angry = f & 4 ? 1 : 0; if (f & 8) m.raid = 1; if (f & 16) m.mini = 1; if (e[8]) m.name = e[8]; if (e[9]) m.camp = e[9]; if (e[10]) m.wd = e[10]; if (e[11]) m.kg = e[11]; }
   }
   // Gegner folgen dem, der naeher dran ist. Laeuft ihr Besitzer weg, bekommt sie der andere.
   function ziel(m) { let z = P, d = Math.hypot(P.x - m.x, P.y - m.y); if (an) for (const q of hier()) { const e = Math.hypot(q.x - m.x, q.y - m.y); if (e < d) { d = e; z = q; } } return z; }
-  function uebergabe(q) { if (M !== EARTH) return; for (const p of q) { const l = M.mobs.filter(m => !m.ow && m.feind && Math.hypot(m.x - P.x, m.y - P.y) > 380 && Math.hypot(m.x - p.x, m.y - p.y) < 300); if (l.length) { ev({ a: 'gib', m: l.map(mobAls) }, { an: p.id }); for (const m of l) { m.ow = p.id; m.ts = performance.now(); m.zx = m.x; m.zy = m.y; } } } }
+  function uebergabe(q) { if (!M.home) return; for (const p of q) { const l = M.mobs.filter(m => !m.ow && m.feind && Math.hypot(m.x - P.x, m.y - P.y) > 380 && Math.hypot(m.x - p.x, m.y - p.y) < 300); if (l.length) { ev({ a: 'gib', m: l.map(mobAls) }, { an: p.id }); for (const m of l) { m.ow = p.id; m.ts = performance.now(); m.zx = m.x; m.zy = m.y; } } } }
   function geist(m, dt) {   // Abbild eines Gegners, den ein anderer fuehrt
     const I = MOBINFO[m.k], dx = m.zx - m.x, dy = m.zy - m.y, d = Math.hypot(dx, dy), s = d > 120 ? 1 : Math.min(1, dt * 9); m.hurt -= dt; m.fl = (m.fl || 0) - dt; m.an = (m.an || 0) + dt; m.vx = dx * 7; m.vy = dy * 7; if (Math.abs(dx) > 1) m.flip = dx < 0; m.x += dx * s; m.y += dy * s;
     if (I.dmg && Math.hypot(P.x - m.x, P.y - m.y) < (I.boss ? 26 : M.ship ? 16 : 13)) hurt(m);
@@ -112,12 +116,12 @@ const Netz = (() => {
     dop: () => UI.toast('Zwei haben zugleich auf denselben Fleck gebaut. Das ältere Haus bleibt, das Material für das andere kommt zurück.', 'build'),
     tr: (d) => { const m = M.mobs.find(m => m.nr === d.nr && !m.ow); if (!m || !(d.d > 0)) return; m.hp -= d.d; m.hurt = m.boss || MOBINFO[m.k].boss ? 0 : .15; m.fl = .12; m.angry = 1; if (d.vx || d.vy) { m.vx = d.vx; m.vy = d.vy; } if (m.hp <= 0) killMob(m); },
     tot: (d) => { const m = M.mobs.find(m => m.nr === d.nr); if (!m) return; M.mobs.splice(M.mobs.indexOf(m), 1); burst(m.x, m.y, '#e8604c', 12); if (P.hunt === m && MOBINFO[m.k].boss) P.hunt = null; },
-    gib: (d, q) => { if (M !== EARTH) return; for (const e of d.m) { let m = M.mobs.find(m => m.nr === e[0]); if (!m) { posVon(q, { ...q, k: q.k, x: q.zx, y: q.zy, m: [e] }); m = M.mobs.find(m => m.nr === e[0]); } if (m) m.ow = 0; } },
-    kn: (d) => { const m = d.k === 'erde' ? EARTH : M.nk === d.k ? M : null, n = m && m.o[d.i]; if (n && n.k !== 'block') { n.dead = d.d; n.hp = 0; if (m === M) burst((d.i % m.w) * 16 + 8, (d.i / m.w | 0) * 16 + 8, RES[n.res] ? RES[n.res].c[1] : '#d9c39a', 6); } },
+    gib: (d, q) => { if (!M.home) return; for (const e of d.m) { let m = M.mobs.find(m => m.nr === e[0]); if (!m) { posVon(q, { ...q, k: q.k, x: q.zx, y: q.zy, m: [e] }); m = M.mobs.find(m => m.nr === e[0]); } if (m) m.ow = 0; } },
+    kn: (d) => { const m = d.k === 'erde' ? EARTH : M.nk === d.k ? M : null, n = m && oB(m, d.i); if (m) stirbt(m, d.i, d.d); if (n && n.k !== 'block') { n.dead = d.d; n.hp = 0; if (m === M) burst((d.i % m.w) * 16 + 8, (d.i / m.w | 0) * 16 + 8, RES[n.res] ? RES[n.res].c[1] : '#d9c39a', 6); } },
     ki: (d) => { const f = M.f.find(f => f.t === 'chest' && Math.abs(f.x - d.x) < 2 && Math.abs(f.y - d.y) < 2); if (f) f.open = true; },
     sch: (d) => { (M.shots || (M.shots = [])).push({ x: d.x, y: d.y, vx: Math.cos(d.w) * d.sp, vy: Math.sin(d.w) * d.sp, t: 1.6, geist: 1, own: d.f ? 0 : 1, d: 0, c: d.c, m: d.f && MOBINFO[d.f[0]] ? { k: d.f[0], lv: d.f[1] } : null }); if (Math.hypot(d.x - P.x, d.y - P.y) < 220) snd(d.f ? 'fire2' : 'fire'); },
-    stand: (d) => { if (M.nk !== d.k) return; for (const [i, t] of d.n) if (M.o[i]) { M.o[i].dead = t; M.o[i].hp = 0; } for (const [x, y] of d.c) HOERT.ki({ x, y }); },
-    raid: (d) => { const T = G.towns.find(t => t.id === d.T) || G.towns[0]; Gate.ueberfall(d.gate, T, d.n); }, sieg: () => { if (M.ship) Gate.heimflug(); },
+    stand: (d) => { if (M.nk !== d.k) return; if (M.weit) M.weit.merke(d.n); else for (const [i, t] of d.n) if (M.o[i]) { M.o[i].dead = t; M.o[i].hp = 0; } for (const [x, y] of d.c) HOERT.ki({ x, y }); },
+    raid: (d) => { const T = G.towns.find(t => t.id === d.T) || G.towns[0]; Gate.ueberfall(d.gate, T, d.n); }, sieg: () => { if (M.ship) Gate.heimflug(); }, kg: d => Koenig.gefallen(d.id, d.n | 0),
   };
 
   /* ---------- Verbindung ---------- */
@@ -152,9 +156,9 @@ const Netz = (() => {
   function zuschauer(k) { const l = [...seher].filter(([i, z]) => z.k === k && (i === id || leute.has(i))); return { n: Math.max(1, l.length), v: l.filter(([, z]) => z.v).length }; }
 
   /* ---------- Welt betreten ---------- */
-  const persoenlich = () => ({ name: G.name, hair: G.hair, px: Math.round(M === EARTH ? P.x : G.px || 0), py: Math.round(M === EARTH ? P.y : G.py || 0), tu: G.tu, lk: G.lk, play: Math.round(G.play || 0), told: G.gt.told, films: G.gt.films, st: G.sea.told });
+  const persoenlich = () => ({ name: G.name, hair: G.hair, px: Math.round(M === EARTH ? P.x : G.px || 0), py: Math.round(M === EARTH ? P.y : G.py || 0), tu: G.tu, lk: G.lk, play: Math.round(G.play || 0), told: G.gt.told, films: G.gt.films, st: G.sea.told, wv: 1 });
   function sichere() { if (G && spielt) eigen = klon(persoenlich()); }
-  function mische(w) { const e = eigen || {}; for (const k of ['tu', 'lk', 'px', 'py', 'play', 'quiet', 'lost']) delete w[k]; Object.assign(w, { name: e.name || 'Funke', hair: e.hair || 0, px: e.px || 0, py: e.py || 0, play: e.play || 0 }); if (e.tu) w.tu = e.tu; if (e.lk != null) w.lk = e.lk; w.nid = 5e5 + id * 1e5; w.req = (w.req || []).map((q, i) => q.id ? q : { ...q, id: i + 1 }); if (w.gt) { w.gt.told = e.told == null ? w.gt.q : e.told; w.gt.films = e.films || {}; w.gt.sqN = id * 1000; } if (w.sea) { w.sea.told = e.st || 0; delete w.sea.warn; } w.last = Date.now() - (leiter === id ? weg * 1000 : 0); return w; }
+  function mische(w) { let e = eigen || {}; if (w.wv && !e.wv && e.px) e = { ...e, px: e.px + OFF * 16, py: e.py + OFF * 16 }; for (const k of ['tu', 'lk', 'px', 'py', 'play', 'quiet', 'lost']) delete w[k]; Object.assign(w, { name: e.name || 'Funke', hair: e.hair || 0, px: e.px || 0, py: e.py || 0, play: e.play || 0 }); if (e.tu) w.tu = e.tu; if (e.lk != null) w.lk = e.lk; w.nid = 5e5 + id * 1e5; w.req = (w.req || []).map((q, i) => q.id ? q : { ...q, id: i + 1 }); if (w.gt) { w.gt.told = e.told == null ? w.gt.q : e.told; w.gt.films = e.films || {}; w.gt.sqN = id * 1000; } if (w.sea) { w.sea.told = e.st || 0; delete w.sea.warn; } w.last = Date.now() - (leiter === id ? weg * 1000 : 0); return w; }
   function lade(wieder, film) {   // Welt vom Server oeffnen
     unterwegs.clear(); neu.clear(); M = null; srv = klon(welt); base = klon(welt); const g = mische(klon(welt)); welt = null; spielt = false; UI.begin(g, false); mitspielen(); if (!wieder && !film) UI.toast(tr('Willkommen in {S}').replace('{S}', G.town), 'home');
   }
@@ -170,7 +174,7 @@ const Netz = (() => {
   function wo(q) { const k = q.k || 'erde'; if (k === 'erde') { const T = q.x != null && G.towns.filter(t => t.m === 'erde').sort((a, b) => Math.hypot(a.x * 16 - q.x, a.y * 16 - q.y) - Math.hypot(b.x * 16 - q.x, b.y * 16 - q.y))[0]; return T && Math.hypot(T.x * 16 - q.x, T.y * 16 - q.y) < 500 ? T.n : tr('Unterwegs'); } if (k === 'bunker') return tr('Torbunker'); const [a, b, c] = k.split('.'); return a === 'hoehle' ? tr('Höhle') + ' ' + c : a === 'raum' ? tr((SECTORS.find(s => s.id === b) || {}).n || 'Weltraum') : a === 'ziel' ? tr(DEST[b] ? DEST[b].n : b) : tr(weltOf(k).n); }
   function zu_(i) {   // zu einem Mitspieler springen
     const q = leute.get(i); if (!q || q.x == null) return UI.toast('Gerade unterwegs. Versuch es gleich noch mal.'); UI.close(); const k = q.k, x = q.zx, y = q.zy + 6, [a, b, c] = k.split('.'); if (k === M.nk && !M.ship) { P.x = x; P.y = y; stop(); unstick(); cam.x = x; cam.y = y; View.fade(); return; } if (M.ship) return UI.toast('Erst musst du wieder landen.');
-    if (k === 'erde') enter(EARTH, x, y); else if (k === 'bunker') { Gate.toBunker(); } else if (a === 'hoehle') { const f = EARTH.f.find(f => f.t === 'cave' && String(f.id) === b); if (!f) return; P.cave = f; toCave(+c); if (M.nk === k) { P.x = x; P.y = y; unstick(); } } else if (a === 'raum') return UI.toast('Dorthin kommst du nur mit dem Schiff.'); else enter(a === 'ziel' ? genPlanet(G.seed, b) : Gate.mapOf(k), x, y);
+    if (k === 'erde') enter(EARTH, x, y); else if (k === 'bunker') { Gate.toBunker(); } else if (a === 'hoehle') { const f = hoehleVon(+b); if (!f) return; P.cave = f; toCave(+c); if (M.nk === k) { P.x = x; P.y = y; unstick(); } } else if (a === 'raum') return UI.toast('Dorthin kommst du nur mit dem Schiff.'); else enter(a === 'ziel' ? genPlanet(G.seed, b) : Gate.mapOf(k), x, y);
   }
   if (an) {
     setInterval(abgleich, 350); setInterval(() => { if (spielt && !getrennt) los({ t: 'ich', d: persoenlich() }); }, 8000);
