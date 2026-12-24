@@ -5,8 +5,9 @@ const Nature = (() => {
   const { C, RAMP: Q, lev, hash, rnd, noise, Buf, mixc, dark } = Art, T = 32, CH = 8, CP = CH * T;
   const PATH = 13;
   // Hoehenordnung fuer Kanten
-  const HGT = [0, 0, 2, 4, 4, 3, 4, 1, 1, 1, 1, 1, -1, 1.5, 1, 1, 1, 1, 1, 1, 2, 0, 3, -1, 2.5, 2.2, 1.6, 1.6, 1.6, 1.6];
+  const HGT = [0, 0, 2, 4, 4, 3, 4, 1, 1, 1, 1, 1, -1, 1.5, 1, 1, 1, 1, 1, 1, 2, 0, 3, -1, 2.5, 2.2, 1.6, 1.6, 1.6, 1.6,  3, 2.4, 3.6, 3.8, 3.1, 2.1, 3.3, 2.6, 3.2, 0];   // ab 30: Boeden der Torwelten, 39 schwarzes Wasser
   const LAVA = [Q.red[1], Q.red[2], Q.fallO[3], Q.gold[3], Q.gold[4]], RUST = [Q.brick[1], Q.brick[2], Q.dirt[4], Q.tile[3], Q.tile[4]];
+  const PILZ = ['2a1826', '4a2a3c', '6c3f54', '8e586c', 'b07c88', 'd8b0a0'].map(h => C(h)), BLUETE = ['4a3a20', '7a5a3a', 'a8745a', 'd09a86', 'ecc0ac', 'fff0dc'].map(h => C(h)), KORALL = ['5a2418', '8c4430', 'c0704c', 'e09a70', 'f4c498', 'ffe8c8'].map(h => C(h)), HEIDE = ['1e1c16', '37321f', '544a2a', '756338', '9a8248', 'c8ac62'].map(h => C(h)), STERN = ['0e0a1c', '1c1430', '2e2046', '46305e', '644a7c', '9478a4'].map(h => C(h)), TINTE = ['06080e', '0c121c', '14202c', '20343e', '345056', '6a8a86'].map(h => C(h));
   const BRONZE = C('ba7424');
   const GRASS = [Q.grassS, Q.grassU, Q.grassH, Q.grassW];
   const TRITT = ['4a2a18', '6b4022', '8a5a30', 'a87440', 'c08c52', 'd6a86a'].map(h => C(h));
@@ -41,6 +42,17 @@ const Nature = (() => {
       case 27: { const a = (x % 32 + 32) % 32, b = (y % 32 + 32) % 32, h = hash(x >> 5, y >> 5, 5); return a < 2 || b < 2 ? (noise(x * .05, y * .05) > .52 ? lev(LAVA, .4 + f * .5, x, y, .5) : Q.dark[0]) : lev(Q.dark, .34 + h * .16 + (f - .5) * .3 + (a === 2 || b === 2 ? .25 : 0), x, y, .3); }
       case 28: { const u = x + y & 63, v = x - y & 63; return u < 1 || v < 1 ? BRONZE : lev(Q.marble, .62 + n * .2 + (u < 32 === v < 32 ? .1 : 0) + (u === 1 || v === 1 ? .15 : 0), x, y, .3); }
       case 29: { const r = Math.floor(y / 11), b = (y % 11 + 11) % 11, h = hash(r, 1, 5), e = ((x + h * 60 | 0) % 58 + 58) % 58; return lev(Q.wood, b === 0 || e === 0 ? .1 : (b === 1 ? .7 : .42) + h * .14 + (noise(x * .05, y * .8) - .5) * .3, x, y, .3); }
+      // Boeden der Torwelten: 30 Pilzerde, 31 Salz, 32 Bluetenwiese, 33 Herbstlaub, 34 Kristallgrund, 35 Korallensand, 36 Heide, 37 Metall, 38 Sternenstaub, 39 schwarzes Wasser
+      case 30: return lev(PILZ, .2 + n * .4 + (f - .5) * .3 + (sp > .985 ? .4 : 0), x, y, .3);
+      case 31: { const c = Math.abs(noise(x * .045, y * .06) - .5) < .012 || Math.abs(noise(x * .06 + 50, y * .045) - .5) < .012; return lev(Q.marble, c ? .34 : .74 + n * .22 + (f - .5) * .1, x, y, .3); }
+      case 32: return lev(BLUETE, .3 + n * .36 + (f - .5) * .2 + (sp > .96 ? .3 : 0), x, y, .25);
+      case 33: return lev(sp > .7 ? Q.fallG : Q.fallO, .24 + n * .4 + (f - .5) * .3 + (sp > .97 ? .26 : 0), x, y, .3);
+      case 34: { const u = Math.abs(noise(x * .07 + 20, y * .07) - .5); return lev(Q.exo, .1 + n * .34 + (u < .02 ? .34 : 0) + (sp > .992 ? .5 : 0), x, y, .3); }
+      case 35: return lev(KORALL, .4 + n * .3 + Math.sin(y * .4 + noise(x * .05, y * .05) * 12) * .06 + (sp > .985 ? -.25 : 0), x, y, .4);
+      case 36: return lev(sp > .82 ? Q.purple : HEIDE, .22 + n * .36 + (f - .5) * .26 + (sp > .97 ? .22 : 0), x, y, .3);
+      case 37: { const a = (x % 48 + 48) % 48, b = (y % 32 + 32) % 32, h = hash(Math.floor(x / 48), Math.floor(y / 32), 5), nt = (a === 4 || a === 43) && (b === 4 || b === 27); return lev(Q.metal, nt ? .85 : a < 1 || b < 1 ? .06 : a === 1 || b === 1 ? .62 : .3 + h * .14 + n * .16 + (h > .86 && (a + b >> 2) % 3 === 0 ? .14 : 0), x, y, .3); }
+      case 38: return sp > .994 ? C('fff0c0') : sp > .985 ? C('b48ad0') : lev(STERN, .22 + n * .5 + (f - .5) * .2, x, y, .3);
+      case 39: { const c = Math.abs(noise(x * .04 + n, y * .1) - .5); return lev(TINTE, .1 + n * .3 + (c < .015 ? .34 : 0) + f * .08, x, y, .5); }
       case PATH: { const r = PATHS[age]; let v = age < 3 ? .27 + n * .24 + (f - .5) * .3 + (sp > .96 ? .2 : 0) : age < 5 ? cobble(x, y, 9, 7) : age < 6 ? cobble(x, y, 12, 6) : age < 8 ? (y % 32 === 0 || x % 32 === 0 ? .2 : .36 + f * .1) : (x % 64 < 2 || y % 64 < 2 ? .3 : (x + y & 63) < 2 && (x >> 6) + (y >> 6) & 1 ? .4 : ((x >> 5) + (y >> 5) & 1 ? .5 : .6) + n * .1 - (x % 32 === 0 || y % 32 === 0 ? .1 : 0)); const c = lev(r, v, x, y, .4); return s === 3 && f > .56 ? lev(Q.snow, .5 + n * .3, x, y) : age > 9 && x % 16 === 0 && y % 16 < 8 ? C('7fe0c0') : c; }
       default: { const h = hash(x, y, 9); return h > .9985 ? C('ffe9b0') : h > .997 ? C('8f98b8') : C('0d0a16'); }
     }
@@ -75,7 +87,7 @@ const Nature = (() => {
       let up = 0; for (let k = 1; k <= 6; k++) if (HGT[TM[i - W * k]] > h) { up = k; break; }
       if (up) {
         const gu = TM[i - W * up];
-        if (g < 2) c = up <= 3 ? (gu === 2 ? Q.sand[1] : gu === 5 ? Q.rock[1] : lev(Q.dirt, up === 1 ? .3 : .42 + hash(ax, ay, 2) * .2, ax, ay)) : up === 4 ? dark(c, .62) : up === 5 && s !== 3 ? Q.water[5] : mixc(c, Q.water[4], .4);
+        if (g < 2 || g === 39) c = up <= 3 ? (gu === 2 ? Q.sand[1] : gu === 5 ? Q.rock[1] : lev(Q.dirt, up === 1 ? .3 : .42 + hash(ax, ay, 2) * .2, ax, ay)) : up === 4 ? dark(c, .62) : up === 5 && s !== 3 ? Q.water[5] : mixc(c, Q.water[4], .4);
         else if (g === 12) c = mixc(color(gu, ax, ay - up, s, age), C('0d0a16'), .35 + up * .1);
         else c = dark(c, up < 3 ? .72 : .86);
       } else {
@@ -103,6 +115,18 @@ const Nature = (() => {
       if (q > .4 && q < .47) { const a = px + 6 + k(43) * 16 | 0, c = py + 10 + k(44) * 14 | 0; b.ball(a, c, 3, 2, s === 3 ? Q.snow : Q.stone).rect(a - 3, c + 3, 6, 1, dark(rp[2], .8)); }
     } else if (g === 2) { if (k(1) > .7) { const a = px + k(2) * 24 + 3 | 0, c = py + k(3) * 24 + 3 | 0; b.ball(a, c, 2, 1.5, Q.stone); } if (k(4) > .93) { const a = px + 10, c = py + 16; b.set(a, c, Q.blossom[4]).set(a + 1, c, Q.blossom[5]).set(a + 2, c, Q.blossom[3]).set(a + 1, c - 1, Q.blossom[4]); } }
     else if (g === 5 || g === 7 || g === 10 || g === 20 || g === 24) { for (let i = 0; i < 2; i++) if (k(i) > .55) { const a = px + 4 + k(i + 5) * 22 | 0, c = py + 5 + k(i + 9) * 22 | 0, rp = g === 5 ? (s === 3 ? Q.snow : Q.rock) : g === 7 || g === 20 ? Q.cave : g === 24 ? Q.brick : Q.astro; b.ball(a, c, 2 + k(i + 11) * 3, 2, rp).rect(a - 2, c + 3, 5, 1, rp[0]); } if (g === 5 && k(20) > .8) { const a = px + 6, c = py + 12; b.line(a, c, a + 8, c + 5, Q.rock[1]).line(a + 8, c + 5, a + 16, c + 3, Q.rock[1]).line(a, c + 1, a + 8, c + 6, Q.rock[5]); } }
+    else if (g > 29 && g < 39) {
+      const a = px + 5 + k(2) * 20 | 0, c = py + 9 + k(3) * 18 | 0, q = k(1);
+      if (g === 30 && q > .6) { const rp = q > .85 ? Q.teal : q > .72 ? Q.red : Q.fallO; b.rect(a, c, 2, 4, Q.plaster[3]).rect(a - 2, c - 2, 6, 2, rp[3]).rect(a - 1, c - 3, 4, 1, rp[5]); }
+      else if (g === 31 && q > .8) b.ball(a, c, 4, 3, Q.white, { rough: .3 }).rect(a - 3, c + 3, 7, 1, Q.marble[2]);
+      else if (g === 32) for (let i = 0; i < 4; i++) { const x = px + 2 + k(i + 10) * 28 | 0, y = py + 2 + k(i + 20) * 28 | 0, f = [Q.blossom, Q.purple, Q.white, Q.gold][k(i + 30) * 4 | 0]; b.set(x, y - 1, f[4]).set(x - 1, y, f[4]).set(x + 1, y, f[4]).set(x, y, f[5]).set(x, y + 1, Q.leafS[2]).set(x, y + 2, Q.leafS[1]); }
+      else if (g === 33) for (let i = 0; i < 6; i++) { const x = px + 1 + k(i + 10) * 28 | 0, y = py + 1 + k(i + 20) * 28 | 0, f = [Q.fallR, Q.fallO, Q.fallG][k(i + 30) * 3 | 0]; b.set(x, y, f[5]).set(x + 1, y, f[4]).set(x + 1, y + 1, f[2]); }
+      else if (g === 34 && q > .66) { const rp = q > .85 ? Q.purple : Q.teal; for (let i = 0; i < 3; i++) { const h = 4 + k(i + 5) * 7 | 0; b.rect(a + i * 4, c - h, 2, h, rp[4]).rect(a + i * 4, c - h, 1, h, rp[5]).rect(a + i * 4 + 2, c - h + 1, 1, h - 1, rp[2]); } }
+      else if (g === 35 && q > .7) { const f = q > .85 ? Q.white : Q.red; b.set(a, c - 2, f[5]).rect(a - 1, c - 1, 3, 1, f[4]).rect(a - 2, c, 5, 1, f[3]).rect(a - 1, c + 1, 3, 1, f[2]); }
+      else if (g === 36) for (let i = 0; i < 3; i++) { const x = px + 2 + k(i + 10) * 26 | 0, y = py + 7 + k(i + 20) * 22 | 0; b.rect(x, y - 4, 1, 5, Q.straw[4]).rect(x + 2, y - 5, 1, 6, Q.straw[3]).rect(x + 4, y - 3, 1, 4, Q.straw[2]); if (k(i + 40) > .6) b.set(x + 2, y - 6, Q.purple[4]); }
+      else if (g === 37 && q > .9) b.ball(a, c, 4, 4, Q.metal).ball(a, c, 2, 2, [q > .95 ? Q.red[4] : Q.teal[4]]);
+      else if (g === 38 && q > .75) { b.set(a, c, Q.white[5]).set(a - 1, c, Q.purple[4]).set(a + 1, c, Q.purple[4]).set(a, c - 1, Q.purple[4]).set(a, c + 1, Q.purple[4]); }
+    }
     else if ((g === 8 || g === 9) && k(1) > .88) { const rp = g === 8 ? Q.moon : Q.mars, r = 6 + k(2) * 7, a = px + 16, c = py + 16; for (let y = -r | 0; y <= r; y++) for (let x = -r - 3 | 0; x <= r + 3; x++) { const q = Math.hypot(x / 1.25, y) / r; if (q > 1) continue; b.set(a + x, c + y, q > .78 ? (y > r * .1 ? rp[5] : rp[1]) : lev(rp, .18 + (y / r + 1) * .16, x, y)); } }
     else if (g === 11 && k(1) > .8) { const a = px + 8 + k(2) * 12 | 0, c = py + 20; for (let i = 0; i < 3; i++) { const h = 5 + k(i + 3) * 7 | 0; b.rect(a + i * 4, c - h, 1, h, Q.teal[4]); b.rect(a + i * 4 - 1, c - h - 2, 3, 2, i % 2 ? C('ff8fb8') : C('ffe08a')); } }
   }
@@ -148,7 +172,18 @@ const Nature = (() => {
   }
   const TREE_COL = [[Q.leafS, Q.leafS, Q.blossom, Q.leafS], [Q.leafU, Q.leafD, Q.leafU, Q.leafD], [Q.fallO, Q.fallG, Q.fallR, Q.fallB], [0, 0, 0, 0]];
   // biome: 0 Laubwald, 1 Schnee, 2 Wueste; v = Variante 0..7
-  const tree = (biome, v, s) => biome === 1 ? pine(v + 1, s, true) : biome === 2 ? (v % 3 === 0 ? palm(v) : cactus(v)) : v > 5 ? pine(v, s) : leafy(v + 3, s, TREE_COL[s][v % 4], [0, 1, 2, 0][v % 4]);
+  // Gewaechse der Torwelten: 3 Riesenpilz, 4 Kristallbaum, 5 Bluetenbaum, 6 Herbstbaum, 7 toter Baum, 8 Koralle, 9 Mast
+  function fremd(k, v) {
+    if (k === 5) return leafy(v + 3, 0, Q.blossom, v & 1 ? 2 : 0); if (k === 6) return leafy(v + 3, 2, [Q.fallO, Q.fallR, Q.fallG][v % 3], v % 3 ? 0 : 2);
+    const b = new Buf(66, 78), cx = 31, r = rnd(v * 7 + k);
+    if (k === 3) { const rp = [Q.red, Q.purple, Q.teal, Q.fallO][v % 4], h = 30 + r() * 14, ty = 70 - h; for (let y = ty; y < 71; y++) { const w = 5 + Math.abs(y - ty - h * .4) * .1; b.tex(cx - w, y, w * 2, 1, Q.plaster, x => .85 - x / (w * 2) * .5 - (x % 4 === 0 ? .1 : 0)); } for (let y = 0; y < 22; y++) { const w = Math.sin((y + 2) / 24 * 1.57) * 26; b.tex(cx - w, ty - 18 + y, w * 2, 1, rp, x => .92 - x / (w * 2) * .5 - y * .012); } b.tex(cx - 24, ty + 4, 48, 3, Q.plaster, (x, y) => .5 - y * .1 - (x % 3 === 0 ? .2 : 0)); for (let i = 0; i < 8; i++) b.ball(cx - 18 + r() * 36, ty - 10 + r() * 11, 2.6, 2, [Q.white[4], Q.white[5]]); if (v & 1) b.ball(cx + 17, 65, 6, 4, rp).rect(cx + 15, 67, 4, 5, Q.plaster[3]); }
+    else if (k === 4) { const rp = [Q.teal, Q.purple, Q.blossom][v % 3]; trunk(b, cx, 38, 71, 6, Q.slate); for (let i = 0; i < 13; i++) { const a = -1.57 + (i - 6) * .27, L = 20 + r() * 13, x0 = cx, y0 = 42 - Math.abs(i - 6) * .6; for (let q = 0; q < L; q++) { const w = Math.sin(q / L * 3.14) * 3.6 + .6, X = x0 + Math.cos(a) * q, Y = y0 + Math.sin(a) * q; for (let j = -w; j <= w; j++) b.set(X - Math.sin(a) * j, Y + Math.cos(a) * j, j < -w * .3 ? rp[5] : j < w * .3 ? rp[4] : rp[2]); } } }
+    else if (k === 7) { const br = (x, y, a, l, t) => { const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; b.line(x, y, X, Y, Q.dwood[t > 2 ? 3 : 2], t > 2 ? 3 : t > 1 ? 2 : 1); if (t > 0) { br(X, Y, a - .4 - r() * .4, l * .74, t - 1); br(X, Y, a + .35 + r() * .4, l * .72, t - 1); } }; trunk(b, cx, 36, 71, 7, Q.dwood); br(cx - 1, 40, -1.57, 13, 3); br(cx - 2, 46, -2.5, 13, 2); br(cx, 44, -.6, 14, 2); }
+    else if (k === 8) { const rp = [Q.red, Q.fallO, Q.blossom, Q.purple][v % 4], br = (x, y, a, l, t) => { const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; for (let i = 0; i <= l; i++) b.ball(x + Math.cos(a) * i, y + Math.sin(a) * i, t + 1.6, t + 1.6, rp); if (t > 0) { br(X, Y, a - .5, l * .78, t - 1); br(X, Y, a + .5, l * .78, t - 1); } else b.ball(X, Y, 3, 3, [rp[4], rp[5]]); }; br(cx, 69, -1.57, 16, 3); br(cx - 8, 68, -2.2, 10, 1); br(cx + 8, 68, -.9, 10, 1); }
+    else { b.tex(cx - 9, 62, 18, 9, Q.metal, (x, y) => .8 - x * .03 - (y === 0 ? -.15 : 0)); b.tex(cx - 3, 12, 6, 52, Q.metal, x => .85 - x * .1); for (let i = 0; i < 3 + v % 2; i++) { const y = 18 + i * 11, w = 20 - i * 3; b.tex(cx - w, y, w * 2, 3, Q.metal, (x, q) => .7 - q * .15); for (const s of [-1, 1]) b.ball(cx + s * w, y + 1, 3, 3, i & 1 ? Q.teal : Q.gold); } b.ball(cx, 10, 5, 5, Q.red); }
+    b.outline(.48); return b.shadow(cx + 4, 71, 20, 5);
+  }
+  const tree = (biome, v, s) => biome > 2 ? fremd(biome, v) : biome === 1 ? pine(v + 1, s, true) : biome === 2 ? (v % 3 === 0 ? palm(v) : cactus(v)) : v > 5 ? pine(v, s) : leafy(v + 3, s, TREE_COL[s][v % 4], [0, 1, 2, 0][v % 4]);
 
   /* ---------- Steine und Erze ---------- */
   function boulder(rp, s, seed = 1, big = 1) {

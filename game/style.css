@@ -163,3 +163,5 @@ label{display:grid;gap:6px}
 #lexb{position:absolute;top:calc(142px + var(--t));right:calc(8px + var(--r));width:48px;padding:0;background:var(--w1) var(--wood)}#lexb .ic{margin:0}#ui.w1 #lexb{top:calc(196px + var(--t))}#ui.w2 #lexb{top:calc(252px + var(--t))}
 #mit,#ui.w1 #mit{right:calc(62px + var(--r))}#mit{top:calc(142px + var(--t))}#ui.w2 #place{right:calc(62px + var(--r))}
 #dev{top:calc(200px + var(--t))!important}#ui.w1 #dev{top:calc(254px + var(--t))!important}#ui.w2 #dev{top:calc(364px + var(--t))!important}
+
+.adr{display:flex;gap:6px;margin:8px 0}.adf{width:46px;height:46px;display:grid;place-items:center;border:3px solid #5a3018;background:#1c0f0c;box-shadow:inset 0 0 0 2px #b8752f55}.adf .ic{width:32px;height:32px}.adz{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin:6px 0}.adz button:disabled{opacity:.4}.adk .ic{width:20px;height:20px;margin-right:4px}

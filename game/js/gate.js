@@ -58,7 +58,7 @@ const Gate = (() => {
   function squadEnd(s) { for (const c of men(s)) c.j = null; T_().sq.splice(T_().sq.indexOf(s), 1); }
   function teamSize(d) { if (d > 0) { if (team().length >= teamMax()) return UI.toast('Baue die Quartiere aus, dann ist Platz für mehr.'); const c = pickMan(); if (!c) return UI.toast('Kein freier Bürger da. Baue mehr Wohnraum.', 'people'); c.j = -1; } else { const c = team().pop(); if (c) c.j = null; } if (M.welt) { const w = { x: P.x, y: P.y }; mates = team().map((c, i) => ({ c, x: w.x + 10 * (i + 1), y: w.y, cd: 1, fr: 0, d: 0 })); } }
   const placeName = s => s.c != null ? (G.towns.find(t => t.id === s.c) || G.towns[0]).n : weltOf(s.w).n;
-  const places = () => [...G.towns.map(t => ({ k: 't' + t.id, n: t.n })), ...Object.keys(T_().w).filter(w => W(w).seen && (WELT[w] || T_().rnd.includes(w)) && !townsOn(w).length).map(w => ({ k: 'w' + w, n: weltOf(w).n }))];
+  const places = () => [...G.towns.map(t => ({ k: 't' + t.id, n: t.n })), ...Object.keys(T_().w).filter(w => W(w).seen && (WELT[w] || FREIA.test(w) || T_().rnd.includes(w)) && !townsOn(w).length).map(w => ({ k: 'w' + w, n: weltOf(w).n }))];
   function sqRes(s) { if (s.w !== 'erde') return [...weltOf(s.w).res, 'sonnenerz', 'relikt']; return Object.keys(RES).filter(r => !RECIPES[r] && r !== 'wissen' && r !== 'sonnenerz' && r !== 'relikt' && G.seen[r] && RES[r].e <= G.age && !Object.values(DEST).some(d => d.res.includes(r))); }
   const ordOk = (s, o) => o === 'sammeln' || o === 'wache' ? true : o === 'bauen' ? s.c != null || freeWorld(s.w) : s.w === 'erde' ? false : o === 'kampf' ? !W(s.w).free && !weltOf(s.w).task.boss : !!(weltOf(s.w).race && T_().met[weltOf(s.w).race]);
   function squadGo(s, k) { if (k[0] === 't') { s.c = +k.slice(1); s.w = townOf({ c: s.c }).m; } else { s.c = null; s.w = k.slice(1); } s.trav = s.w === 'erde' ? 15 : 30; s.p = 0; if (!ordOk(s, s.o)) s.o = 'sammeln'; if (!sqRes(s).includes(s.r)) s.r = sqRes(s)[0]; }
@@ -102,7 +102,9 @@ const Gate = (() => {
   }
   const blocked_ = id => { const b = weltOf(id).blockade; return b && !SECTORS.some(s => s.block === b && T_().sec[s.id]); };
   const addrOk = id => weltOf(id).kern <= room('kern') && !blocked_(id);
-  const known = () => [...Object.keys(WELT).filter(w => weltOf(w).kern <= room('kern') + 1), ...T_().rnd];
+  const known = () => [...Object.keys(WELT).filter(w => weltOf(w).kern <= room('kern') + 1).sort((a, b) => WELT[a].kern - WELT[b].kern), ...T_().rnd, ...Object.keys(T_().w).filter(w => FREIA.test(w) && W(w).seen)];
+  // Freie Adresse aus fuenf Zeichen: stimmt sie, geht das Tor auf
+  const adresse = z => 'a' + z.join('-'), adrErr = z => z.length < 5 ? 'Wähle fünf Zeichen.' : weltOf(adresse(z)).kern > room('kern') ? `So weit reicht die Energie noch nicht. Braucht Energiekern Stufe ${weltOf(adresse(z)).kern}` : '';
   function dial(id) { if (!M.gate || dialing || !addrOk(id)) return; UI.close(); stop(); dialing = { id, t: 0 }; M.gate.shut = 0; if (!T_().films.dial) { T_().films.dial = 1; dialing = null; Films.play('dial', { id }, () => go(id)); } }
   function go(id) { if (id === 'bunker') return toBunker(true); const m = mapOf(id); enter(m, m.sx, m.sy); }
   function scan() { const n = room('archiv') * 2, l = T_().rnd; l.splice(0, l.length, ...l.filter(x => !W(x).free || townsOn(x).length || T_().sq.some(s => s.w === x))); if (l.filter(x => !W(x).free).length >= n) return UI.toast('Alle Sternkarten sind gerade in Gebrauch. Hilf erst einer dieser Welten.'); if (!pay({ wissen: amount('wissen', 3, G.age) })) return UI.toast('Dafür fehlt Wissen.', 'wissen'); l.push('x' + (G.seed % 997) + '_' + T_().rndN++); snd('good'); }
@@ -249,6 +251,6 @@ const Gate = (() => {
   const pan = () => M.gate && (dialing || M.gate.on > .3) && Math.abs(P.x - M.gx * 16 - 8) < 90 && P.y - M.gy * 16 < 110 && P.y > M.gy * 16 - 20 ? 46 : 0;
   // Begleiter auf der Heimatwelt, wenn es gegen einen Koenig geht
   const gefolge = L => { if (M.home) mates = L.map((c, i) => ({ c, x: P.x + (i % 2 ? 14 : -14), y: P.y + 10 + i * 4, cd: 1, fr: 0, d: 0 })); };
-  return { gefolge, eigene, heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, raidNow: () => { T_().raidT = 0; } };
+  return { gefolge, eigene, heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, adresse, adrErr, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, raidNow: () => { T_().raidT = 0; } };
 })();
 window.Gate = Gate;

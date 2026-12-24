@@ -32,6 +32,18 @@ const Sprites = (() => {
     auto: ['...aaaa...', '..a....a.a', '.a......aa', '.a.....aaa', '..........', 'aaa.....a.', 'aa......a.', 'a.a....a..', '...aaaa...', '..........'],
     pick: ['..aaaaa...', '.a....aa..', '.......aa.', '......bcaa', '.....bb.aa', '....bb...a', '...bb....a', '..bb......', '.bb.......', 'bb........'],
     door: ['..cccccc..', '.caaaaaac.', 'caabbbbaac', 'cabbbbbbac', 'cabbbbbbac', 'cabbbbbbac', 'cabbbbbbac', 'cabbbbbbac', 'cabbbbbbac', 'cccccccccc'],
+    zsonne: ['....aa....', '.a..aa..a.', '..a....a..', '...aaaa...', 'aa.abba.aa', 'aa.abba.aa', '...aaaa...', '..a....a..', '.a..aa..a.', '....aa....'],
+    zwelle: ['..........', '..aaa.....', '.a...a..a.', 'a.....aa..', '..........', '..aaa.....', '.a...a..a.', 'a.....aa..', '..........', '..........'],
+    zberg: ['..........', '....a.....', '...aaa....', '...a.a....', '..a...a.a.', '..a...aaa.', '.a.....a.a', '.a.......a', 'aaaaaaaaaa', '..........'],
+    zbaum: ['...aaaa...', '..aaaaaa..', '.aaabbaaa.', '.aabaabaa.', '..aaaaaa..', '....aa....', '....aa....', '....aa....', '..aaaaaa..', '..........'],
+    zstern: ['....aa....', '....aa....', '.a.aaaa.a.', '..aabbaa..', 'aaabbbbaaa', 'aaabbbbaaa', '..aabbaa..', '.a.aaaa.a.', '....aa....', '....aa....'],
+    zmond: ['...aaaa...', '..aaa.....', '.aaa......', '.aaa...b..', '.aaa......', '.aaa......', '.aaaa....a', '..aaaaaaa.', '...aaaaa..', '..........'],
+    zflamme: ['.....a....', '....aa....', '...aaa....', '...aaaa.a.', '.a.aabaaa.', '.aaabbaaa.', '.aabbbbaa.', '.aabbbbaa.', '..aabbaa..', '...aaaa...'],
+    zauge: ['..........', '..aaaaaa..', '.aa....aa.', 'aa..bb..aa', 'a..baab..a', 'a..baab..a', 'aa..bb..aa', '.aa....aa.', '..aaaaaa..', '..........'],
+    zhand: ['..a.a.a...', '..a.a.a.a.', '..a.a.a.a.', '..a.a.a.a.', '..aaaaaaa.', 'a.aaabaaa.', 'aaaabbbaa.', '.aaaabaaa.', '..aaaaaa..', '...aaaa...'],
+    zrad: ['...aaaa...', '..a.aa.a..', '.a..aa..a.', 'a...aa...a', 'aaaabbaaaa', 'aaaabbaaaa', 'a...aa...a', '.a..aa..a.', '..a.aa.a..', '...aaaa...'],
+    ztropfen: ['....aa....', '....aa....', '...aaaa...', '...abaa...', '..aabaaa..', '..abaaaa..', '.aabaaaaa.', '.aaabaaaa.', '..aaaaaa..', '...aaaa...'],
+    zkrone: ['..........', 'a...aa...a', 'aa..aa..aa', 'aa.aaaa.aa', 'aaaaaaaaaa', 'abaabbaaba', 'aaaaaaaaaa', '..........', 'aaaaaaaaaa', '..........'],
     home: ['....aa....', '...aaaa...', '..aaaaaa..', '.aaaaaaaa.', 'aaaaaaaaaa', '.bbbbbbbb.', '.bbccbbbb.', '.bbccbbbb.', '.bbccbbbb.', '..........'],
   };
   // Symbol aus Textmuster, mit Scale2x geglaettet und plastisch schattiert
@@ -69,7 +81,7 @@ const Sprites = (() => {
   const clouds = () => memo('clouds', () => mk(256, 256, (p, x) => { const im = x.createImageData(256, 256); for (let i = 0; i < 65536; i++) { const a = i & 255, b = i >> 8, n = f => { const q = 256 / f, h = (u, v) => hash((u + q) % q, (v + q) % q, 77 + f), X = a / f, Y = b / f, x0 = X | 0, y0 = Y | 0, s = t => t * t * (3 - 2 * t), u = s(X - x0), v = s(Y - y0); return (h(x0, y0) * (1 - u) + h(x0 + 1, y0) * u) * (1 - v) + (h(x0, y0 + 1) * (1 - u) + h(x0 + 1, y0 + 1) * u) * v; }; const v = n(64) * .6 + n(32) * .3 + n(16) * .1; im.data[i * 4] = 40; im.data[i * 4 + 1] = 22; im.data[i * 4 + 2] = 52; im.data[i * 4 + 3] = Math.max(0, Math.min(1, (v - .5) * 5)) * 74; } x.putImageData(im, 0, 0); }));
   const trim = c => { const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let a = c.width, b = c.height, e = 0, f = 0; for (let i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 200) { const u = n % c.width, v = n / c.width | 0; if (u < a) a = u; if (u > e) e = u; if (v < b) b = v; if (v > f) f = v; } const o = document.createElement('canvas'); o.width = e - a + 1; o.height = f - b + 1; o.getContext('2d').drawImage(c, -a, -b); return o; };
   const urls = new Map(), url = (key, cv) => { if (!urls.has(key)) urls.set(key, cv().toDataURL()); return urls.get(key); };
-  const GROUND = [Q.water[0], Q.water[2], Q.sand[3], Q.grassU[3], Q.leafU[1], Q.rock[2], Q.snow[4], Q.cave[1], Q.moon[3], Q.mars[3], Q.astro[2], Q.exo[2], C('0d0a16'), Q.stone[2], Q.stone[2], Q.stone[2], Q.rock[1], Q.rock[2], Q.stone[3], Q.stone[1], Q.cave[1], Q.tile[4], Q.marble[4], C('8fb0c0'), Q.tile[2], Q.leafD[2], Q.stone[4], Q.dark[3], Q.marble[5], Q.wood[3]].map(css);
+  const GROUND = [Q.water[0], Q.water[2], Q.sand[3], Q.grassU[3], Q.leafU[1], Q.rock[2], Q.snow[4], Q.cave[1], Q.moon[3], Q.mars[3], Q.astro[2], Q.exo[2], C('0d0a16'), Q.stone[2], Q.stone[2], Q.stone[2], Q.rock[1], Q.rock[2], Q.stone[3], Q.stone[1], Q.cave[1], Q.tile[4], Q.marble[4], C('8fb0c0'), Q.tile[2], Q.leafD[2], Q.stone[4], Q.dark[3], Q.marble[5], Q.wood[3], C('74445a'), Q.marble[4], C('d09a86'), Q.fallO[3], Q.exo[2], C('e09a70'), C('756338'), Q.metal[2], C('46305e'), C('0c121c')].map(css);
   return { mk, icon, oreHue, node, tree, wall, house, feature, person, portrait, mob, flame, puff, shadow, tool, glow, clouds, hash, GROUND, cache,
     blob: (p, cx, cy, r, c) => { for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y + r * .6)); p(c, cx - w, cy + y, w * 2, 1); } },
     iconUrl: id => url('i' + id, () => icon(id)), buildUrl: (t, l, v = 0) => url('b' + t + buildStyle(t, l) + '_' + v, () => trim(house(t, l, 1, v).out)), faceUrl: (era, h) => url('p' + era + h, () => person(era, 0, 0, h)), portraitUrl: (era, look, seed) => url('P' + era + look + seed, () => portrait(era, look, seed)) };

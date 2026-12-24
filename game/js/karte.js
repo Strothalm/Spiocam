@@ -150,7 +150,7 @@ const Karte = (() => {
     const [x, y, s] = toMap(e), X = x / K * 16, Y = y / K * 16, m = wo(); let b = null, bd = 26 * s / z / K * 16; for (const o of L) { const d = Math.hypot(o.x - X, o.y - (o.own ? 0 : 20) - Y); if (d < bd) { bd = d; b = o; } }
     if (!b) { const tx = X >> 4, ty = Y >> 4; if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || !da({ x: X, y: Y }, m)) b = null; else b = { id: 'ziel', x: X, y: Y, n: wet(m, tx, ty) ? 'Wasser' : LANDN[gB(m, ty * m.w + tx)] || 'Fremdes Land', d: '', no: wet(m, tx, ty) }; } sel = b; snd('click'); UI.redraw();
   }
-  const wet = (m, x, y) => SOLID.has(gB(m, y * m.w + x)), LANDN = { 2: 'Sand', 3: 'Wiese', 4: 'Wald', 5: 'Hügel', 6: 'Schnee', 20: 'Ascheland', 25: 'Moor', 26: 'Altes Pflaster' };
+  const wet = (m, x, y) => SOLID.has(gB(m, y * m.w + x)), LANDN = { 2: 'Sand', 3: 'Wiese', 4: 'Wald', 5: 'Hügel', 6: 'Schnee', 20: 'Ascheland', 25: 'Moor', 26: 'Altes Pflaster', 8: 'Mondstaub', 10: 'Geröll', 22: 'Marmor', 24: 'Rosterde', 30: 'Pilzerde', 31: 'Salz', 32: 'Blütenwiese', 33: 'Herbstlaub', 34: 'Kristallgrund', 35: 'Korallensand', 36: 'Heide', 37: 'Metallboden', 38: 'Sternenstaub' };
   Object.assign(A, {
     'k-zoom': v => { if (+v) zoom(+v); else mitte(); }, 'k-geh': () => { const o = sel; if (!o) return; if (o.g) { UI.close(); return Wander.walk(o.g); } geh(o); },
   });
