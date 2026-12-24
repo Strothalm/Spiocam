@@ -50,6 +50,9 @@ const Lexikon = (() => {
     if (u.jahr.length) o.push(['Für die Jahreszeiten', u.jahr.map(([i, n]) => `${Season.INFO[i].n}: ${n}`)]); return o;
   }
 
+  // Ein Satz fuer die Fundszene
+  const kurz = r => wofuer(r).slice(0, 2).map(([t, L]) => t === 'Alltag' || t === 'Forschung' ? tr(L[0]) : tr(t) + ': ' + L.slice(0, 3).map(x => tr(x)).join(', ')).join('. ');
+
   /* ---------- Eintraege ---------- */
   const verborgen = (a, id) => a === 'b' ? id === 'bunker' && !(G.gt.ring > 0) && !best('bunker') : a === 'm' ? !G.seen[id] && RES[id].e > alt() + 2 && !(RES[id].e <= 11 && RES[id].e >= 0) || /^(relikt|sonnenerz)$/.test(id) && !G.seen[id] : false;
   const TIERE = [
@@ -165,6 +168,6 @@ const Lexikon = (() => {
   }
   addEventListener('pointermove', e => { maus = e.pointerType === 'mouse'; mx = e.clientX; my = e.clientY; if (maus || !tip.hidden) hinweis(); }, { passive: true }); addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { maus = false; tip.hidden = true; } }); document.addEventListener('mouseleave', () => { maus = false; tip.hidden = true; });
   setInterval(() => { if (!tip.hidden) hinweis(); }, 200);
-  return { suche, zeige, oeffne, weg, wegHtml, naechster, naechst, woher, wofuer, eintraege };
+  return { kurz, suche, zeige, oeffne, weg, wegHtml, naechster, naechst, woher, wofuer, eintraege };
 })();
 window.Lexikon = Lexikon;

@@ -42,7 +42,7 @@ function start(state) {
 
 /* ---------- Wirtschaft ---------- */
 const have = r => G.res[r] || 0;
-function gain(r, n, quiet) { G.res[r] = have(r) + n; if (!G.seen[r]) { G.seen[r] = 1; if (!quiet) UI.toast(tr('Neues Material: ') + tr(RES[r].n), r); } }
+function gain(r, n, quiet) { G.res[r] = have(r) + n; if (!G.seen[r]) { G.seen[r] = 1; if (!quiet && started && G.play > 1) Fund.material(r); } }
 function effSum(k) { let s = window.Tempel && G.tp ? Tempel.eff(k) : 0; for (const t of TECHS) if (G.tech[t.id] && t.eff && t.eff[k]) s += t.eff[k]; return s + (window.Gate ? Gate.eff(k) : 0); }
 const disc = c => { if (!mult.c) return c; const o = {}; for (const r in c) o[r] = r === 'wissen' ? c[r] : Math.max(1, Math.round(c[r] * (1 - mult.c))); return o; };
 const can = c => D.free || Object.keys(c).every(r => have(r) >= c[r]);
@@ -140,7 +140,13 @@ function refreshAge() {
   if (a > G.age) { G.age = a; for (const b of G.b) if (b.t === 'zentrum') b.l = a + 1; Films.era(a); snd('era'); rebuild(); }
 }
 function buyTech(t) { if (G.tech[t.id] || G.line.wiss < t.e || !pay(techCost(t))) return; G.tech[t.id] = 1; recalc(); P.hp = maxHp(); snd('level'); UI.toast('Erforscht: ' + t.n, 'wissen'); }
-function buyGear(g) { const t = G.gear[g] + 1; if (t > 12 || t > G.line.hand + 1 || !best('werkstatt') || !pay(disc(gearCost(g, t)))) return; G.gear[g] = t; snd('level'); UI.toast(GEAR[g].names[t] + ' hergestellt', 'pick'); refreshAge(); }
+const gearOk = g => { const t = G.gear[g] + 1; return t <= 12 && t <= G.line.hand + 1 && best('werkstatt') && can(disc(gearCost(g, t))) ? t : 0; };
+// In der Werkstatt baut man selbst: erst das kleine Bauspiel, dann ist das Stueck fertig
+function buyGear(g) { const t = gearOk(g); if (!t) return; UI.close(); Spiel.los({ titel: GEAR[g].names[t], phasen: Spiel.schritte(g, t), fertig: q => baueGear(g, t, q) }); }
+function baueGear(g, t, q = 0) {
+  const c = disc(gearCost(g, t)); if (gearOk(g) !== t || !pay(c)) return UI.toast('Dafür fehlt noch Material.'); G.gear[g] = t; const gut = q > .92; if (gut && !D.free) for (const r in c) gain(r, Math.round(c[r] * .15), true);
+  snd('level'); refreshAge(); Fund.zeige({ bild: 'g:' + g + ':' + t, n: GEAR[g].names[t], d: gut ? 'Ein Meisterstück! Du hast so sauber gearbeitet, dass Material übrig ist.' : 'Selbst gebaut. Das hält.', lied: 'held' }); save();
+}
 function upgrade(b, n) { let k = 0; while (k < n && b.l < maxLevel(b.t, lineOf(b.t)) && pay(disc(levelCost(b.t, b.l + 1)))) { b.l++; k++; } if (k) { snd('build'); burst((b.x + BUILD[b.t].s / 2) * 16, (b.y + BUILD[b.t].s) * 16, '#f6edd2', 14); refreshAge(); } }
 
 /* ---------- Quests ---------- */
@@ -264,7 +270,7 @@ function toCave(d) { if (G.gear.tool < DEPTH[d].tier) return UI.toast('Du brauch
 function openChest(f) {
   if (f.id) G.opened[f.id] = 1; f.open = true; Netz.truhe(f); G.st.chest++; const e = M === EARTH ? G.age : Math.min(11, M.lv), k = 1.2 + Math.random(), l = { wissen: amount('wissen', k * 1.5, e), ...(M.welt ? { sonnenerz: amount('sonnenerz', k, e), relikt: 1 + (Math.random() * 3 | 0) } : {}) };
   const pool = M.depth ? Object.keys(DEPTH[M.depth].ores) : DEST[M.kind] ? DEST[M.kind].res : M.welt ? weltOf(M.id).res : Object.keys(MATS[e]).filter(r => G.seen[r]); for (let i = 0; i < 2 && pool.length; i++) { const r = pool[Math.random() * pool.length | 0]; l[r] = amount(r, k, e); }
-  let i = 0; for (const r in l) { gain(r, l[r]); float(f.x, f.y - 10 - i++ * 9, '+' + fmt(l[r]), r); } snd('good'); burst(f.x, f.y - 6, '#ffd45c', 16);
+  for (const r in l) gain(r, l[r], true); burst(f.x, f.y - 6, '#ffd45c', 16); if (Spiel.auto) snd('good'); Fund.zeige({ truhe: l, kopf: 'Truhe geöffnet', n: Object.keys(l).map(r => tr(RES[r].n)).join(', ') });
 }
 
 /* ---------- Abbau und Kampf ---------- */
@@ -479,7 +485,7 @@ function loop(ms) {
   const dt = Math.min(.05, (ms - lastT) / 1000) || 0; lastT = ms;
   if (started) {
     Sound.tick(dt); if (scene) Films.step(dt * (D.spd > 1 ? 2 : 1)); if (Netz.an ? started && Netz.laeuft() : !scene && !UI.pause()) update(dt); if (!started) return;
-    if ((ecoT += dt) > .25) { const L = Netz.leiter(); if (!Netz.an || Netz.laeuft()) { if (L) economy(ecoT * D.spd); Season.tick(ecoT); Gate.tick(ecoT); if (L) Wander.tick(ecoT); Tutor.tick(ecoT); if (Netz.an || !scene && !UI.talking()) checkQuest(); } ecoT = 0; UI.tick(); } if ((saveT += dt) > 10) { saveT = 0; save(); } View.render(ms / 1000, dt);
+    if ((ecoT += dt) > .25) { const L = Netz.leiter(); if (!Netz.an || Netz.laeuft()) { if (L) economy(ecoT * D.spd); Season.tick(ecoT); Gate.tick(ecoT); if (L) Wander.tick(ecoT); Tutor.tick(ecoT); Fund.tick(ecoT); if (Netz.an || !scene && !UI.talking()) checkQuest(); } ecoT = 0; UI.tick(); } if ((saveT += dt) > 10) { saveT = 0; save(); } View.render(ms / 1000, dt);
   }
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
