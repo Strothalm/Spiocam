@@ -2,7 +2,7 @@
 /* Staedte, Trupps, Sternentor, Bunker, Voelker, Ueberfaelle und Flotte. Daten stehen in worlds.js.
    G.towns = [{id, m Karte, x, y, n}], G.gt = Zustand (siehe init). Buerger mit Aufgabe: j > 0 Gebaeude, j = -1 Torteam, j <= -10 Trupp. */
 const Gate = (() => {
-  const worlds = new Map(); let bunkerMap = null, mates = [], dialing = null, towT = 0, winT = 0;
+  const worlds = new Map(); let gunT = 0, tmA = 0, bunkerMap = null, mates = [], dialing = null, towT = 0, winT = 0;
   const T_ = () => G.gt, rnd = n => Math.random() * n | 0;
   function init() {
     if (!G.towns) G.towns = [{ id: 0, m: 'erde', x: CX, y: CY, n: G.town }];
@@ -105,7 +105,7 @@ const Gate = (() => {
   const known = () => [...Object.keys(WELT).filter(w => weltOf(w).kern <= room('kern') + 1).sort((a, b) => WELT[a].kern - WELT[b].kern), ...T_().rnd, ...Object.keys(T_().w).filter(w => FREIA.test(w) && W(w).seen)];
   // Freie Adresse aus fuenf Zeichen: stimmt sie, geht das Tor auf
   const adresse = z => 'a' + z.join('-'), adrErr = z => z.length < 5 ? 'Wähle fünf Zeichen.' : weltOf(adresse(z)).kern > room('kern') ? `So weit reicht die Energie noch nicht. Braucht Energiekern Stufe ${weltOf(adresse(z)).kern}` : '';
-  function dial(id) { if (!M.gate || dialing || !addrOk(id)) return; UI.close(); stop(); dialing = { id, t: 0 }; M.gate.shut = 0; if (!T_().films.dial) { T_().films.dial = 1; dialing = null; Films.play('dial', { id }, () => go(id)); } }
+  function dial(id) { if (raid && raid.gate && raid.ruf == null) return UI.toast('Nicht jetzt! Das Tor wird gerade von außen gehalten.', 'star'); if (!M.gate || dialing || !addrOk(id)) return; UI.close(); stop(); dialing = { id, t: 0 }; M.gate.shut = 0; if (!T_().films.dial) { T_().films.dial = 1; dialing = null; Films.play('dial', { id }, () => go(id)); } }
   function go(id) { if (id === 'bunker') return toBunker(true); const m = mapOf(id); enter(m, m.sx, m.sy); }
   function scan() { const n = room('archiv') * 2, l = T_().rnd; l.splice(0, l.length, ...l.filter(x => !W(x).free || townsOn(x).length || T_().sq.some(s => s.w === x))); if (l.filter(x => !W(x).free).length >= n) return UI.toast('Alle Sternkarten sind gerade in Gebrauch. Hilf erst einer dieser Welten.'); if (!pay({ wissen: amount('wissen', 3, G.age) })) return UI.toast('Dafür fehlt Wissen.', 'wissen'); l.push('x' + (G.seed % 997) + '_' + T_().rndN++); snd('good'); }
 
@@ -132,8 +132,33 @@ const Gate = (() => {
   let raid = null;
   const guards = T => T_().sq.filter(s => s.o === 'wache' && s.c === T.id && !(s.trav > 0)).reduce((a, s) => a + force(s), 0);
   const da_ = (gate, T) => gate ? M.id === 'bunker' : M.id === T.m && !!M.home && Math.hypot(P.x / 16 - T.x, P.y / 16 - T.y) < 30;
+  /* Angriff durch das Tor: Es wird von aussen angewaehlt, dann kommen die Gegner in Wellen. Der Schild haelt je Stufe eine Welle auf. */
+  const alarm = () => !!(raid && raid.gate) || M.id === 'bunker' && M.mobs.some(m => m.feind);
+  function torAlarm(n) {
+    raid = { gate: 1, t: 400, w: 0, W: 2 + Math.min(3, Math.max(0, G.age - 5) >> 1), n: Math.max(2, Math.round(n * .6)), uhr: 8, sh: room('schild'), zu: 0, l: -1 }; T_().raidW = 1; if (!M.gate) M.gate = { o: 0, lit: 0, on: 0 }; dialing = null; UI.close();
+    UI.toast(raid.sh ? 'Unerwartete Anwahl! Schließ den Schild am Leitstand oder stell dich vor das Tor.' : 'Unerwartete Anwahl! Jemand kommt durch das Tor. Stell dich davor!', 'star'); snd('alarm'); UI.alarm('Unerwartete Anwahl!');
+  }
+  function schildZu() {
+    if (!raid || !raid.gate) return UI.toast(room('schild') ? `Der Schild ist bereit. Er hält ${room('schild')} Wellen auf, wenn jemand das Tor von außen öffnet.` : 'Hier schließt du den Schild vor dem Tor. Dafür braucht es erst den Schildraum.', 'door');
+    if (!raid.sh) return UI.toast('Der Schild hat keine Kraft mehr. Kämpfen!', 'door'); raid.zu = raid.zu ? 0 : 1; snd('door'); UI.toast(raid.zu ? 'Der Schild ist geschlossen.' : 'Der Schild ist offen.', 'door');
+  }
+  function torTakt(dt) {
+    const r = raid, g = M.gate; g.shut = 1; if ((r.al = (r.al || 0) - dt) < 0) { r.al = 3.2; snd('alarm'); }
+    if (r.w === 0) { const l = Math.min(6, 8 - r.uhr | 0); if (l > g.lit) { g.lit = l; snd('lamp'); } if (r.uhr < 1.6) { if (g.o === 0) snd('gate'); g.o = Math.min(1, g.o + dt); g.on = Math.min(1, Math.max(0, 1.2 - r.uhr)); } } else { g.lit = 6; g.o = g.on = 1; }
+    if (r.uhr != null) {
+      if ((r.uhr -= dt) > 0) return; r.uhr = null; r.w++; const x = M.gx * 16 + 8, y = (M.gy + 1.6) * 16; UI.alarm(`${tr('Welle')} ${r.w} ${tr('von')} ${r.W}`);
+      if (r.zu && r.sh > 0) { r.sh--; r.ge = (r.ge || 0) + 1; for (let i = 0; i < 5; i++) burst(x + (i - 2) * 12, y - 20, '#8fe0d0', 14); snd('dumpf'); UI.toast(r.sh ? `Der Schild hält! Noch Kraft für ${r.sh} ${r.sh > 1 ? 'Wellen' : 'Welle'}.` : 'Der Schild hält, aber jetzt ist er leer.', 'door'); if (!r.sh) r.zu = 0; r.uhr = 4.5; if (r.w >= r.W) return geschafft(); return; }
+      const lv = Math.min(G.age, G.gear.weapon); for (let i = 0; i < r.n + r.w - 1; i++) spawn(i % 3 === 2 ? 'lanze' : i % 4 === 3 ? 'gluthund' : 'garde', x + (i % 5 - 2) * 12, y + (i / 5 | 0) * 12, lv, { angry: 1 }); if (r.w === r.W) spawn('schmied', x, y + 6, lv, { angry: 1 });
+      burst(x, y, '#ffd06a', 30); snd('ouch'); return;
+    }
+    if (!M.mobs.some(m => m.feind)) { if (r.w >= r.W) geschafft(); else { r.uhr = 5; UI.toast('Geschafft, aber das Tor ist noch offen. Gleich kommt die nächste Welle!', 'star'); } }
+  }
+  function geschafft() { const r = raid, k = r.W - (r.ge || 0) * .5; raid = null; UI.alarm(null); const a = amount('wissen', 2 + k, G.age), b = 2 + Math.round(k * 1.5); gain('wissen', a, true); gain('relikt', b, true); G.st.tor = (G.st.tor || 0) + 1; M.gate.shut = 1.5; snd('sieg'); UI.toast(`Der Angriff ist abgewehrt! +${fmt(a)} Wissen, +${b} Relikte`, 'star'); save(); }
+  // Du bist woanders: kurze Frist, um in den Bunker zu kommen
+  function fernAlarm(n, los) { raid = { gate: 1, ruf: 50, n, los, t: 1e9 }; snd('alarm'); UI.toast('Alarm im Torbunker! Jemand wählt euer Tor an.', 'star'); }
+  function rufTakt(dt) { const r = raid; if (M.id === 'bunker') { raid = null; return torAlarm(r.n); } r.ruf -= dt; UI.alarm(`Angriff auf das Tor in ${Math.max(0, Math.ceil(r.ruf))}`, 1); if (r.ruf <= 0) { raid = null; UI.alarm(null); r.los(); } }
   function ueberfall(gate, T, n) {   // hier und jetzt, beim Spieler
-    if (!da_(gate, T)) return; if (gate) { M.gate = { o: 1, lit: 6, on: 1, shut: 5 }; for (let i = 0; i < n; i++) spawn(i % 3 === 2 ? 'lanze' : i % 4 === 3 ? 'gluthund' : 'garde', M.gx * 16 + 8 + (i % 5 - 2) * 12, (M.gy + 1.5) * 16 + (i / 5 | 0) * 12, Math.min(G.age, G.gear.weapon)); raid = { t: 120, gate: 1 }; UI.toast('Alarm! Aschegarde kommt durch das Tor!', 'star'); snd('ouch'); return; }
+    if (!da_(gate, T)) return; if (gate) return torAlarm(n);
     { const a = Math.random() * 6.283; let k = 0; for (let i = 0; i < 80 && k < n; i++) { const x = T.x + Math.cos(a + (Math.random() - .5) * .7) * (17 + i / 8), y = T.y + Math.sin(a + (Math.random() - .5) * .7) * (17 + i / 8); if (!solid(x | 0, y | 0)) { spawn(M.welt ? 'garde' : k % 3 === 2 ? 'bogner' : 'raeuber', x * 16, y * 16, Math.min(G.age, G.gear.weapon), { raid: 1 }); k++; } } if (k) { raid = { t: 100, T }; UI.toast(`Räuber überfallen ${T.n}!`, 'star'); snd('ouch'); } return; }
   }
   function raids(dt) {
@@ -141,6 +166,9 @@ const Gate = (() => {
     const gate = best('bunker') && Object.values(T_().w).some(w => w.free) && Math.random() < .5, T = G.towns[rnd(G.towns.length)], n = Math.max(1, Math.round((3 + G.age * .7) * (gate ? 1 - .15 * room('schild') : 1)));
     if (Netz.an && !da_(gate, T)) { const q = [...Netz.leute.values()].find(q => q.id !== Netz.id() && q.x != null && (gate ? q.k === 'bunker' : q.k === T.m && Math.hypot(q.x / 16 - T.x, q.y / 16 - T.y) < 30)); if (q) return Netz.ev({ a: 'raid', gate: gate ? 1 : 0, T: T.id, n }, { an: q.id }); }
     if (da_(gate, T)) return ueberfall(gate, T, n);
+    if (gate && !Netz.an && !M.ship) return fernAlarm(n, () => verlust(gate, T, n)); verlust(gate, T, n);
+  }
+  function verlust(gate, T, n) {
     const def = (gate ? room('schild') * 2 + guards(G.towns[0]) * 2 + team().length * 2 : countB('wache', T.id) * 3 + guards(T) * 2) + 1.5, where_ = gate ? 'den Torbunker' : T.n;
     if (def >= n) return UI.toast(`Ein Überfall auf ${where_} wurde abgewehrt.`, 'home'); const L = Object.keys(G.res).filter(r => RES[r] && r !== 'wissen' && have(r) > 40).sort(() => Math.random() - .5).slice(0, 2); if (!L.length) return; for (const r of L) G.res[r] *= .97; UI.toast(`Überfall auf ${where_}: Etwas ${L.map(r => RES[r].n).join(' und ')} ist weg. Wachtürme und Trupps helfen dagegen.`, 'home');
   }
@@ -192,10 +220,10 @@ const Gate = (() => {
     if (M.ship) { drop('sonnenerz', amount('sonnenerz', MOBINFO[m.k].boss ? 3 : .3, e)); return true; }
     if (M.welt) { drop(M.res, hitGain(M.res) * 5 / D.spd); if (Math.random() < .3) drop('relikt', 1, 1); if (m.mini) { W(M.id).mini = 1; const n = 5 + M.lv; gain('relikt', n); float(m.x, m.y - 26, '+' + n, 'relikt'); gain('wissen', amount('wissen', 6, G.age)); burst(m.x, m.y - 10, '#ffd45c', 40); UI.toast((m.name || MOBINFO[m.k].n) + ' ist besiegt!', 'star'); if (weltOf(M.id).task.kill) progress(M.id); } else if (MOBINFO[m.k].boss) { if (weltOf(M.id).task.boss && m.boss) liberate(M.id); } else if (weltOf(M.id).task.kill) progress(M.id); return true; } return true;
   }
-  function down() { if (M.ship) { UI.toast('Dein Schiff ist schwer getroffen. Der Autopilot bringt dich heim.', 'rocket'); toBunker(); P.hp = maxHp(); return true; } if (M.welt) { UI.toast('Dein Team hat dich durch das Tor zurückgezogen.', 'home'); toBunker(true); P.hp = maxHp(); return true; } if (M.id === 'bunker') { P.hp = maxHp(); M.mobs = M.mobs.filter(m => m.ow); raid = null; toBunker(); UI.toast('Deine Leute haben die Angreifer zurückgedrängt.', 'home'); return true; } return false; }
+  function down() { if (M.ship) { UI.toast('Dein Schiff ist schwer getroffen. Der Autopilot bringt dich heim.', 'rocket'); toBunker(); P.hp = maxHp(); return true; } if (M.welt) { UI.toast('Dein Team hat dich durch das Tor zurückgezogen.', 'home'); toBunker(true); P.hp = maxHp(); return true; } if (M.id === 'bunker') { P.hp = maxHp(); M.mobs = M.mobs.filter(m => m.ow); raid = null; UI.alarm(null); toBunker(); M.gate = { o: 0, lit: 0, on: 0 }; UI.toast('Deine Leute haben die Angreifer zurückgedrängt.', 'home'); return true; } return false; }
 
   /* ---------- Benutzen ---------- */
-  const NEAR = { ...Tempel.WAS, stor: 'Tor', harfe: 'Wählen', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager', wander: 'Reden', burg: 'Ansehen' };
+  const NEAR = { ...Tempel.WAS, stor: 'Tor', harfe: 'Wählen', hebel: 'Schild', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager', wander: 'Reden', burg: 'Ansehen' };
   const hidden = f => Tempel.versteckt(f) ? true : f.t === 'schrein' ? !!G.opened[f.id] : f.t === 'camp' ? true : f.t === 'ruine' ? T_().ring > 1 : f.t === 'burg' ? (Koenig.hol(f.kg) || {}).st !== 0 : false;
   const label = f => NEAR[f.t];
   function use(f) {
@@ -203,6 +231,7 @@ const Gate = (() => {
     if (f.t === 'burg') { if ((Koenig.hol(f.kg) || {}).st !== 1) { snd('door'); UI.open('koenig', f.kg); } }
     else if (f.t === 'wander') Wander.talk(f.g);
     else if (f.t === 'stor') { if (M.welt) dial('bunker'); else UI.open('reich', 'tor'); }
+    else if (f.t === 'hebel') schildZu();
     else if (f.t === 'harfe') { snd('gate'); UI.open('reich', 'tor'); }
     else if (f.t === 'npc') { if (!T_().met[f.race]) meet(f.race); else UI.open('reich', 'volk'); }
     else if (f.t === 'teil') { progress(M.id, f.i); M.f = M.f.filter(x => x !== f); burst(f.x, f.y - 6, '#8fe0d0', 20); snd('good'); if (!W(M.id).free) UI.toast(`${done(M.id)} von ${goal(M.id)} Teilen gefunden`, 'relikt'); }
@@ -233,7 +262,7 @@ const Gate = (() => {
   }
 
   /* ---------- Takt ---------- */
-  function tick(dt) { if (Netz.leiter()) raids(dt); if (M.weit) camps(); Koenig.tick(dt); Tempel.tick(dt); if (Netz.an || !scene && !UI.talking()) checkQuest_(); if (raid && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid || m.ow); raid = null; } }
+  function tick(dt) { if (Netz.leiter()) raids(dt); if (M.weit) camps(); Koenig.tick(dt); Tempel.tick(dt); if (Netz.an || !scene && !UI.talking()) checkQuest_(); if (raid && raid.ruf != null) { if (!scene) rufTakt(dt); } else if (raid && raid.gate) { if (M.id !== 'bunker') { raid = null; UI.alarm(null); } else torTakt(dt); } else if (raid && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid || m.ow); raid = null; } }
   function update(dt) {
     shots(dt); const g = M.gate; if (g) { if (dialing) { dialing.t += dt * (D.spd > 1 ? 2 : 1); const t = dialing.t; const l = Math.min(6, t / .3 | 0); if (l > g.lit) snd('lamp'); g.lit = Math.max(g.lit, l); g.o = Math.max(g.o, Math.min(1, (t - 1.6) * 1.1)); if (t > 2.3) g.on = Math.min(1, (t - 2.3) * 1.1); if (t > 2.1 && !dialing.sn) { dialing.sn = 1; snd('gate'); } if (t > 3.6) { const id = dialing.id; dialing = null; go(id); return; } } else if (g.shut > 0) g.shut -= dt; else if (g.lit || g.o > 0) { g.on = Math.max(0, g.on - dt); g.o = Math.max(0, g.o - dt * .6); if (g.o <= 0) g.lit = 0; } }
     if (M.ship) { if (P.moving) P.a = turn(P.a, Math.atan2(P.vy || 0, P.vx || 1), dt * 7); if (!M.mobs.some(m => m.feind) && Netz.wirt() && !Netz.wartet()) { if ((winT += dt) > 1.6) { winT = -1e9; Netz.ev({ a: 'sieg' }, { k: M.nk }); sectorWon(); return; } } }
@@ -242,6 +271,8 @@ const Gate = (() => {
       if ((a.cd -= dt) <= 0) { let b = null, bd = sh ? 230 : 125; for (const m of M.mobs) if (m.feind) { const q = Math.hypot(m.x - a.x, m.y - a.y); if (q < bd) { bd = q; b = m; } } a.cd = b ? .9 + Math.random() * .4 : .3; if (b) { const an = Math.atan2(b.y - a.y, b.x - a.x); if (sh) a.a = an; shot(a.x, a.y - (sh ? 0 : 6), an, sh ? 360 : 240, { own: 1, d: atk * (sh ? .25 * SHIPS[a.k].dmg : .3), c: '#9fe8dc' }); } }
     });
     if (M === OM && (towT -= dt) <= 0) { towT = 1.1; if (M.mobs.some(m => m.feind)) for (const b of G.b) if (b.t === 'wache' && onMap(b)) { const x = b.x * 16 + 16, y = b.y * 16 - 6; let t = null, bd = 180; for (const m of M.mobs) if (m.feind && !m.ow) { const q = Math.hypot(m.x - x, m.y - y); if (q < bd) { bd = q; t = m; } } if (t) shot(x, y, Math.atan2(t.y - 6 - y, t.x - x), 250, { own: 1, d: t.max * .24, c: '#ffd06a' }); } }
+    if (M.waffe && room('waffen') && (gunT -= dt) <= 0) { gunT = .8; for (const [x, y] of M.waffe) { let t = null, bd = 190; for (const m of M.mobs) if (m.feind && !m.ow) { const q = Math.hypot(m.x - x, m.y - y); if (q < bd) { bd = q; t = m; } } if (t) shot(x, y - 8, Math.atan2(t.y - 6 - y + 8, t.x - x), 280, { own: 1, d: t.max * (.04 + .02 * room('waffen')), c: '#ffb45c' }); } }
+    if (M.alarm) { const an = alarm(), p = tmA += dt; if (an || M.alarmAn) { M.alarmAn = an; for (const l of M.alarm) l.a = an ? .55 + Math.sin(p * 6) * .45 : .01; for (const l of M.lights) if (!M.alarm.includes(l)) { l.c = an && l.c0 == null ? [255, 120, 80] : l.c0; l.a = an ? l.a0 * (.62 + Math.sin(p * 6) * .14) : l.a0; } } }
     for (const n of M.folk || []) { if (n.w > 0) { n.w -= dt; n.vx = n.vy = 0; if (n.w <= 0) { const a = Math.random() * 6.283; n.vx = Math.cos(a) * 16; n.vy = Math.sin(a) * 16; n.go = 1 + Math.random() * 1.5; } continue; } const x = n.x + n.vx * dt, y = n.y + n.vy * dt; if ((n.go -= dt) < 0 || solid(x >> 4, y >> 4) || Math.hypot(x - n.hx, y - n.hy) > (n.mensch && Math.abs(n.hy - 288) < 4 ? 120 : 62)) { n.w = .6 + Math.random() * 4; continue; } n.x = x; n.y = y; n.fr += dt * 6; n.d = Math.abs(n.vx) > Math.abs(n.vy) ? (n.vx > 0 ? 2 : 3) : n.vy > 0 ? 0 : 1; }
   }
   const turn = (a, b, k) => { let d = (b - a + 9.4248) % 6.2832 - 3.1416; return a + Math.max(-k, Math.min(k, d)); };
@@ -251,6 +282,6 @@ const Gate = (() => {
   const pan = () => M.gate && (dialing || M.gate.on > .3) && Math.abs(P.x - M.gx * 16 - 8) < 90 && P.y - M.gy * 16 < 110 && P.y > M.gy * 16 - 20 ? 46 : 0;
   // Begleiter auf der Heimatwelt, wenn es gegen einen Koenig geht
   const gefolge = L => { if (M.home) mates = L.map((c, i) => ({ c, x: P.x + (i % 2 ? 14 : -14), y: P.y + 10 + i * 4, cd: 1, fr: 0, d: 0 })); };
-  return { gefolge, eigene, heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, adresse, adrErr, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, raidNow: () => { T_().raidT = 0; } };
+  return { gefolge, eigene, heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, adresse, adrErr, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, alarm, torJetzt: n => torAlarm(n || 5), raidNow: () => { T_().raidT = 0; } };
 })();
 window.Gate = Gate;

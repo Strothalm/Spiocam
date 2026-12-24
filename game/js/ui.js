@@ -142,6 +142,7 @@ const UI = (() => {
   function place() { const p = $('#place'); const T = town(); p.hidden = !!M.ship || M.home && Math.hypot(P.x / 16 - T.x, P.y / 16 - T.y) < 24; set(p, ic('home') + ' ' + (M === EARTH ? 'Nach Hause' : 'Heim')); }
   function buildBar() { const b = $('#bb'); if (!build && !started) return b.hidden = true; $('#nav').hidden = $('#act').hidden = !!build; b.hidden = !build; if (build) b.innerHTML = `<p>Tippe auf den Platz, an dem ${buildName(build.t, build.move ? build.move.l : 1)} stehen soll.</p>${btn('place', '', 'Hier bauen', { c: 'go' })}${btn('spot', '', 'Platz vorschlagen')}${btn('cancel', '', 'Abbrechen')}`; }
   let lastToast = '', lastAt = 0;
+  let alT = null, alE = null; function alarm(t, ruf) { if (t === alT) return; alT = t; if (!alE) { alE = document.createElement('div'); alE.id = 'alarm'; $('#toasts').before(alE); } alE.hidden = !t; if (t) alE.innerHTML = `<b>${tr(t)}</b>${ruf ? btn('bunker', '', 'Zum Torbunker', { c: 'go' }) : ''}`; }
   function toast(t, i) { if (t === lastToast && Date.now() - lastAt < 1500) return; lastToast = t; lastAt = Date.now(); const d = document.createElement('div'); d.innerHTML = (i ? ic(i) : '') + `<span>${esc(t)}</span>`; $('#toasts').append(d); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); setTimeout(() => d.remove(), 3600); }
 
   /* ---------- Dialoge ---------- */
@@ -215,7 +216,7 @@ const UI = (() => {
   // Vorspann und erstes Gespraech einer neuen Welt
   function auftakt() { queue.push(gleich(STORY[0])); if (Opt.get('films')) Films.play('intro', {}, () => { if (!talk && queue.length) startQ(queue.shift()); }); else showTalk(); }
   function begin(st, fresh) { const e = $('#start'); e.hidden = true; e.innerHTML = ''; Stimme.stop(); queue = []; talk = null; $('#talk').hidden = true; $('#quest').hidden = false; Films.clear(); scene = null; start(st); cam.x = P.x; cam.y = P.y; buildBar(); tick(); if (fresh) auftakt(); }
-  return {
+  return { alarm,
     netz: tick, rede, auftakt, toast, close, open, where, view: () => cur, buildBar, season: s => { if (!scene) season(s); }, place, tick, era, nextLine, begin, redraw: () => { html = ''; const a = document.activeElement; if (a && a !== document.body) a.blur(); draw(); }, sceneOn: () => { $('#hud').hidden = true; }, say: q => { if (talk) queue.unshift(q); else startQ(q); }, kit: { root, $, esc, ic, spr, btn, cost, fill, head, set, VIEWS, A, enc, draw, fmtRate, arg: () => arg }, modal: () => !!cur || !!talk || !started || Menu.asking(), pause: () => !!cur || !!talk || Menu.asking(), talking: () => !!talk, story: storyQ,
     questDone: (q, r) => toast(tr('Geschafft: ') + tr(q.g).replace('{S}', G.town).replace('{N}', G.name) + '. ' + tr('Belohnung: ') + Object.entries(r).map(([k, n]) => fmt(n) + ' ' + tr(RES[k].n)).join(', '), 'star'),
     away: (s, g) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; setTimeout(() => toast(tr(`Deine Bürger haben ${h ? h + ' Std. ' : ''}${m} Min. weitergearbeitet: `) + g.sort((a, b) => RES[b[0]].e - RES[a[0]].e).slice(0, 5).map(([r, n]) => '+' + fmt(n) + ' ' + tr(RES[r].n)).join(', '), 'people'), 400); },

@@ -244,32 +244,7 @@ function genWelt(seed, id, st = {}, orte = []) {
 /* Erz auf fremden Welten: gleiche Kristalle, Haerte nach Welt */
 NODES.erzstein = { hp: 7, tier: 6, n: 'Erzader' };
 
-function genBunker(rooms) {
-  const W = 71, H = 34, m = blank('bunker', W, H, 12), fill = (x, y, w, h, g) => { for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) m.g[(y + b) * W + x + a] = g; }; m.deco = []; m.folk = []; m.lights = [];
-  const block = (x, y, w, h = 1) => { for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) m.o[(y - b) * W + x + a] = { k: 'block', dead: 0 }; }, put = (k, x, y, w, a, h) => { m.deco.push({ k, a, x: (x + w / 2) * 16, y: (y + 1) * 16 }); block(x, y, w, h); };
-  fill(1, 17, 69, 2, 13); fill(1, 18, 69, 1, 13); for (let i = 0; i < 9; i++) m.lights.push({ x: (4 + i * 8) * 16, y: 17 * 16, r: 170, a: .8 });
-  for (const id in ROOMS) {
-    const R = ROOMS[id], l = rooms[id] || 0, top = R.y < 15, mid = R.x + (R.w >> 1), y1 = R.y + R.h, D = { tor: 13, leit: 18, quart: 14, halle: 14, archiv: 18 }[id] || 13;
-    if (!l) { fill(mid - 1, top ? 14 : 19, 3, top ? 3 : 2, 19); m.f.push({ t: 'plan', room: id, x: mid * 16 + 8, y: (top ? 17 : 18) * 16 + 14, r: 26 }); m.deco.push({ k: 'schild0', x: mid * 16 + 8, y: (top ? 17 : 19) * 16 + 6 }); continue; }
-    fill(R.x, R.y, R.w, R.h, D); fill(mid - 1, top ? y1 : 19, 3, top ? 17 - y1 : 2, 13); m.lights.push({ x: (R.x + R.w / 2) * 16, y: (R.y + R.h / 2) * 16, r: 60 + R.w * 26, a: 1 });
-    const f = (t, x, y, o) => m.f.push({ t, room: id, x: x * 16 + 8, y: y * 16 + 14, r: 28, ...o }), X = R.x, Y = R.y;
-    if (id === 'tor') { fill(37, 8, 5, 6, 15); block(36, 7, 7, 2); m.f.push({ t: 'stor', x: 39 * 16 + 8, y: 8 * 16 + 8, r: 36 }); put('fahne', 33, 3, 1, 3); put('fahne', 45, 3, 1, 2); put('kiste', 33, 12, 2); put('kiste', 43, 12, 2); }
-    if (id === 'leit') { put('pult', X + 1, Y + 1, 5); put('karte', X + 2, Y + 5, 4); f('raum', X + 3, Y + 2); }
-    if (id === 'kranken') { for (let i = 0; i < 3; i++) put('liege', X + i * 3, Y + 3, 2); put('regal', X + 1, Y, 4); f('raum', X + 4, Y + 5); }
-    if (id === 'quart') { for (let i = 0; i < 3; i++) put('bett', X + i * 3, Y + 3, 2); f('raum', X + 4, Y + 5); }
-    if (id === 'waffen') { put('waffen', X + 2, Y, 4); put('kiste', X, Y + 6, 2); put('kiste', X + 6, Y + 6, 2); f('raum', X + 4, Y + 1); }
-    if (id === 'archiv') { put('regal', X, Y, 4); put('regal', X + 4, Y, 4); put('karte', X + 2, Y + 5, 4); f('raum', X + 4, Y + 1); }
-    if (id === 'labor') { put('labor', X + 1, Y + 5, 5); put('regal', X, Y, 3); f('raum', X + 3, Y + 6); }
-    if (id === 'kern') { put('kern', X + 2, Y + 4, 4, 0, 2); f('raum', X + 4, Y + 5); m.lights.push({ x: (X + 4) * 16, y: (Y + 3) * 16, r: 190, a: 1, c: [255, 130, 60] }); }
-    if (id === 'schild') { put('schild', X + 2, Y + 3, 3); f('raum', X + 4, Y + 4); m.lights.push({ x: (X + 4) * 16, y: (Y + 2) * 16, r: 150, a: .9, c: [130, 230, 220] }); }
-    if (id === 'lift') { put('lift', X + 2, Y + 4, 4); f('lift', X + 3, Y + 5); }
-    if (id === 'halle') { put('tafel', X + 1, Y + 4, 6); for (let i = 0; i < 5; i++) put('fahne', X + [0, 1, 2, 6, 7][i], Y, 1, i); f('raum', X + 4, Y + 5); }
-    if (id === 'werft') { put('kran', X + 1, Y + 6, 9); f('raum', X + 5, Y + 7); put('kiste', X, Y + 9, 2); m.werft = { x: (X + 5.6) * 16, y: (Y + 4) * 16 }; }
-    if (id !== 'tor' && id !== 'lift') m.folk.push({ mensch: 1, x: (X + R.w / 2) * 16, y: (Y + R.h - 1.5) * 16, hx: (X + R.w / 2) * 16, hy: (Y + R.h - 2) * 16, w: 1, vx: 0, vy: 0, fr: 0 });
-  }
-  for (let i = 0; i < 4; i++) m.folk.push({ mensch: 1, x: (10 + i * 14) * 16, y: 18 * 16, hx: (10 + i * 14) * 16, hy: 18 * 16, w: i, vx: 0, vy: 0, fr: 0 });
-  return Object.assign(m, { id: 'bunker', paint: 'bunkerJob', name: 'Torbunker', amb: [112, 84, 76], sx: 39 * 16 + 8, sy: 26 * 16 + 14, lv: 6, res: 'wissen', gate: { o: 0, lit: 0, on: 0 }, gx: 39, gy: 8 });
-}
+let genBunker;   // siehe basis.js
 function genRaum(seed, s) {   // Flugkarte fuer eine Raumschlacht
   const S = 92, m = blank('raum', S, S, 13), r = rng(seed + strHash(s.id)); m.deco = []; m.folk = []; m.lights = []; for (let i = 0; i < S; i++) for (const k of [i, i * S, i * S + S - 1, (S - 1) * S + i]) m.g[k] = 12;
   for (let i = 0; i < (s.erz ? 150 : 46); i++) { const x = 4 + r() * (S - 8) | 0, y = 4 + r() * (S - 8) | 0; if (Math.hypot(x - 46, y - 74) < 8) continue; m.o[y * S + x] = mkNode(s.erz && r() < .6 ? 'sonnenerz' : 'mstein'); }
