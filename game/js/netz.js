@@ -121,7 +121,7 @@ const Netz = (() => {
     ki: (d) => { const f = M.f.find(f => f.t === 'chest' && Math.abs(f.x - d.x) < 2 && Math.abs(f.y - d.y) < 2); if (f) f.open = true; },
     sch: (d) => { (M.shots || (M.shots = [])).push({ x: d.x, y: d.y, vx: Math.cos(d.w) * d.sp, vy: Math.sin(d.w) * d.sp, t: 1.6, geist: 1, own: d.f ? 0 : 1, d: 0, c: d.c, m: d.f && MOBINFO[d.f[0]] ? { k: d.f[0], lv: d.f[1] } : null }); if (Math.hypot(d.x - P.x, d.y - P.y) < 220) snd(d.f ? 'fire2' : 'fire'); },
     stand: (d) => { if (M.nk !== d.k) return; if (M.weit) M.weit.merke(d.n); else for (const [i, t] of d.n) if (M.o[i]) { M.o[i].dead = t; M.o[i].hp = 0; } for (const [x, y] of d.c) HOERT.ki({ x, y }); },
-    raid: (d) => { const T = G.towns.find(t => t.id === d.T) || G.towns[0]; Gate.ueberfall(d.gate, T, d.n); }, sieg: () => { if (M.ship) Gate.heimflug(); }, kg: d => Koenig.gefallen(d.id, d.n | 0), heer: (d, q) => Krieg.fremdes(q.id, d.l || []), hran: d => { if (d.d) Krieg.kommt(d.d); },
+    raid: (d) => { const T = G.towns.find(t => t.id === d.T) || G.towns[0]; Gate.ueberfall(d.gate, T, d.n); }, tor: (d, q) => Gate.torFremd(d.d, q.id), torhebel: () => { if (Gate.fuehrt()) Gate.schildZu(); }, torruf: d => Gate.torRuf(+d.s || 0), sieg: () => { if (M.ship) Gate.heimflug(); }, kg: d => Koenig.gefallen(d.id, d.n | 0), heer: (d, q) => Krieg.fremdes(q.id, d.l || []), hran: d => { if (d.d) Krieg.kommt(d.d); },
   };
 
   /* ---------- Verbindung ---------- */

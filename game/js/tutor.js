@@ -201,7 +201,7 @@ const Tutor = (() => {
   function tick(dt) {
     if (cur && cur.x.id === 'arbeit' && cur.i > 0 && !jobs().length) { cur.i = 0; enter_(); }   // ohne Betrieb gibt es nichts zu verteilen
     if (cur) { const s = step(); cur.t += dt; if (!quiet() && s.ok && cur.t > .6 && s.ok(cur.b)) next(true); show(); return; }
-    if (!Opt.get('tut') || scene || UI.modal() || build || (gap -= dt) > 0) return; gap = 1.5; for (const v of [1, 0]) for (const x of L) if (x.when && !!x.vor === !!v && !G.tu.d[x.id] && G.age >= x.a && !(x.pause && (G.play || 0) - zuletzt < x.pause) && x.when()) { start(x.id); return; }
+    if (!Opt.get('tut') || scene || UI.modal() || build || Anfang.offen() || (gap -= dt) > 0) return; gap = 1.5; for (const v of [1, 0]) for (const x of L) if (x.when && !!x.vor === !!v && !G.tu.d[x.id] && G.age >= x.a && !(x.pause && (G.play || 0) - zuletzt < x.pause) && x.when()) { start(x.id); return; }
   }
   const target = () => { const s = step(); if (!s || quiet() || !s.at) return null; try { return s.at(); } catch (e) { return null; } };
 

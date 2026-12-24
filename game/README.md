@@ -17,6 +17,12 @@
 | `js/world.js` | Kartengenerator der Erde |
 | `js/wander.js` | Menschen draußen einladen, Freundschaften, Familien, Feste |
 | `js/tutor.js` | Anleitung zum Mitmachen und Hilfe zum Nachschlagen |
+| `js/anfang.js` | Kleine Erlebnisse zwischen den ersten Zielen: Feuer, Spuren, Malstein, Angeln, Traum |
+| `js/lexikon.js`, `js/begriffe.js` | Nachschlagen mit Suche, Wege zu jedem Material und Ziel |
+| `js/weite.js`, `js/karte.js`, `js/tempel.js`, `js/tempelbau.js`, `js/dorf.js`, `js/koenig.js` | Endloses Land, Karte, Tempel, Dörfer und Königreiche |
+| `js/krieg.js`, `js/politik.js`, `js/voelker.js` | Heer und Schlachten, Republik, Verträge, Verhandeln mit fremden Völkern |
+| `js/basis.js` | Der Torbunker mit seinen Räumen |
+| `js/spiele.js`, `js/angeln.js`, `js/neben.js`, `js/automaten.js`, `js/freizeit.js`, `js/funde.js` | Minispiele, Angeln, Nebenaufgaben, Spielautomaten, Freizeitgebäude, Fund-Szenen |
 | `js/game.js`, `js/gate.js`, `js/season.js`, `js/reich.js` | Spiellogik, Tor und Trupps, Jahreszeiten, mehrere Städte |
 | `js/wege.js` | Wegenetz der Städte: berechnet die Wege von Tür zu Dorfplatz und ihre Form auf dem Boden |
 | `js/stimme.js`, `stimmen/`, `werkzeug/` | Aufgenommene Stimmen für Deutsch und Englisch, erzeugt mit Supertonic 3 (Supertone Inc., Modell unter OpenRAIL-M). `werkzeug/zeilen.js` sammelt die Sätze, `werkzeug/stimmen.py` nimmt sie auf. Nach Änderungen an gesprochenen Texten neu aufnehmen |

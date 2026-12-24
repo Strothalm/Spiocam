@@ -8,7 +8,7 @@ const Gate = (() => {
     if (!G.towns) G.towns = [{ id: 0, m: 'erde', x: CX, y: CY, n: G.town }];
     const d = { ring: 0, rooms: {}, rel: {}, met: {}, w: {}, rnd: [], rndN: 1, rndFree: 0, sq: [], sqN: 1, ships: {}, ship: null, relics: {}, sec: {}, camps: {}, q: 0, told: -1, raidT: 900, films: {} };
     G.gt = Object.assign(d, G.gt); for (const r in ROOMS) if (ROOMS[r].l0) G.gt.rooms[r] = Math.max(1, G.gt.rooms[r] || 0);
-    G.gt.rnd = G.gt.rnd.filter(Boolean); worlds.clear(); bunkerMap = null; mates = []; dialing = null; raid = null;
+    G.gt.rnd = G.gt.rnd.filter(Boolean); worlds.clear(); bunkerMap = null; mates = []; dialing = null; raid = torFern = null; rufFern = 0;
   }
   const room = r => (G && G.gt && G.gt.rooms[r]) || 0, W = id => T_().w[id] || (T_().w[id] = { seen: 0, free: 0, kill: 0, teile: {} });
   const relOf = r => T_().rel[r] || 0, relLv = r => { const v = relOf(r); let i = 0; RELV.forEach((q, k) => { if (v >= q) i = k; }); return i; };
@@ -105,7 +105,7 @@ const Gate = (() => {
   const known = () => [...Object.keys(WELT).filter(w => weltOf(w).kern <= room('kern') + 1).sort((a, b) => WELT[a].kern - WELT[b].kern), ...T_().rnd, ...Object.keys(T_().w).filter(w => FREIA.test(w) && W(w).seen)];
   // Freie Adresse aus fuenf Zeichen: stimmt sie, geht das Tor auf
   const adresse = z => 'a' + z.join('-'), adrErr = z => z.length < 5 ? 'Wähle fünf Zeichen.' : weltOf(adresse(z)).kern > room('kern') ? `So weit reicht die Energie noch nicht. Braucht Energiekern Stufe ${weltOf(adresse(z)).kern}` : '';
-  function dial(id) { if (raid && raid.gate && raid.ruf == null) return UI.toast('Nicht jetzt! Das Tor wird gerade von außen gehalten.', 'star'); if (!M.gate || dialing || !addrOk(id)) return; UI.close(); stop(); dialing = { id, t: 0 }; M.gate.shut = 0; if (!T_().films.dial) { T_().films.dial = 1; dialing = null; Netz.ev({ a: 'torfilm' }); Films.play('erwachen', { id }, () => go(id)); } }
+  function dial(id) { if (torFern || raid && raid.gate && raid.ruf == null) return UI.toast('Nicht jetzt! Das Tor wird gerade von außen gehalten.', 'star'); if (!M.gate || dialing || !addrOk(id)) return; UI.close(); stop(); dialing = { id, t: 0 }; M.gate.shut = 0; if (!T_().films.dial) { T_().films.dial = 1; dialing = null; Netz.ev({ a: 'torfilm' }); Films.play('erwachen', { id }, () => go(id)); } }
   function go(id) { if (id === 'bunker') return toBunker(true); const m = mapOf(id); enter(m, m.sx, m.sy); }
   function scan() { const n = room('archiv') * 2, l = T_().rnd; l.splice(0, l.length, ...l.filter(x => !W(x).free || townsOn(x).length || T_().sq.some(s => s.w === x))); if (l.filter(x => !W(x).free).length >= n) return UI.toast('Alle Sternkarten sind gerade in Gebrauch. Hilf erst einer dieser Welten.'); if (!pay({ wissen: amount('wissen', 3, G.age) })) return UI.toast('Dafür fehlt Wissen.', 'wissen'); l.push('x' + (G.seed % 997) + '_' + T_().rndN++); snd('good'); }
 
@@ -133,18 +133,32 @@ const Gate = (() => {
   const guards = T => T_().sq.filter(s => s.o === 'wache' && s.c === T.id && !(s.trav > 0)).reduce((a, s) => a + force(s), 0);
   const da_ = (gate, T) => gate ? M.id === 'bunker' : M.id === T.m && !!M.home && Math.hypot(P.x / 16 - T.x, P.y / 16 - T.y) < 30;
   /* Angriff durch das Tor: Es wird von aussen angewaehlt, dann kommen die Gegner in Wellen. Der Schild haelt je Stufe eine Welle auf. */
-  const alarm = () => !!(raid && raid.gate) || M.id === 'bunker' && M.mobs.some(m => m.feind);
+  const alarm = () => !!(raid && raid.gate) || !!torFern || M.id === 'bunker' && M.mobs.some(m => m.feind);
+  /* Mehrspieler: Einer fuehrt den Angriff, alle anderen im Bunker sehen Tor, Wellen und Schild und koennen den Hebel umlegen. Geht er weg, uebernimmt der Naechste. */
+  let torFern = null, torS = 0, rufFern = 0;
+  const imBunker = () => [...Netz.leute.values()].find(q => q.id !== Netz.id() && q.k === 'bunker');
+  function torFremd(d, q) {
+    if (!d) { if (!torFern) return; torFern = null; UI.alarm(null); if (M.id === 'bunker') { if (M.gate) M.gate.shut = 1.5; snd('sieg'); UI.toast('Der Angriff ist abgewehrt!', 'star'); } return; }
+    if (raid && raid.gate && raid.ruf == null) return; const neu = !torFern; torFern = { w: d[0], W: d[1], uhr: d[2], sh: d[3], zu: d[4], n: d[5], ge: d[6], q, t: 0 }; if (neu && M.id === 'bunker') { dialing = null; if (!M.gate) M.gate = { o: 0, lit: 0, on: 0 }; UI.close(); UI.toast('Unerwartete Anwahl! Jemand kommt durch das Tor. Stell dich davor!', 'star'); }
+  }
+  function torFremdTakt(dt) {
+    const r = torFern, g = M.gate; if (M.id !== 'bunker') { if (r) { torFern = null; UI.alarm(null); } return; } if (!r) return;
+    if ((r.t += dt) > 2.5) { torFern = null; if (r.t < 9 && !Netz.hier().some(q => q.id < Netz.id())) { raid = { gate: 1, t: 400, w: r.w, W: r.W, n: r.n, uhr: r.uhr, sh: r.sh, zu: r.zu, ge: r.ge, l: -1 }; if (raid.w === 0 && raid.uhr == null) raid.uhr = 4; } else UI.alarm(null); return; }
+    if (r.uhr != null) r.uhr = Math.max(0, r.uhr - dt); torBild(r, g, dt); UI.alarm(r.w ? `${tr('Welle')} ${r.w} ${tr('von')} ${r.W}` : 'Unerwartete Anwahl!');
+  }
+  function torBild(r, g, dt) { if (!g) return; g.shut = 1; if ((r.al = (r.al || 0) - dt) < 0) { r.al = 3.2; snd('alarm'); } if (r.w === 0) { const l = Math.min(6, 8 - r.uhr | 0); if (l > g.lit) { g.lit = l; snd('lamp'); } if (r.uhr < 1.6) { if (g.o === 0) snd('gate'); g.o = Math.min(1, g.o + dt); g.on = Math.min(1, Math.max(0, 1.2 - r.uhr)); } } else { g.lit = 6; g.o = g.on = 1; } }
+  function torRuf(s) { rufFern = s > 0 ? G.time + s : 0; if (!rufFern) UI.alarm(null); else if (M.id !== 'bunker') { snd('alarm'); } }
   function torAlarm(n) {
     raid = { gate: 1, t: 400, w: 0, W: 2 + Math.min(3, Math.max(0, G.age - 5) >> 1), n: Math.max(2, Math.round(n * .6)), uhr: 8, sh: room('schild'), zu: 0, l: -1 }; T_().raidW = 1; if (!M.gate) M.gate = { o: 0, lit: 0, on: 0 }; dialing = null; UI.close();
     UI.toast(raid.sh ? 'Unerwartete Anwahl! Schließ den Schild am Leitstand oder stell dich vor das Tor.' : 'Unerwartete Anwahl! Jemand kommt durch das Tor. Stell dich davor!', 'star'); snd('alarm'); UI.alarm('Unerwartete Anwahl!');
   }
   function schildZu() {
+    if (torFern) return Netz.ev({ a: 'torhebel' }, { an: torFern.q });
     if (!raid || !raid.gate) return UI.toast(room('schild') ? `Der Schild ist bereit. Er hält ${room('schild')} Wellen auf, wenn jemand das Tor von außen öffnet.` : 'Hier schließt du den Schild vor dem Tor. Dafür braucht es erst den Schildraum.', 'door');
     if (!raid.sh) return UI.toast('Der Schild hat keine Kraft mehr. Kämpfen!', 'door'); raid.zu = raid.zu ? 0 : 1; snd('door'); UI.toast(raid.zu ? 'Der Schild ist geschlossen.' : 'Der Schild ist offen.', 'door');
   }
   function torTakt(dt) {
-    const r = raid, g = M.gate; g.shut = 1; if ((r.al = (r.al || 0) - dt) < 0) { r.al = 3.2; snd('alarm'); }
-    if (r.w === 0) { const l = Math.min(6, 8 - r.uhr | 0); if (l > g.lit) { g.lit = l; snd('lamp'); } if (r.uhr < 1.6) { if (g.o === 0) snd('gate'); g.o = Math.min(1, g.o + dt); g.on = Math.min(1, Math.max(0, 1.2 - r.uhr)); } } else { g.lit = 6; g.o = g.on = 1; }
+    const r = raid; torBild(r, M.gate, dt); if (Netz.an && (torS -= dt) <= 0) { torS = .5; Netz.ev({ a: 'tor', d: [r.w, r.W, r.uhr, r.sh, r.zu, r.n, r.ge || 0] }, { k: M.nk }); }
     if (r.uhr != null) {
       if ((r.uhr -= dt) > 0) return; r.uhr = null; r.w++; const x = M.gx * 16 + 8, y = (M.gy + 1.6) * 16; UI.alarm(`${tr('Welle')} ${r.w} ${tr('von')} ${r.W}`);
       if (r.zu && r.sh > 0) { r.sh--; r.ge = (r.ge || 0) + 1; for (let i = 0; i < 5; i++) burst(x + (i - 2) * 12, y - 20, '#8fe0d0', 14); snd('dumpf'); UI.toast(r.sh ? `Der Schild hält! Noch Kraft für ${r.sh} ${r.sh > 1 ? 'Wellen' : 'Welle'}.` : 'Der Schild hält, aber jetzt ist er leer.', 'door'); if (!r.sh) r.zu = 0; r.uhr = 4.5; if (r.w >= r.W) return geschafft(); return; }
@@ -153,10 +167,10 @@ const Gate = (() => {
     }
     if (!M.mobs.some(m => m.feind)) { if (r.w >= r.W) geschafft(); else { r.uhr = 5; UI.toast('Geschafft, aber das Tor ist noch offen. Gleich kommt die nächste Welle!', 'star'); } }
   }
-  function geschafft() { const r = raid, k = r.W - (r.ge || 0) * .5; raid = null; UI.alarm(null); const a = amount('wissen', 2 + k, G.age), b = 2 + Math.round(k * 1.5); gain('wissen', a, true); gain('relikt', b, true); G.st.tor = (G.st.tor || 0) + 1; M.gate.shut = 1.5; snd('sieg'); UI.toast(`Der Angriff ist abgewehrt! +${fmt(a)} Wissen, +${b} Relikte`, 'star'); save(); }
+  function geschafft() { if (Netz.an) Netz.ev({ a: 'tor' }, { k: M.nk }); const r = raid, k = r.W - (r.ge || 0) * .5; raid = null; UI.alarm(null); const a = amount('wissen', 2 + k, G.age), b = 2 + Math.round(k * 1.5); gain('wissen', a, true); gain('relikt', b, true); G.st.tor = (G.st.tor || 0) + 1; M.gate.shut = 1.5; snd('sieg'); UI.toast(`Der Angriff ist abgewehrt! +${fmt(a)} Wissen, +${b} Relikte`, 'star'); save(); }
   // Du bist woanders: kurze Frist, um in den Bunker zu kommen
-  function fernAlarm(n, los) { raid = { gate: 1, ruf: 50, n, los, t: 1e9 }; snd('alarm'); UI.toast('Alarm im Torbunker! Jemand wählt euer Tor an.', 'star'); }
-  function rufTakt(dt) { const r = raid; if (M.id === 'bunker') { raid = null; return torAlarm(r.n); } r.ruf -= dt; UI.alarm(`Angriff auf das Tor in ${Math.max(0, Math.ceil(r.ruf))}`, 1); if (r.ruf <= 0) { raid = null; UI.alarm(null); r.los(); } }
+  function fernAlarm(n, los) { raid = { gate: 1, ruf: 50, n, los, t: 1e9 }; if (Netz.an) Netz.ev({ a: 'torruf', s: 50 }); snd('alarm'); UI.toast('Alarm im Torbunker! Jemand wählt euer Tor an.', 'star'); }
+  function rufTakt(dt) { const r = raid, q = Netz.an && imBunker(); if (M.id === 'bunker' || q) { raid = null; UI.alarm(null); if (Netz.an) Netz.ev({ a: 'torruf', s: 0 }); return q && M.id !== 'bunker' ? Netz.ev({ a: 'raid', gate: 1, T: G.towns[0].id, n: r.n }, { an: q.id }) : torAlarm(r.n); } r.ruf -= dt; UI.alarm(`Angriff auf das Tor in ${Math.max(0, Math.ceil(r.ruf))}`, 1); if (r.ruf <= 0) { raid = null; UI.alarm(null); r.los(); } }
   function ueberfall(gate, T, n, o) {   // hier und jetzt, beim Spieler
     if (!da_(gate, T)) return; if (gate) return torAlarm(n);
     { const a = Math.random() * 6.283; let k = 0; for (let i = 0; i < 80 && k < n; i++) { const x = T.x + Math.cos(a + (Math.random() - .5) * .7) * (17 + i / 8), y = T.y + Math.sin(a + (Math.random() - .5) * .7) * (17 + i / 8); if (!solid(x | 0, y | 0)) { spawn(o ? o.k[k % 3] : M.welt ? 'garde' : k % 3 === 2 ? 'bogner' : 'raeuber', x * 16, y * 16, o ? o.lv : Math.min(G.age, G.gear.weapon), { raid: 1 }); k++; } } if (k) { raid = { t: o ? 220 : 100, T, o, halt: 0 }; UI.toast(o ? tr('{K} greift {S} an!').replace('{K}', tr(o.n)).replace('{S}', T.n) : `Räuber überfallen ${T.n}!`, 'star'); snd(o ? 'horn' : 'ouch'); } else if (o) Krieg.abgewehrt(true, T, o.id); return; }
@@ -166,7 +180,7 @@ const Gate = (() => {
     const gate = best('bunker') && Object.values(T_().w).some(w => w.free) && Math.random() < .5, T = G.towns[rnd(G.towns.length)], n = Math.max(1, Math.round((3 + G.age * .7) * (gate ? 1 - .15 * room('schild') : 1)));
     if (Netz.an && !da_(gate, T)) { const q = [...Netz.leute.values()].find(q => q.id !== Netz.id() && q.x != null && (gate ? q.k === 'bunker' : q.k === T.m && Math.hypot(q.x / 16 - T.x, q.y / 16 - T.y) < 30)); if (q) return Netz.ev({ a: 'raid', gate: gate ? 1 : 0, T: T.id, n }, { an: q.id }); }
     if (da_(gate, T)) return ueberfall(gate, T, n);
-    if (gate && !Netz.an && !M.ship) return fernAlarm(n, () => verlust(gate, T, n)); verlust(gate, T, n);
+    if (gate && (Netz.an || !M.ship)) return fernAlarm(n, () => verlust(gate, T, n)); verlust(gate, T, n);
   }
   function verlust(gate, T, n) {
     const def = (gate ? room('schild') * 2 + guards(G.towns[0]) * 2 + team().length * 2 : countB('wache', T.id) * 3 + guards(T) * 2) + 1.5, where_ = gate ? 'den Torbunker' : T.n;
@@ -264,7 +278,7 @@ const Gate = (() => {
   }
 
   /* ---------- Takt ---------- */
-  function tick(dt) { if (Netz.leiter()) raids(dt); if (M.weit) camps(); Koenig.tick(dt); Dorf.tick(dt); Neben.tick(dt); Freizeit.tick(); Krieg.tick(dt); Politik.tick(dt); Tempel.tick(dt); if (Netz.an || !scene && !UI.talking()) checkQuest_(); if (raid && raid.ruf != null) { if (!scene) rufTakt(dt); } else if (raid && raid.gate) { if (M.id !== 'bunker') { raid = null; UI.alarm(null); } else torTakt(dt); } else if (raid && raid.o && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.raid))) { const r = raid; raid = null; const da = M.mobs.some(m => m.raid); M.mobs = M.mobs.filter(m => !m.raid || m.ow); Krieg.abgewehrt(!da, r.T, r.o.id); } else if (raid && !raid.o && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid || m.ow); raid = null; } }
+  function tick(dt) { if (Netz.leiter()) raids(dt); if (M.weit) camps(); Koenig.tick(dt); Dorf.tick(dt); Neben.tick(dt); Freizeit.tick(); Krieg.tick(dt); Politik.tick(dt); Tempel.tick(dt); if (Netz.an || !scene && !UI.talking()) checkQuest_(); if (torFern) torFremdTakt(dt); if (rufFern && !raid && !torFern) { const s = rufFern - G.time; if (s <= 0 || s > 60) torRuf(0); else if (M.id !== 'bunker') UI.alarm(`Angriff auf das Tor in ${Math.ceil(s)}`, 1); } if (raid && raid.ruf != null) { if (!scene || Netz.an) rufTakt(dt); } else if (raid && raid.gate) { if (M.id !== 'bunker') { raid = null; UI.alarm(null); } else torTakt(dt); } else if (raid && raid.o && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.raid))) { const r = raid; raid = null; const da = M.mobs.some(m => m.raid); M.mobs = M.mobs.filter(m => !m.raid || m.ow); Krieg.abgewehrt(!da, r.T, r.o.id); } else if (raid && !raid.o && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid || m.ow); raid = null; } }
   function update(dt) {
     shots(dt); const g = M.gate; if (g) { if (dialing) { dialing.t += dt * (D.spd > 1 ? 2 : 1); const t = dialing.t; const l = Math.min(6, t / .3 | 0); if (l > g.lit) snd('lamp'); g.lit = Math.max(g.lit, l); g.o = Math.max(g.o, Math.min(1, (t - 1.6) * 1.1)); if (t > 2.3) g.on = Math.min(1, (t - 2.3) * 1.1); if (t > 2.1 && !dialing.sn) { dialing.sn = 1; snd('gate'); } if (t > 3.6) { const id = dialing.id; dialing = null; go(id); return; } } else if (g.shut > 0) g.shut -= dt; else if (g.lit || g.o > 0) { g.on = Math.max(0, g.on - dt); g.o = Math.max(0, g.o - dt * .6); if (g.o <= 0) g.lit = 0; } }
     if (M.ship) { if (P.moving) P.a = turn(P.a, Math.atan2(P.vy || 0, P.vx || 1), dt * 7); if (!M.mobs.some(m => m.feind) && Netz.wirt() && !Netz.wartet()) { if ((winT += dt) > 1.6) { winT = -1e9; Netz.ev({ a: 'sieg' }, { k: M.nk }); sectorWon(); return; } } }
@@ -284,6 +298,6 @@ const Gate = (() => {
   const pan = () => M.gate && (dialing || M.gate.on > .3) && Math.abs(P.x - M.gx * 16 - 8) < 90 && P.y - M.gy * 16 < 110 && P.y > M.gy * 16 - 20 ? 46 : 0;
   // Begleiter auf der Heimatwelt, wenn es gegen einen Koenig geht
   const gefolge = L => { if (M.home) mates = L.map((c, i) => ({ c, x: P.x + (i % 2 ? 14 : -14), y: P.y + 10 + i * 4, cd: 1, fr: 0, d: 0 })); };
-  return { shot, damage, gefolge, eigene, heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, adresse, adrErr, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, alarm, torJetzt: n => torAlarm(n || 5), raidNow: () => { T_().raidT = 0; } };
+  return { test: { fern: n => fernAlarm(n, () => verlust(1, G.towns[0], n)), raid: () => raid }, fuehrt: () => !!(raid && raid.gate && raid.ruf == null), torFremd, torRuf, schildZu, shot, damage, gefolge, eigene, heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, adresse, adrErr, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, alarm, torJetzt: n => torAlarm(n || 5), raidNow: () => { T_().raidT = 0; } };
 })();
 window.Gate = Gate;

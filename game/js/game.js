@@ -184,18 +184,23 @@ function finale() { if (G.won || !STORY[G.q] || !STORY[G.q].end || !pay(finalCos
 
 /* ---------- Karte, Kollision, Wege ---------- */
 let occ = new Map(), fremd = [];   // fremd: Haeuser der anderen Koenigreiche
-function rebuild() {
+// Kommt beim Wandern nur ein neues Dorf dazu (nur = 1), bleiben die Wege aller anderen Orte, wie sie sind
+let netzAlt = new Map();
+function rebuild(nur) {
+  const NZ = nur && netzAlt.m === OM ? netzAlt : new Map(), neuNZ = new Map(), je = (id, mach) => { let q = NZ.get(id); if (!q) { q = [new Set(), new Map()]; mach(q[0], q[1]); } neuNZ.set(id, q); for (const k of q[0]) pathTiles.add(k); for (const [k, v] of q[1]) OM.tuer.set(k, v); };
+  const pz = (id, mach) => { const k = 'p' + id, q = NZ.get(k) || mach(); neuNZ.set(k, q); return q; };
   if (M && M.home) OM = M; recalc(); window.WORKSHOP_STYLE = G.line.hand; occ = new Map(); const old = OM.pt || new Set(), W = OM.w; pathTiles = OM.pt = new Set(); const alt = OM.tuer || new Map(); OM.tuer = new Map();
   fremd = OM.weit ? Koenig.haeuser() : [];
   for (const b of fremd.length ? G.b.concat(fremd) : G.b) if (onMap(b)) for (let y = 0; y < BUILD[b.t].s; y++) for (let x = 0; x < BUILD[b.t].s; x++) occ.set((b.y + y) * W + b.x + x, b);
   for (const T of townsOn(OM.id)) {
-    Wege.netz(OM, T, townR(T), G.b.filter(b => onMap(b) && (b.c || 0) === T.id), k => { const b = occ.get(k); return (!b || feuer(b) && !sperrt(b, k % W, k / W | 0)) && !SOLID.has(gB(OM, k)) && !(oB(OM, k) && oB(OM, k).k === 'block'); }, k => occ.has(k) && !feuer(occ.get(k)), k => !!oB(OM, k) && !occ.has(k), pathTiles, OM.tuer);
+    je(T.id, (pathTiles, tuer) => Wege.netz(OM, T, townR(T), G.b.filter(b => onMap(b) && (b.c || 0) === T.id), k => { const b = occ.get(k); return (!b || feuer(b) && !sperrt(b, k % W, k / W | 0)) && !SOLID.has(gB(OM, k)) && !(oB(OM, k) && oB(OM, k).k === 'block'); }, k => occ.has(k) && !feuer(occ.get(k)), k => !!oB(OM, k) && !occ.has(k), pathTiles, tuer));
   }
-  if (fremd.length) for (const id of Koenig.alle()) { const T = { ...Koenig.hol(id), id: strHash(id) % 9e5 + 1e5 }, L = fremd.filter(b => b.kg === id); if (L.length) Wege.netz(OM, T, 13, L, k => { const b = occ.get(k); return !b && !SOLID.has(gB(OM, k)) && !(oB(OM, k) && oB(OM, k).k === 'block'); }, k => occ.has(k), k => !!oB(OM, k) && !occ.has(k), pathTiles, OM.tuer); }
-  if (fremd.length) for (const D_ of Dorf.alle()) { const L = fremd.filter(b => b.kg === D_.id); if (L.length) Wege.netz(OM, { ...D_, id: strHash(D_.id) % 9e5 + 1e5 }, 9, L, k => { const b = occ.get(k); return !b && !SOLID.has(gB(OM, k)) && !(oB(OM, k) && oB(OM, k).k === 'block'); }, k => occ.has(k), k => !!oB(OM, k) && !occ.has(k), pathTiles, OM.tuer); }
+  if (fremd.length) for (const id of Koenig.alle()) { const T = { ...Koenig.hol(id), id: strHash(id) % 9e5 + 1e5 }, L = fremd.filter(b => b.kg === id); if (L.length) je(id + L.map(b => b.t + b.x + ',' + b.y), (pathTiles, tuer) => Wege.netz(OM, T, 13, L, k => { const b = occ.get(k); return !b && !SOLID.has(gB(OM, k)) && !(oB(OM, k) && oB(OM, k).k === 'block'); }, k => occ.has(k), k => !!oB(OM, k) && !occ.has(k), pathTiles, tuer)); }
+  if (fremd.length) for (const D_ of Dorf.alle()) { const L = fremd.filter(b => b.kg === D_.id); if (L.length) je(D_.id + L.map(b => b.t + b.x + ',' + b.y), (pathTiles, tuer) => Wege.netz(OM, { ...D_, id: strHash(D_.id) % 9e5 + 1e5 }, 9, L, k => { const b = occ.get(k); return !b && !SOLID.has(gB(OM, k)) && !(oB(OM, k) && oB(OM, k).k === 'block'); }, k => occ.has(k), k => !!oB(OM, k) && !occ.has(k), pathTiles, tuer)); }
   // Spielart je Haus (Form und Farbe), Strassenschmuck
   for (const b of G.b) if (b.v == null) newLook(b); const st = Math.max(0, Math.min(11, G.age)); OM.putz = [];
-  for (const T of [...townsOn(OM.id), ...(fremd.length ? Koenig.alle().filter(i => Koenig.hol(i).st < 2).map(i => ({ ...Koenig.hol(i), b: 1 })) : [])]) OM.putz.push(...Forms.setze(T, T.b ? 13 : townR(T), st, (x, y) => { const k = y * W + x; return x > 1 && y > 1 && x < W - 2 && y < OM.h - 2 && !occ.has(k) && !SOLID.has(gB(OM, k)) && (!oB(OM, k) || pathTiles.has(k)); }, (x, y) => pathTiles.has(y * W + x)));
+  for (const T of [...townsOn(OM.id), ...(fremd.length ? Koenig.alle().filter(i => Koenig.hol(i).st < 2).map(i => ({ ...Koenig.hol(i), b: 1 })) : [])]) OM.putz.push(...pz(T.id, () => Forms.setze(T, T.b ? 13 : townR(T), st, (x, y) => { const k = y * W + x; return x > 1 && y > 1 && x < W - 2 && y < OM.h - 2 && !occ.has(k) && !SOLID.has(gB(OM, k)) && (!oB(OM, k) || pathTiles.has(k)); }, (x, y) => pathTiles.has(y * W + x))));
+  neuNZ.m = OM; netzAlt = neuNZ;
   if (window.View) View.paths(old, alt);
 }
 function newLook(b) { const near = []; for (const q of G.b) if (q !== b && q.t === b.t && q.v != null && (q.c || 0) === (b.c || 0)) near.push([q.v, Math.hypot(q.x - b.x, q.y - b.y) / 4]); return b.v = Forms.waehle(b.t, near, b.id); }
@@ -458,11 +463,14 @@ function chase(dt) {
   if ((P.huntT -= dt) <= 0) { P.huntT = .35; const tx = m.x >> 4, ty = m.y >> 4; P.path = findPath((a, b) => Math.abs(a - tx) + Math.abs(b - ty) <= 1, 2500); if (P.path && !P.path.length) P.path = [ty * M.w + tx]; if (!P.path) { P.miss = (P.miss || 0) + 1; if (P.miss > 5) { P.miss = 0; P.hunt = null; } } else P.miss = 0; }
 }
 function slide(ax, v, st) { for (const d of [st, -st]) { const o = 9 * Math.sign(d); if (ax === 'y' ? !hits(v, P.y + o) && !hits(P.x, P.y + d) : !hits(P.x + o, v) && !hits(P.x + d, P.y)) { P[ax] += d; return; } } }
-let spawnT = 0, landT = 0;
+let spawnT = 0, landT = 0, vorB = null;
+// Neue Orte in Reichweite: erst den Boden darunter Stueck fuer Stueck erzeugen, dann Haeuser und Wege
+function orteVor() { const L = []; for (const [T, r] of [...Koenig.alle().map(i => [Koenig.hol(i), 18]), ...Dorf.alle().map(d => [d, 14])]) if (T) for (let y = (T.y - r) >> 6; y <= (T.y + r) >> 6; y++) for (let x = (T.x - r) >> 6; x <= (T.x + r) >> 6; x++) if (!M.weit.seiten.has(y * 1024 + x)) L.push([x, y]); vorB = { m: M, L }; }
+
 // Auf weitem Land: aufdecken, Umgebung wachhalten, Tiere, lange Wege fortsetzen
 function land(vx, vy) {
   aufdecken(P.x >> 7, P.y >> 7, 1); animals(); if ((landT = (landT + 1) % 6) === 0) M.weit.voraus(P.x, P.y, vx, vy);
-  if (landT === 3 && M.weit.wach(P.x, P.y) && M === OM && Koenig.neu()) rebuild();
+  if (landT === 3 && M.weit.wach(P.x, P.y) && M === OM && Koenig.neu()) orteVor(); else if (vorB && landT & 1) { if (vorB.m !== M || M !== OM) vorB = null; else if (vorB.L.length) { if (M.weit.vor(...vorB.L[0])) vorB.L.shift(); } else { vorB = null; if (Koenig.neu()) rebuild(1); } }
   if (P.fern && !P.path && M === P.fern.m) { const f = P.fern; P.fern = null; laufe(f.x, f.y, f.use, f.n + 1); }
 }
 /* Laeuft zu einem Punkt der Karte, egal wie weit weg. Endet der Weg vorher, geht es von dort weiter. */

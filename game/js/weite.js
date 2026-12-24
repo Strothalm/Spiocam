@@ -92,10 +92,12 @@ function weite(k, seed, id, boden) {
     aktiv = z; an = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const R = gebiet(rx + a, ry + b); if (R) an.push(R); }
     for (const [n, l] of [['f', 'f'], ['deco', 'deco'], ['vork', 'vork']]) m[n] = (m[n] || []).filter(q => !q.reg).concat(...an.map(R => R[l])); return true;
   }
+  // Eine Seite in kleinen Schritten vorbereiten: je Aufruf hoechstens ein Gebiet oder die Seite selbst. true = fertig
+  function vor(X, Y) { const x0 = X * 64, y0 = Y * 64; for (let ry = (y0 - 1) >> 8; ry <= (y0 + 64) >> 8; ry++) for (let rx = (x0 - 1) >> 8; rx <= (x0 + 64) >> 8; rx++) if (rx >= 0 && ry >= 0 && rx < 256 && ry < 256 && !gebiete.has(ry * 256 + rx)) { gebiet(rx, ry); return false; } seite(X, Y); return true; }
   // Naechste Seiten schon vorher erzeugen, hoechstens eine je Bild
-  function voraus(x, y, vx, vy) { const px = x >> 10, py = y >> 10; for (const [a, b] of [[Math.sign(vx), Math.sign(vy)], [Math.sign(vx), 0], [0, Math.sign(vy)], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = px + a, Y = py + b; if (X >= 0 && Y >= 0 && X < 1024 && Y < 1024 && !seiten.has(Y * 1024 + X)) { seite(X, Y); return; } } }
+  function voraus(x, y, vx, vy) { const px = x >> 10, py = y >> 10; for (const [a, b] of [[Math.sign(vx), Math.sign(vy)], [Math.sign(vx), 0], [0, Math.sign(vy)], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = px + a, Y = py + b; if (X >= 0 && Y >= 0 && X < 1024 && Y < 1024 && !seiten.has(Y * 1024 + X)) { vor(X, Y); return; } } }
   m.weit = {
-    k, A, S, tote, boden, drin, wach, voraus, gebiet, an: () => an, bekannt: () => gebiete, seiten,
+    k, A, S, tote, boden, drin, wach, vor, voraus, gebiet, an: () => an, bekannt: () => gebiete, seiten,
     g: i => { const x = i & 65535, y = i >>> 16; return seite(x >> 6, y >> 6).g[(y & 63) * 64 + (x & 63)]; }, o: i => { const x = i & 65535, y = i >>> 16; return seite(x >> 6, y >> 6).o[(y & 63) * 64 + (x & 63)]; },
     leer: (x, y) => { if (drin(x, y)) { const j = (y - A) * S + x - A, n = k.o[j]; if (n && n.k !== 'block') k.o[j] = null; } const p = seiten.get((y >> 6) * 1024 + (x >> 6)); if (p) { const j = (y & 63) * 64 + (x & 63), n = p.o[j]; if (n && n.k !== 'block') p.o[j] = null; } },
     merke: L => { for (const [i, t] of L) { tote.set(i, t); const x = i & 65535, y = i >>> 16, p = seiten.get((y >> 6) * 1024 + (x >> 6)), n = p && p.o[(y & 63) * 64 + (x & 63)]; if (n) { n.dead = t; n.hp = 0; } } },
