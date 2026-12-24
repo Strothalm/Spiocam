@@ -33,7 +33,7 @@ function tidy(g) {
   if (L.b.length || L.towns.length || Object.keys(L.res).length) g.lost = L; return g;
 }
 function start(state) {
-  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Koenig.init(); Krieg.init(); Tutor.init(); started = true; npcs = [];
+  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Koenig.init(); Krieg.init(); Politik.init(); Tutor.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); EARTH.weit.wach(P.x, P.y, true); regrow(); rebuild();
   Netz.betrete(EARTH); const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
@@ -48,7 +48,7 @@ const disc = c => { if (!mult.c) return c; const o = {}; for (const r in c) o[r]
 const can = c => D.free || Object.keys(c).every(r => have(r) >= c[r]);
 function pay(c) { if (!can(c)) return false; if (!D.free) for (const r in c) G.res[r] -= c[r]; return true; }
 const maxHp = () => (100 + (mult ? mult.h : 0)) * (M && M.ship ? SHIPS[M.ship].hp : 1);
-function recalc() { let boost = effSum('p') + G.sats * .01 + (window.Wander ? Wander.boost() : 0); for (const b of G.b) if (BUILD[b.t].boost) boost += BUILD[b.t].boost * b.l; mult = { p: 1 + boost, g: 1 + effSum('g'), s: 1 + effSum('s'), h: effSum('h'), l: 1 + effSum('l'), w: 1 + effSum('w'), c: Math.min(.4, effSum('c')), a: 1 + effSum('a') }; }
+function recalc() { let boost = effSum('p') + G.sats * .01 + (window.Wander ? Wander.boost() : 0) + Politik.eff('prod'); for (const b of G.b) if (BUILD[b.t].boost) boost += BUILD[b.t].boost * b.l; mult = { p: 1 + boost, g: 1 + effSum('g'), s: 1 + effSum('s'), h: effSum('h'), l: 1 + effSum('l'), w: 1 + effSum('w') + Politik.eff('wissen'), c: Math.min(.5, effSum('c') + Politik.eff('bau')), a: 1 + effSum('a') }; }
 const best = t => G.b.reduce((m, b) => b.t === t ? Math.max(m, b.l) : m, 0);
 const countB = (t, c = town().id) => G.b.reduce((n, b) => n + (b.t === t && (UNIQUE.has(t) || (b.c || 0) === c) ? 1 : 0), 0);
 /* Staedte: jede hat Mittelpunkt x, y auf einer Karte m. Stadt 0 ist die Hauptstadt. */
@@ -58,7 +58,7 @@ function town(x = P.x / 16, y = P.y / 16) { let b = null, bd = 1e9; if (M && M.h
 const townOf = b => G.towns.find(t => t.id === (b.c || 0)) || G.towns[0];
 const lineOf = t => G.line[BUILD[t].line];
 const capB = (t, c = town().id) => { if (lineOf(t) < BUILD[t].u || (t === 'bunker' && G.gt.ring < 2)) return 0; const n = BUILD[t].max(lineOf(t)); return c && !UNIQUE.has(t) ? Math.ceil(n * .6) : n; };
-const capCit = () => G.b.reduce((n, b) => n + (b.t === 'haus' ? homeCap(b.l) : 0), 0);
+const capCit = () => G.b.reduce((n, b) => n + (b.t === 'haus' ? homeCap(b.l) : 0), 0) + Math.round(Politik.eff('wohn'));
 /* Aussehen der Buerger: aus der Kennung gewuerfelt, dadurch steht nichts Zusaetzliches im Spielstand */
 const LOOKS = new Map(); function lookOf(c) { if (typeof c.h === 'string') return c.h; const k = (c.id * 7 + strHash(c.n || '')) % 160; let l = LOOKS.get(k); if (!l) { let s = k * 7919 + 13; LOOKS.set(k, l = Figures.randomLook(() => (s = s * 16807 % 2147483647) / 2147483647, true)); } return l; }
 const skill = c => Math.min(10, Math.floor(Math.sqrt(c.xp / 6)));
@@ -66,7 +66,7 @@ const workersOf = b => G.cit.filter(c => c.j === b.id);
 const isProd = t => !!BUILD[t].pick;
 const effOf = b => workersOf(b).reduce((s, c) => s + .7 + .06 * skill(c), 0) / slots(b.l);
 const perMin = b => { const r = b.p; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b) * Krieg.lauf(b); };
-const eatPerMin = () => G.cit.length * .006 * rate(Math.max(0, G.age));
+const eatPerMin = () => G.cit.length * .006 * rate(Math.max(0, G.age)) * (1 - Math.min(.5, Politik.eff('essen')));
 function pickList(b) {
   return BUILD[b.t].pick.filter(r => r === 'wissen' || (RECIPES[r] ? RES[r].e <= lineOf(b.t) && Object.keys(RECIPES[r]).every(k => G.seen[k]) : G.seen[r] && RES[r].e <= Math.max(1, lineOf(b.t))));
 }
@@ -84,8 +84,8 @@ function economy(dt) {
   Gate.economy(m); Dorf.wirtschaft(m);
   const food = eatPerMin() * m, hungry = have('nahrung') < food && G.cit.length > 3; G.res.nahrung = Math.max(0, have('nahrung') - food);
   if (hungry && !G.hungry) UI.toast('Deine Bürger haben Hunger! Sie arbeiten nur halb so schnell.', 'nahrung'); G.hungry = hungry;
-  const learn = m * (1 + .1 * best('schule')); for (const c of G.cit) if (c.j) c.xp += learn;
-  G.citT += dt; const cap = capCit() - Wander.hold(), full = G.cit.length >= cap;   // die letzten Plaetze fuellen sich langsam: Raum fuer Leute von draussen
+  const learn = m * (1 + .1 * best('schule') + Politik.eff('lern')); for (const c of G.cit) if (c.j) c.xp += learn;
+  G.citT += dt * (1 + Politik.eff('zuzug')); const cap = capCit() - Wander.hold(), full = G.cit.length >= cap;   // die letzten Plaetze fuellen sich langsam: Raum fuer Leute von draussen
   if (!full && !G.wd.still && G.citT > (G.cit.length < cap * .6 ? 14 : 75) && !hungry && have('nahrung') > 3) { G.citT = 0; addCitizen(); } else if (full) G.citT = 0;
   G.reqT -= dt; if (G.reqT <= 0 && G.req.length < 3 && G.cit.length > 1) { G.reqT = 240; addRequest(); }
 }
@@ -111,7 +111,7 @@ function addRequest() {
 }
 function doRequest(i, drop) { const q = G.req[i]; if (!q) return; if (!drop) { if (!pay({ [q.r]: q.n })) return; for (const r in q.g) gain(r, q.g[r]); G.reqs = (G.reqs || 0) + 1; snd('good'); } G.req.splice(i, 1); }
 function craft(r, n) { const rec = RECIPES[r]; if (!D.free) for (const k in rec) n = Math.min(n, Math.floor(have(k) / rec[k])); if (n < 1) return; if (!D.free) for (const k in rec) G.res[k] -= n * rec[k]; gain(r, n); snd('craft'); }
-const tradeRate = () => .4 + .5 * (1 - Math.exp(-best('markt') / 14));
+const tradeRate = () => .4 + .5 * (1 - Math.exp(-best('markt') / 14)) + Politik.eff('handel');
 function trade(a, b, share) { const n = Math.floor(have(a) * share); if (n < 1 || a === b) return; G.res[a] -= n; gain(b, n * RES[b].r / RES[a].r * tradeRate()); snd('craft'); }
 
 /* ---------- Fortschritt ---------- */

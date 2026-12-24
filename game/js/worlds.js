@@ -138,7 +138,7 @@ const SECTORS = [
 ];
 
 /* Raeume, Staedte, Grenzen */
-const townMax = age => 1 + (age > 0) + Math.floor(Math.max(0, age) * 1.5);
+const townMax = age => 1 + (age > 0) + Math.floor(Math.max(0, age) * 1.5) + Math.floor(Politik.eff('stadt'));
 const foundCost = (n, age) => ({ ...matCost(Math.max(.9, age - .2), 1.6 + n * .5, 'stadt' + n, 4), nahrung: amount('nahrung', 4 + n, Math.max(0, age)) });
 
 /* Zweite Geschichte: das Sternentor. Laeuft neben der Hauptgeschichte, ab der Industriezeit. */

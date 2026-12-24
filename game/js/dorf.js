@@ -40,7 +40,7 @@ const Dorf = (() => {
   const waren = i => { const s = st(i), I = info(i), L = I.w || ART[I.k].w; return L.filter((r, n) => (n <= s.t || n === 0) && (n === 0 || RES[r].e <= Math.max(1, era()))); };
   const ware = i => { const s = st(i), L = waren(i); return L.includes(s.r) ? s.r : L[0]; };
   // Jedes weitere Dorf bringt etwas weniger, damit eigene Betriebe wichtig bleiben
-  const proMin = i => { const s = st(i), r = ware(i), n = mitarbeiter().indexOf(i), e = Math.min(era(), 1 + s.t * 2 + (RES[r].e > 4 ? 3 : 0)); return prodPerMin('holz', 1 + Math.max(0, Math.round((e - .6) * LV)), r) * (.6 + .2 * s.t) * (.6 + s.v * .004) / (1 + Math.max(0, n) * .1) * mult.p * (s.b ? 1.25 : 1); };
+  const proMin = i => { const s = st(i), r = ware(i), n = mitarbeiter().indexOf(i), e = Math.min(era(), 1 + s.t * 2 + (RES[r].e > 4 ? 3 : 0)); return prodPerMin('holz', 1 + Math.max(0, Math.round((e - .6) * LV)), r) * (.6 + .2 * s.t) * (.6 + s.v * .004) / (1 + Math.max(0, n) * .1) * mult.p * (s.b ? 1.25 : 1) * (1 + Politik.eff('dorf')); };
   const wunsch = i => { const a = era(), I = info(i), L = Object.keys({ ...MATS[a], ...MATS[Math.max(0, a - 1)] }).filter(r => G.seen[r] && r !== 'wissen' && r !== 'feuerstein' && !waren(i).includes(r)), h = strHash(i + 'w'); return ['nahrung', L[h % Math.max(1, L.length)]].filter((r, n, A_) => r && A_.indexOf(r) === n && !(I.k === 'bauern' && r === 'nahrung')); };
   const preis = i => { const o = {}; for (const r of wunsch(i)) o[r] = amount(r, 2.4 * Math.sqrt(timeFactor(era())), era()); return o; };
   const lehre = i => ({ wissen: amount('wissen', 2.2 * (1 + st(i).t * .5) * Math.sqrt(timeFactor(era())), era()) }), lehrMax = () => Math.min(5, era());
