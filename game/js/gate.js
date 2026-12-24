@@ -40,7 +40,7 @@ const Gate = (() => {
   }
   const TN = ['Neufunken', 'Glutheim', 'Sonnfurt', 'Eichgrund', 'Bronzebach', 'Lichtau', 'Sternfeld', 'Morgenrot'];
   function addTown(m, x, y, name) { const id = G.nid++, T = { id, m: m.id, x, y, n: (name || '').trim().slice(0, 18) || TN[id % TN.length] }; G.towns.push(T); const b = { id: G.nid++, t: 'zentrum', x: x - 2, y: y - 2, l: G.age + 1, c: id }; if (m.id !== 'erde') b.m = m.id; G.b.push(b); return T; }
-  function found(name) { const e = foundErr(); if (e) return UI.toast(e); const c = disc(foundCost(eigene(), G.age)); if (!pay(c)) return UI.toast('Dafür fehlt noch Material.'); const T = addTown(M, P.x >> 4, P.y >> 4, name); rebuild(); unstick(); burst(P.x, P.y, '#ffd45c', 40); snd('era'); UI.close(); UI.toast(T.n + ' ist gegründet!', 'home'); save(); }
+  function found(name) { const e = foundErr(); if (e) return UI.toast(e); const c = disc(foundCost(eigene(), G.age)); if (!pay(c)) return UI.toast('Dafür fehlt noch Material.'); const T = addTown(M, P.x >> 4, P.y >> 4, name); rebuild(); unstick(); burst(P.x, P.y, '#ffd45c', 40); snd('hymne'); UI.close(); UI.toast(T.n + ' ist gegründet!', 'home'); save(); }
   function travel(id) { const T = G.towns.find(t => t.id === id); if (!T) return; UI.close(); enter(mapOf(T.m), T.x * 16 + 8, (T.y + 3) * 16); }
 
   /* ---------- Trupps ---------- */
@@ -98,7 +98,7 @@ const Gate = (() => {
   function liberate(id) {
     const w = W(id), d = weltOf(id); if (w.free) return; w.free = 1; const m = worlds.get(id); if (m) { m.frei_ = 1; m.mobs = m.mobs.filter(b => !b.feind || b.camp || b.kg); m.shots = []; m.deco = m.deco.filter(x => x.k !== 'lager'); }
     const e = Math.min(11, d.lv), k = Math.sqrt(timeFactor(G.age)); for (const r of d.res) gain(r, amount(r, 4 * k, e), true); gain('sonnenerz', amount('sonnenerz', 3 * k, e), true); gain('relikt', 6 + d.lv, true); if (d.race) addRel(d.race, 30);
-    if (d.rnd) { T_().rndFree++; } recalc(); snd('era'); const last = id === 'aschenthron', msg = () => UI.toast(d.sieg, 'star'); if (M.id === id) Films.play(last ? 'sieg' : d.boss ? 'boss' : 'frei', { id }, msg); else msg();
+    if (d.rnd) { T_().rndFree++; } recalc(); snd('sieg'); const last = id === 'aschenthron', msg = () => UI.toast(d.sieg, 'star'); if (M.id === id) Films.play(last ? 'sieg' : d.boss ? 'boss' : 'frei', { id }, msg); else msg();
   }
   const blocked_ = id => { const b = weltOf(id).blockade; return b && !SECTORS.some(s => s.block === b && T_().sec[s.id]); };
   const addrOk = id => weltOf(id).kern <= room('kern') && !blocked_(id);
@@ -121,7 +121,7 @@ const Gate = (() => {
   function buildRoom(id) { const R = ROOMS[id], l = room(id) + 1; if (l > (R.max || 5) || l > Math.max(1, G.age - 4) || !pay(disc(roomCost(id, l)))) return; T_().rooms[id] = l; recalc(); snd('build'); if (M.id === 'bunker') { const x = P.x, y = P.y; enter(bunker(), x, y); } UI.toast(R.n + (l > 1 ? ' Stufe ' + l : ' ist fertig'), 'build'); }
   const roomMax = () => Math.min(5, Math.max(1, G.age - 4));
   function invent(t) { if (T_().relics[t.id] || room('labor') < t.r || !pay({ relikt: t.c })) return; T_().relics[t.id] = 1; recalc(); snd('level'); UI.toast('Erfunden: ' + t.n, 'relikt'); }
-  function buildShip(k) { const S = SHIPS[k]; if (S.ally || room('werft') < S.k || (T_().ships[k] || 0) >= 3 || !pay(disc(shipCost(k)))) return; const first = !Object.keys(T_().ships).length; T_().ships[k] = (T_().ships[k] || 0) + 1; T_().ship = T_().ship || k; snd('era'); if (first) { T_().ship = k; Films.play('stapel', { ship: k }); } else UI.toast(S.n + ' ist startbereit', 'rocket'); }
+  function buildShip(k) { const S = SHIPS[k]; if (S.ally || room('werft') < S.k || (T_().ships[k] || 0) >= 3 || !pay(disc(shipCost(k)))) return; const first = !Object.keys(T_().ships).length; T_().ships[k] = (T_().ships[k] || 0) + 1; T_().ship = T_().ship || k; snd('sieg'); if (first) { T_().ship = k; Films.play('stapel', { ship: k }); } else UI.toast(S.n + ' ist startbereit', 'rocket'); }
   const power = () => Object.entries(T_().ships).reduce((a, [k, n]) => a + SHIPS[k].pw * n, 0);
   function sortie(id) { const s = SECTORS.find(s => s.id === id), k = T_().ship && T_().ships[T_().ship] ? T_().ship : Object.keys(T_().ships)[0]; if (!s || !k) return; UI.close(); Films.play('start', { ship: k }, () => { const m = genRaum(G.seed + (T_().sec[id] || 0), s); m.ship = k; enter(m, m.sx, m.sy); P.hp = maxHp(); P.a = -1.57; }); }
   function sectorWon() { const s = SECTORS.find(s => s.id === M.sector), n = T_().sec[s.id] = (T_().sec[s.id] || 0) + 1, k = Math.sqrt(timeFactor(G.age)) * (n > 1 ? .5 : 1.5); gain('sonnenerz', amount('sonnenerz', (s.erz ? 6 : 3) * k, Math.min(11, s.lv)), true); gain('relikt', 2 + s.lv / 2 | 0, true); if (s.race) addRel(s.race, n > 1 ? 4 : 15); const f = () => { toBunker(); UI.toast(s.n + ': gewonnen!', 'rocket'); }; if (s.boss && n === 1) Films.play('schlacht', { sec: s.id, ship: M.ship }, f); else f(); }
@@ -254,7 +254,7 @@ const Gate = (() => {
     else if (f.t === 'schrein') { G.opened[f.id] = 1; const n = 2 + rnd(3) + (M.lv > 8 ? 2 : 0); gain('relikt', n); gain('wissen', amount('wissen', 2, G.age)); float(f.x, f.y - 20, '+' + n, 'relikt'); burst(f.x, f.y - 12, '#8fe0d0', 26); snd('good'); }
     else if (f.t === 'plan' || f.t === 'raum') UI.open('raum', f.room);
     else if (f.t === 'lift') surface();
-    else if (f.t === 'ruine') { if (G.age < 5) UI.toast(['Der Sand ist hier warm. Sogar nachts.', 'Unter dem Sand summt etwas, ganz leise. Im Takt.'][rnd(2)], 'star'); else { if (!T_().ring) { T_().ring = 1; snd('era'); } UI.open('ruine'); } }
+    else if (f.t === 'ruine') { if (G.age < 5) UI.toast(['Der Sand ist hier warm. Sogar nachts.', 'Unter dem Sand summt etwas, ganz leise. Im Takt.'][rnd(2)], 'star'); else { if (!T_().ring) { T_().ring = 1; snd('neu'); } UI.open('ruine'); } }
     return true;
   }
 

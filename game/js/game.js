@@ -153,7 +153,7 @@ function advance(l) {
 }
 function refreshAge() {
   const a = Math.min(11, Math.floor(devVal() + 1e-6)); recalc();
-  if (a > G.age) { G.age = a; for (const b of G.b) if (b.t === 'zentrum') b.l = a + 1; Films.era(a); snd('era'); rebuild(); }
+  if (a > G.age) { G.age = a; for (const b of G.b) if (b.t === 'zentrum') b.l = a + 1; Films.era(a); snd('era', a); rebuild(); }
 }
 function buyTech(t) { if (G.tech[t.id] || G.line.wiss < t.e || !pay(techCost(t))) return; G.tech[t.id] = 1; recalc(); P.hp = maxHp(); snd('level'); UI.toast('Erforscht: ' + t.n, 'wissen'); }
 const gearOk = g => { const t = G.gear[g] + 1; return t <= 12 && t <= G.line.hand + 1 && best('werkstatt') && can(disc(gearCost(g, t))) ? t : 0; };
@@ -180,7 +180,7 @@ function checkQuest() {
   if (Anfang.jetzt()) UI.story(Anfang.jetzt());
 }
 const finalCost = () => matCost(11.8, 6, 'ende', 6);
-function finale() { if (G.won || !STORY[G.q] || !STORY[G.q].end || !pay(finalCost())) return; G.won = true; scene = { k: 'end', t: 0 }; UI.close(); snd('era'); }
+function finale() { if (G.won || !STORY[G.q] || !STORY[G.q].end || !pay(finalCost())) return; G.won = true; scene = { k: 'end', t: 0 }; UI.close(); snd('era', 11); }
 
 /* ---------- Karte, Kollision, Wege ---------- */
 let occ = new Map(), fremd = [];   // fremd: Haeuser der anderen Koenigreiche

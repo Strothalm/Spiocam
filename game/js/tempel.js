@@ -82,7 +82,7 @@ const Tempel = (() => {
   const richtung = (x, y) => ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'][(Math.round(Math.atan2(y, x) / .7854) + 8) % 8];
   const versteckt = f => f.t === 'siegel' ? !!sah(M.tempel).s[f.n] : f.t === 'hort' ? !!sah(M.tempel).o || !sah(M.tempel).b : f.t === 'fund' ? !!G.opened[f.id] && f.k !== 'turm' && f.k !== 'brunnen' && f.k !== 'weiser' : false;
   const NAME = { turm: 'Aussichtsturm', kreis: 'Steinkreis', brunnen: 'Alter Brunnen', statue: 'Alte Statue', grab: 'Hügelgrab', karren: 'Umgekippter Karren', weiser: 'Wegweiser' }, WAS = { tempel: 'Betreten', raus: 'Hinaus', siegel: 'Entzünden', hort: 'Nehmen', tafel: 'Lesen', fund: 'Ansehen' };
-  function tot(m, drop) { const s = st(M.tempel); s.b = 1; drop('wissen', amount('wissen', 3, Math.max(0, G.age))); burst(m.x, m.y - 10, '#ffd45c', 50); snd('era'); UI.toast('Der Hüter senkt den Kopf und wird wieder zu Stein. Der Weg ist frei.', 'star'); }
+  function tot(m, drop) { const s = st(M.tempel); s.b = 1; drop('wissen', amount('wissen', 3, Math.max(0, G.age))); burst(m.x, m.y - 10, '#ffd45c', 50); snd('sieg'); UI.toast('Der Hüter senkt den Kopf und wird wieder zu Stein. Der Weg ist frei.', 'star'); }
   function tick(dt) {
     if (M.tempel == null) return; const i = M.tempel; if (M.zu && offen(i)) { tor(M); snd('gate'); burst(M.tor[1][0] * 16 + 8, M.tor[1][1] * 16, '#e8c47c', 40); }
     if (!M.zu && !sah(i).b && Netz.wirt() && !M.mobs.some(m => m.k === 'hueter')) { const m = Object.assign(mkMob('hueter', 20 * 16 + 8, 8 * 16, tempelVon(i).lv), { feind: 1, boss: 1, name: tr('Hüter') + ' · ' + tr(tempelVon(i).n) }); M.mobs.push(m); }

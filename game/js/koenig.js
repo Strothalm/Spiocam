@@ -161,7 +161,7 @@ const Koenig = (() => {
     const n = Math.max(4, Math.round(neu.reduce((s, b) => s + (b.t === 'haus' ? homeCap(b.l) : 0), 0) * .8)), da = new Set(G.cit.map(c => c.n)), pool = NAMES.filter(q => !da.has(q)), jobs = neu.filter(b => isProd(b.t) && b.p).sort((x, y) => (y.p === 'nahrung') - (x.p === 'nahrung')).flatMap(b => Array(slots(b.l)).fill(b.id));
     for (let i = 0; i < n; i++) { const nm = pool.length ? pool.splice(Math.random() * pool.length | 0, 1)[0] : NAMES[Math.random() * NAMES.length | 0] + ' ' + (G.nid % 90 + 2); G.cit.push({ id: G.nid++, n: nm, h: Math.random() * 4 | 0, j: jobs[i] || null, xp: 60 * e }); }
     const L = { nahrung: amount('nahrung', 10, a), wissen: amount('wissen', 6, a) }; for (const r of Object.keys(MATS[a]).filter(r => G.seen[r]).slice(0, 3)) L[r] = amount(r, 6, a); for (const r in L) gain(r, L[r], true);
-    G.st.kg = (G.st.kg || 0) + 1; rebuild(); unstick(); snd('era'); save(); Netz.ev({ a: 'kg', id, n }); gefallen(id, n, friedlich, () => urteil(id, e));
+    G.st.kg = (G.st.kg || 0) + 1; rebuild(); unstick(); snd('sieg'); save(); Netz.ev({ a: 'kg', id, n }); gefallen(id, n, friedlich, () => urteil(id, e));
   }
   // Film und Nachricht: bei allen, die mitspielen
   function gefallen(id, n, friedlich, danach) { const I = info(id); if (!I) return; UI.toast(tr('{S} gehört jetzt zu dir. {N} Bürger schließen sich an!').replace('{S}', I.n).replace('{N}', n), 'people'); const f = () => { if (danach) danach(); }; if (scene && !danach) return; Films.play('sturz', { id, frei: friedlich, e: zeit(id) }, f); }

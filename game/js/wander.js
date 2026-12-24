@@ -110,7 +110,7 @@ const Wander = (() => {
   }
   const boost = () => G && G.wd ? Math.floor(G.wd.z / 10) * .006 : 0;
   const festCost = () => ({ nahrung: amount('nahrung', 2 + Math.min(6, G.cit.length * .12), era()), holz: amount('holz', 1.5, era()) }), festWait = () => Math.max(0, W().fest - G.time);
-  function feast() { if (festWait() || G.cit.length < 3 || !pay(festCost())) return; W().fest = G.time + 900; W().fire = G.time + 45; bond(18); for (let i = 0; i < Math.min(12, G.cit.length); i++) { const a = one(G.cit), b = one(G.cit); friend(a, b); } log(`Ganz ${G.town} hat zusammen gefeiert`); UI.close(); if (M !== EARTH) goHome(); snd('era'); UI.toast(`${G.town} feiert! Der Zusammenhalt steigt.`, 'star'); }
+  function feast() { if (festWait() || G.cit.length < 3 || !pay(festCost())) return; W().fest = G.time + 900; W().fire = G.time + 45; bond(18); for (let i = 0; i < Math.min(12, G.cit.length); i++) { const a = one(G.cit), b = one(G.cit); friend(a, b); } log(`Ganz ${G.town} hat zusammen gefeiert`); UI.close(); if (M !== EARTH) goHome(); snd('era', G.age); UI.toast(`${G.town} feiert! Der Zusammenhalt steigt.`, 'star'); }
   const feasting = () => W() && W().fire > G.time;
   // Spaziergaenger bleiben stehen und reden miteinander
   function chat(dt) {

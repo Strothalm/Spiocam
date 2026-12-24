@@ -2,7 +2,7 @@
 /* Fanfaren: kleine, selbst komponierte Stuecke fuer die grossen Momente. Jeder Anlass hat eigene Instrumente, eigene Lage und eigenen Rhythmus:
    truhe     Deckel knarrt, Streicher zittern sich hoch (Spannung, a = Laenge)       truheauf  Paukenschlag, helle Blaeser, Chor, Glitzer (a = 1: grosser Schatz)
    neu       Harfe und Glockenspiel, ganz ohne Trommeln                              held      Amboss, dann tiefe Hoerner
-   era       Gong und breiter Chor                                                   sieg      Trompeten und Marschtrommel
+   era       je Zeitalter ein eigenes Stueck, siehe zeiten.js (a = Zeitalter)         sieg      Trompeten und Marschtrommel
    erledigt  huepfendes Xylofon                                                      hymne     ruhige, feierliche Blaeser
    Bekommt von Sound die Bausteine und gibt die Klaenge zurueck. Tonhoehen sind Halbtoene, 60 ist das mittlere C. */
 const Fanfaren = ({ AC, ziel, rausch, leiser, wenig }) => {
@@ -23,7 +23,11 @@ const Fanfaren = ({ AC, ziel, rausch, leiser, wenig }) => {
   const pauke = (t, v = .5, m = 36) => { schlag('sine', hz(m) * 1.5, t, .85, v, hz(m)); rausche(t, .09, v * .3, 'lowpass', 1200, 200); }, becken = (t, l = 2.2, v = .11) => { rausche(t, l, v, 'highpass', 5200); rausche(t, l * .35, v * .7, 'bandpass', 3300); }, trommel = (t, v = .13) => { rausche(t, .11, v, 'bandpass', 2100); schlag('triangle', 210, t, .07, v * .8, 150); };
   // Funkenregen aus kleinen Glocken, laeuft nach oben weg
   const glitzer = (t, toene, n, l, v = .03) => { for (let i = 0; i < n; i++) glocke(toene[i % toene.length] + 12 * Math.floor(i / toene.length), t + i / n * l, .5, v * (1 - i / n * .5)); };
-  const akkord = (I, L, t, l, v) => L.forEach(m => I(m, t, l, v));
+  const akkord = (I, L, t, l, v, h) => L.forEach(m => I(m, t, l, v, h));
+
+  // Verzerrer fuer die Gitarre
+  let kurve = null; const zerre = zu => { const w = AC().createWaveShaper(); if (!kurve) { kurve = new Float32Array(512); for (let i = 0; i < 512; i++) kurve[i] = Math.tanh((i / 256 - 1) * 7); } w.curve = kurve; w.connect(zu); return w; };
+  const zeiten = Zeiten({ hz, halt, osz, filter, blech, chor, streich, schlag, glocke, harfe, xylo, rausche, pauke, becken, trommel, glitzer, akkord, zerre, raus: g => g.connect(B), gain: v => { const g = AC().createGain(); g.gain.value = v; return g; } });
 
   return {
     truhe(t, a = 1.4) {
@@ -42,7 +46,7 @@ const Fanfaren = ({ AC, ziel, rausch, leiser, wenig }) => {
     },
     neu(t) { buehne(t, 1.9, 1.7); [64, 66, 68, 71, 73, 76, 78, 80, 83, 85, 88].forEach((m, i) => harfe(m, t + i * .038, .035 + i * .004)); [[92, .46], [99, .62], [97, .78], [94, .94], [100, 1.12]].forEach(([m, d], i) => { glocke(m, t + d, i === 4 ? 2.2 : 1, .075); if (i === 4) glocke(m - 12, t + d, 2, .05); }); akkord(chor, [68, 71, 78], t + .4, 1.1, .022); },
     held(t) { buehne(t, 2.4, 1.1); for (const [d, v] of [[0, .11], [.24, .07]]) for (const f of [1180, 1760, 2930, 4350]) schlag('triangle', f * (d ? 1.06 : 1), t + d, f > 2000 ? .25 : .6, v * 900 / f); rausche(t, .06, .2, 'highpass', 3000); rausche(t + .24, .05, .13, 'highpass', 3000); [[50, .5, .22], [50, .75, .1], [57, .88, .4], [55, 1.32, .14], [57, 1.5, .14], [62, 1.68, 1.1]].forEach(([m, d, l]) => { blech(m, t + d, l, .07, .9); blech(m - 12, t + d, l, .05, .8); blech(m + 7, t + d, l, .028, .8); }); pauke(t + .5, .45, 38); pauke(t + .88, .4, 33); pauke(t + 1.5, .3, 38); pauke(t + 1.68, .55, 38); becken(t + 1.68, 1.2, .06); },
-    era(t) { buehne(t, 4, 1.1); [98, 147, 211, 263, 392].forEach((f, i) => schlag('sine', f, t, 4 - i * .5, .13 / (i + 1))); rausche(t, 1.6, .07, 'bandpass', 900, 300); [[[48, 55, 60, 64], 0], [[53, 57, 60, 65], .75], [[55, 59, 62, 67], 1.4], [[48, 55, 64, 67, 72, 74], 2.05]].forEach(([L, d], i) => { const l = i === 3 ? 2 : .62; akkord(chor, L.map(m => m + 12), t + d, l, .038); akkord(streich, L, t + d, l, .016); pauke(t + d, i === 3 ? .5 : .25, L[0] - 12); }); becken(t + 2.05, 2, .08); glocke(91, t + 2.05, 2.4, .05); },
+    era(t, a = 0) { const [l, v, spiel] = zeiten[Math.max(0, Math.min(11, a | 0))]; buehne(t, l, v); spiel(t); },
     sieg(t) { buehne(t, 2.6, 1.1); const M = [[70, 0, .09], [70, .12, .09], [70, .24, .09], [74, .36, .2], [70, .6, .09], [74, .72, .2], [77, .96, .09], [77, 1.08, .09], [82, 1.2, 1]]; for (const [m, d, l] of M) { blech(m, t + d, l, .09, 1.6); blech(m - 5 - (m === 74 ? -1 : 0), t + d, l, .045, 1.2); trommel(t + d, d === 1.2 ? .2 : .12); } for (const d of [.36, .72, 1.2]) pauke(t + d, .28, 34); for (let i = 0; i < 6; i++) trommel(t + 1.32 + i * .06, .05 + i * .012); trommel(t + 1.7, .18); becken(t + 1.2, 1.8, .09); },
     erledigt(t) { buehne(t, 1, 1.5); [[79, 0], [83, .11], [86, .22], [83, .33], [91, .5], [90, .61], [91, .72]].forEach(([m, d]) => { xylo(m, t + d); xylo(m - 12, t + d, .07); }); for (const d of [.5, .72]) trommel(t + d, .09); glocke(98, t + .72, .9, .035); },
     hymne(t) { buehne(t, 4.2, 1.1); [[[50, 57, 62, 66], 69, 0, .6], [[55, 59, 62, 67], 71, .65, .6], [[52, 59, 64, 67], 74, 1.3, .3], [[57, 61, 64, 69], 73, 1.62, .3], [[50, 57, 66, 69], 74, 1.98, 1.8]].forEach(([L, m, d, l]) => { akkord(blech, L, t + d, l, .03, .7); blech(m, t + d, l, .055, .9); chor(m, t + d, l, .035); if (l > .4) pauke(t + d, .28, L[0] - 12); }); glocke(86, t + 1.98, 2.6, .06); glocke(81, t + 2.5, 2.2, .04); },

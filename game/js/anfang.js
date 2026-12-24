@@ -39,7 +39,7 @@ const Anfang = (() => {
   const label = () => ({ feuer: 'Anfachen', traum: 'Ausruhen', malen: 'Malen' })[nah()] || '';
   function los(k = nah()) {
     if (!k) return false; stop(); UI.close();
-    if (k === 'feuer') Spiel.los({ titel: 'Das letzte Feuer', phasen: [{ k: 'quirl' }, { k: 'pusten' }], fertig: () => { fertig('feuer'); snd('era'); const a = glutOrt(); if (a) burst(a.x, a.y - 10, '#ffb04a', 40); } });
+    if (k === 'feuer') Spiel.los({ titel: 'Das letzte Feuer', phasen: [{ k: 'quirl' }, { k: 'pusten' }], fertig: () => { fertig('feuer'); snd('era', 0); const a = glutOrt(); if (a) burst(a.x, a.y - 10, '#ffb04a', 40); } });
     if (k === 'malen') Spiel.los({ titel: 'Der Malstein', zu: 'Weg hier', phasen: [{ k: 'malen' }], fertig: () => { fertig('malen'); save(); } });
     if (k === 'traum') Spiel.los({ titel: 'Der Traum', phasen: [{ k: 'traum' }], fertig: () => fertig('traum') }); return true;
   }
@@ -95,7 +95,7 @@ const Anfang = (() => {
     const leuchte = q => { an = q; anT = .42; snd('pling', [0, 3, 5, 7, 10, 12, 15][q]); }; return { hint: '', nach: 3.4, upd(dt, m) {
       anT -= dt; if (phase === 'zeig') { t0 += dt; if (t0 > .62) { t0 = 0; if (i < folge.length) leuchte(folge[i++]); else { phase = 'du'; i = 0; } } this.hint = 'Sieh hin: In welcher Reihenfolge leuchten die Sterne?'; return; } if (phase === 'warte') { if ((t0 += dt) > .5) neu(); return; }
       this.hint = `${tr('Jetzt du. Tippe die Sterne in derselben Reihenfolge an.')} ${i} / ${folge.length}`; let q = -1; if (m.p) S.forEach((s, k) => { if (Math.hypot(s[0] - m.x, s[1] - m.y) < 34) q = k; }); for (let k = 0; k < n; k++) if (m.key[k + 1]) { q = k; m.key[k + 1] = false; } if (q < 0) return; leuchte(q);
-      if (q === folge[i]) { funken(S[q][0], S[q][1], '#bfe8ff', 8, 80); if (++i >= folge.length) { if (++runde > 2) { this.fertig = true; this.guete = Math.max(.6, 1 - falsch * .08); this.tz = 0; this.hint = 'Ein Ring aus Sternen. Und dahinter wartet etwas.'; snd('era'); return; } phase = 'warte'; t0 = 0; snd('good'); } } else { falsch++; snd('dumpf'); i = 0; t0 = -.6; phase = 'zeig'; } },
+      if (q === folge[i]) { funken(S[q][0], S[q][1], '#bfe8ff', 8, 80); if (++i >= folge.length) { if (++runde > 2) { this.fertig = true; this.guete = Math.max(.6, 1 - falsch * .08); this.tz = 0; this.hint = 'Ein Ring aus Sternen. Und dahinter wartet etwas.'; snd('neu'); return; } phase = 'warte'; t0 = 0; snd('good'); } } else { falsch++; snd('dumpf'); i = 0; t0 = -.6; phase = 'zeig'; } },
       mal(c, t, dt) {
         const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a0826'); g.addColorStop(.7, '#2a1440'); g.addColorStop(1, '#6a2a3a'); c.fillStyle = g; c.fillRect(0, 0, W, H); for (let k = 0; k < 90; k++) { const x = Art.hash(k, 1, 9) * W | 0, y = Art.hash(k, 2, 9) * 270 | 0; c.fillStyle = `rgba(255,240,220,${.25 + .4 * Math.abs(Math.sin(t * .8 + k))})`; c.fillRect(x, y, 1 + (k % 9 ? 0 : 1), 1 + (k % 9 ? 0 : 1)); }
         c.fillStyle = '#120816'; for (let x = 0; x < W; x += 4) { const h = 14 + Math.sin(x * .02) * 8 + Math.sin(x * .07) * 4; c.fillRect(x, H - h, 4, h); } if (phase === 'du' || this.fertig) { c.strokeStyle = 'rgba(160,220,255,.7)'; c.lineWidth = 2; c.beginPath(); for (let k = 0; k < (this.fertig ? 0 : i); k++) { const s = S[folge[k]]; k ? c.lineTo(...s) : c.moveTo(...s); } c.stroke(); }
