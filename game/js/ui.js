@@ -145,7 +145,9 @@ const UI = (() => {
   function buildBar() { const b = $('#bb'); if (!build && !started) return b.hidden = true; $('#nav').hidden = $('#act').hidden = !!build; b.hidden = !build; if (build) b.innerHTML = `<p>Tippe auf den Platz, an dem ${buildName(build.t, build.move ? build.move.l : 1)} stehen soll.</p>${btn('place', '', 'Hier bauen', { c: 'go' })}${btn('spot', '', 'Platz vorschlagen')}${btn('cancel', '', 'Abbrechen')}`; }
   let lastToast = '', lastAt = 0;
   let alT = null, alE = null; function alarm(t, ruf) { if (t === alT) return; alT = t; if (!alE) { alE = document.createElement('div'); alE.id = 'alarm'; $('#toasts').before(alE); } alE.hidden = !t; if (t) alE.innerHTML = `<b>${tr(t)}</b>${ruf ? btn('bunker', '', 'Zum Torbunker', { c: 'go' }) : ''}`; }
-  function toast(t, i) { if (t === lastToast && Date.now() - lastAt < 1500) return; lastToast = t; lastAt = Date.now(); const d = document.createElement('div'); d.innerHTML = (i ? ic(i) : '') + `<span>${esc(t)}</span>`; $('#toasts').append(d); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); setTimeout(() => d.remove(), 3600); }
+  // Im Film stoeren Meldungen: sie warten, bis er vorbei ist
+  const spaeter = []; let wartet = 0;
+  function toast(t, i) { if (scene && scene.film) { if (spaeter.length < 3 && !spaeter.some(x => x[0] === t)) spaeter.push([t, i]); if (!wartet) wartet = setInterval(() => { if (scene) return; clearInterval(wartet); wartet = 0; for (const x of spaeter.splice(0)) toast(...x); }, 300); return; } if (t === lastToast && Date.now() - lastAt < 1500) return; lastToast = t; lastAt = Date.now(); const d = document.createElement('div'); d.innerHTML = (i ? ic(i) : '') + `<span>${esc(t)}</span>`; $('#toasts').append(d); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); setTimeout(() => d.remove(), 3600); }
 
   /* ---------- Dialoge ---------- */
   // Gespraeche der Geschichte laufen im Mehrspieler bei allen gleich: Wer weiterklickt, blaettert fuer alle um.
@@ -181,7 +183,10 @@ const UI = (() => {
   $('#talk').addEventListener('click', e => { if (!e.target.closest('button')) nextLine(); });
   const era = a => Films.era(a);
 
-  function season(s) { const o = $('#sea'); o && o.remove(); const d = document.createElement('div'); d.id = 'sea'; d.innerHTML = `<h2>${Season.INFO[s].n}</h2><p>${Season.INFO[s].hint}</p>`; root.append(d); setTimeout(() => d.remove(), 4200); }
+  function season(s) {
+    // Zuhause und in Ruhe: ein kleiner Film, in dem die Karte im Hintergrund neu gemalt wird. Sonst nur ein Schriftzug
+    if (Opt.get('films') && !scene && M === EARTH && M.home && !UI.pause() && !build && !M.mobs.some(m => (m.angry || m.feind) && Math.hypot(m.x - P.x, m.y - P.y) < 420) && !(window.Krieg && Krieg.schlacht())) return Films.play('jahr', { s, a: G.sea.i });
+    const o = $('#sea'); o && o.remove(); const d = document.createElement('div'); d.id = 'sea'; d.innerHTML = `<h2>${Season.INFO[s].n}</h2><p>${Season.INFO[s].hint}</p>`; root.append(d); setTimeout(() => d.remove(), 4200); }
 
   /* ---------- Aktionen ---------- */
   const enc = () => { G.last = Date.now(); return btoa(unescape(encodeURIComponent(JSON.stringify(G)))); };

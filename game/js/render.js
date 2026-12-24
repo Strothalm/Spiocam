@@ -24,6 +24,12 @@ const View = (() => {
   const newJob = (a, b) => ({ m: M, a, b, s: sNow(), it: M.paint ? WArt[M.paint](M, a, b) : Nature.chunkJob(M, a, b, sNow(), Math.max(0, G.age), M === OM ? pathTiles : null, M === OM ? OM.tuer : null) });
   const put = (j, c) => { const cs = j.m.chunks; cs.set(key(j.a, j.b), { c, s: j.s, u: tm }); if (cs.size > MAXC) { let o = null, ou = 1e18; for (const [k, v] of cs) if (v.u < ou) { ou = v.u; o = k; } cs.delete(o); } };
   function runJob(j, until) { for (;;) { const r = j.it.next(); if (r.done) { put(j, r.value); return true; } if (performance.now() > until) return false; } }
+  // Waehrend eines Films die Karte in der neuen Jahreszeit fertig malen. Gibt zurueck, wie viele Stuecke noch fehlen
+  function vorlauf(budget, rand = 2) {
+    if (!M || !M.chunks) return 0; S = M === EARTH ? Season.now() : 1; const a0 = Math.floor(ox / CP) - rand, b0 = Math.floor(oy / CP) - rand, a1 = Math.floor((ox + VW - 1) / CP) + rand, b1 = Math.floor((oy + VH - 1) / CP) + rand, na = Math.ceil(M.w / 8), nb = Math.ceil(M.h / 8), s = sNow(), L = []; tm++;
+    for (let b = Math.max(0, b0); b <= Math.min(nb - 1, b1); b++) for (let a = Math.max(0, a0); a <= Math.min(na - 1, a1); a++) { const c = M.chunks.get(key(a, b)); if (c) c.u = tm; if (!c || c.old || c.s !== s) L.push([Math.hypot(a - (a0 + a1) / 2, b - (b0 + b1) / 2), a, b]); }
+    if (!L.length || L.length > MAXC) return 0; L.sort((x, y) => x[0] - y[0]); if (job && (job.m !== M || job.s !== s)) job = null; if (!job) job = newJob(L[0][1], L[0][2]); if (runJob(job, performance.now() + budget)) { job = null; return L.length - 1; } return L.length;
+  }
   function ground(budget) {
     const a0 = Math.floor(ox / CP), b0 = Math.floor(oy / CP), a1 = Math.floor((ox + VW - 1) / CP), b1 = Math.floor((oy + VH - 1) / CP), na = Math.ceil(M.w / 8), nb = Math.ceil(M.h / 8), s = sNow(); let want = null, wd = 1e9; const mx = (a0 + a1) / 2, my = (b0 + b1) / 2, vx = Math.sign(Math.trunc((P.x - px0) * 4)), vy = Math.sign(Math.trunc((P.y - py0) * 4)); px0 = P.x; py0 = P.y;
     for (let b = b0 - 1; b <= b1 + 1; b++) for (let a = a0 - 1; a <= a1 + 1; a++) {
@@ -192,7 +198,7 @@ const View = (() => {
   const dkMap = () => !M.home || nightV > .05 || M.amb && M.amb[1] < 180;
   function dFeat(im, x, y) { cx.drawImage(im, x, y); if (im.fires && im.fires.length) fires(im.fires, x, y); }
   resize();
-  return { render, zoom, world, paths, resize, fade: () => { black = 1.15; roof.clear(); }, night: () => nightV, crowd: () => low ? 12 : mid ? 24 : 40, low: v => { if (v == null) return low; low = v; slowT = v ? 3 : -3; }, info: () => ({ low, SC, VW, VH, ox, oy, dpr, chunks: M.chunks.size, lights: ln, list: list.length }) };
+  return { render, vorlauf, zoom, world, paths, resize, fade: () => { black = 1.15; roof.clear(); }, night: () => nightV, crowd: () => low ? 12 : mid ? 24 : 40, low: v => { if (v == null) return low; low = v; slowT = v ? 3 : -3; }, info: () => ({ low, SC, VW, VH, ox, oy, dpr, chunks: M.chunks.size, lights: ln, list: list.length }) };
 })();
 window.View = View;
 

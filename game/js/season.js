@@ -36,11 +36,11 @@ const Season = (() => {
     if (frac() > .7 && S.warn !== a) { S.warn = a; const n = next(), p = prep(n); if (p < .999) UI.toast(`Bald kommt ${INFO[n].n === 'Frühling' ? 'das Tauwasser im Frühling' : INFO[n].n === 'Sommer' ? 'die Dürre im Sommer' : INFO[n].n === 'Herbst' ? 'der stürmische Herbst' : 'der Winter'}. Vorbereitet zu ${Math.floor(p * 100)} %.`, INFO[n].i); }
   }
   function roll(a) {
-    const S = G.sea, s = S.i & 3; if (!S.free && a > S.i) {
-      if (prep(s) >= .999) { S.ok++; const n = amount('wissen', 5 * Math.sqrt(timeFactor(G.age)), G.age); gain('wissen', n, true); UI.toast(`${INFO[s].risk} gut überstanden! +${fmt(n)} Wissen`, 'star'); }
-      else if (prep(s) < .5) UI.toast(`${INFO[s].risk}: Das war hart. Nächstes Jahr besser vorbereiten.`, INFO[s].i);
+    const S = G.sea, L = [], sag = (...x) => L.push(x), s = S.i & 3; if (!S.free && a > S.i) {
+      if (prep(s) >= .999) { S.ok++; const n = amount('wissen', 5 * Math.sqrt(timeFactor(G.age)), G.age); gain('wissen', n, true); sag(`${INFO[s].risk} gut überstanden! +${fmt(n)} Wissen`, 'star'); }
+      else if (prep(s) < .5) sag(`${INFO[s].risk}: Das war hart. Nächstes Jahr besser vorbereiten.`, INFO[s].i);
     }
-    S.d[s] = []; S.i = a; S.free = false; UI.season(a & 3);
+    S.d[s] = []; S.i = a; S.free = false; UI.season(a & 3); for (const x of L) UI.toast(...x);
   }
   // Wetter: jede Spielminute neu gewuerfelt. k: 0 klar, 1 Regen, 2 Sturm, 3 Schnee
   function weather() { const m = Math.floor(G.time / 60), h = strHash('w' + m + (G.seed & 4095)) % 1000 / 1000, s = now(), f = (G.time % 60) / 60, e = Math.min(1, Math.min(f, 1 - f) * 8), k = [h < .3 ? 1 : 0, h < .08 ? 1 : 0, h < .3 ? 2 : h < .42 ? 1 : 0, h < .65 ? 3 : 0][s]; return { k, a: k ? e : 0 }; }
