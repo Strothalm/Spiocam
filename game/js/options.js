@@ -83,7 +83,7 @@ const Sound = (() => {
   Opt.on(levels); document.addEventListener('visibilitychange', levels); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => wake(), { passive: true });
   const duck = an => { leise = an; levels(); };
   // Sprachaufnahme abspielen. ok() sagt nach dem Entpacken, ob sie noch gebraucht wird
-  async function sprich(daten, ok) { if (!wake()) return null; const b = await AC.decodeAudioData(daten); if (!ok()) return null; const q = AC.createBufferSource(); q.buffer = b; q.connect(vox); q.start(); return q; }
+  async function sprich(daten, ok) { if (!wake()) return null; const b = await AC.decodeAudioData(daten.slice(0)).catch(() => AC.decodeAudioData(Stimme.alsCaf(daten))); if (!ok()) return null; const q = AC.createBufferSource(); q.buffer = b; q.connect(vox); q.start(); return q; }
   return { play, tick, sprich, duck, mode: () => mode, state: () => AC && AC.state };
 })();
 const snd = (k, a) => Sound.play(k, a);

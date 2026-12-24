@@ -6,18 +6,10 @@
 package main
 
 import (
-	"archive/zip"
 	"bytes"
-	"crypto/rand"
-	"crypto/sha256"
 	_ "embed"
-	"encoding/hex"
 	"encoding/json"
-	"fmt"
-	"io"
 	"log"
-	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -33,47 +25,27 @@ import (
 	"github.com/jchv/go-webview2/pkg/edge"
 	"github.com/jchv/go-webview2/webviewloader"
 	"golang.org/x/sys/windows"
-
-	"demiurge/server"
 )
 
 //go:embed spiel.zip
-var paket []byte
+var eingebaut []byte
 
 // Microsofts Lade-Datei fuer WebView2 liegt als normale Datei neben den Spieldaten.
 //
 //go:embed WebView2Loader.dll
 var lader []byte
 
-// Beim Bauen gesetzt: -X main.entwickler=1
-var entwickler = ""
-
-// Server fuer Spiele mit Code, zum Beispiel http://spiel.example.de:7777. Beim Bauen gesetzt (DEMIURGE_VERMITTLUNG), steht nicht im Quelltext.
-var vermittlung = ""
-
-const host = "demiurge.example"
-
 var (
-	user32   = windows.NewLazySystemDLL("user32.dll")
-	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
-	dwm      = windows.NewLazySystemDLL("dwmapi.dll")
-	name     = "Demiurge"
-	seite    = "index.html"
-	daten    string
-	ordner   string
-	bereit   bool
-	altProc  uintptr
-	hwnd     uintptr
-	voll     bool
-	stil     uintptr
-	rahmen   [44]byte // WINDOWPLACEMENT
-	zu       bool
-	ansicht  webview.WebView
-	texte    sync.Map
-	beginn   = time.Now()
-	marke    = rand.Text() // kennt nur die eigene Seite, nicht die eines fremden Servers
-	wirt     *server.Server
-	auskunft string
+	user32  = windows.NewLazySystemDLL("user32.dll")
+	gdi32   = windows.NewLazySystemDLL("gdi32.dll")
+	dwm     = windows.NewLazySystemDLL("dwmapi.dll")
+	altProc uintptr
+	hwnd    uintptr
+	voll    bool
+	stil    uintptr
+	rahmen  [44]byte // WINDOWPLACEMENT
+	ansicht webview.WebView
+	texte   sync.Map
 )
 
 type fenster struct {
@@ -93,90 +65,7 @@ func text(s string) uintptr {
 	return uintptr(unsafe.Pointer(p.(*uint16)))
 }
 
-// notiz schreibt ein Protokoll, wenn DEMIURGE_PROTOKOLL eine Datei nennt.
-func notiz(a ...any) {
-	if d := os.Getenv("DEMIURGE_PROTOKOLL"); d != "" {
-		if f, err := os.OpenFile(d, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-			fmt.Fprintln(f, append([]any{time.Since(beginn).Milliseconds()}, a...)...)
-			f.Close()
-		}
-	}
-}
-
 func meldung(s string) { ruf("MessageBoxW", 0, text(s), text(name), 0x40) }
-
-// auspacken legt die Spieldateien in einen Ordner, dessen Name vom Inhalt abhaengt. Alte Fassungen werden entfernt.
-func auspacken() error {
-	h := sha256.Sum256(paket)
-	basis := filepath.Join(daten, "spiel")
-	kurz := hex.EncodeToString(h[:6])
-	ordner = filepath.Join(basis, kurz)
-	fertig := filepath.Join(ordner, ".fertig")
-	if _, err := os.Stat(fertig); err != nil {
-		z, err := zip.NewReader(bytes.NewReader(paket), int64(len(paket)))
-		if err != nil {
-			return err
-		}
-		for _, f := range z.File {
-			ziel := filepath.Join(ordner, filepath.FromSlash(f.Name))
-			if !strings.HasPrefix(ziel, ordner+string(os.PathSeparator)) || f.FileInfo().IsDir() {
-				continue
-			}
-			if err := os.MkdirAll(filepath.Dir(ziel), 0o755); err != nil {
-				return err
-			}
-			r, err := f.Open()
-			if err != nil {
-				return err
-			}
-			b, err := io.ReadAll(r)
-			r.Close()
-			if err != nil {
-				return err
-			}
-			if err := os.WriteFile(ziel, b, 0o644); err != nil {
-				return err
-			}
-		}
-		if err := os.WriteFile(fertig, nil, 0o644); err != nil {
-			return err
-		}
-	}
-	if l, err := os.ReadDir(basis); err == nil {
-		for _, e := range l {
-			if e.IsDir() && e.Name() != kurz && len(e.Name()) == 12 {
-				_ = os.RemoveAll(filepath.Join(basis, e.Name()))
-			}
-		}
-	}
-	return nil
-}
-
-// erweiterungen kopiert den Ordner "addons" neben der EXE dazu und nennt alle Eintraege fuer das Spiel.
-func erweiterungen() []string {
-	liste := []string{}
-	eigene := filepath.Join(ordner, "eigene")
-	_ = os.RemoveAll(eigene)
-	exe, err := os.Executable()
-	if err != nil {
-		return liste
-	}
-	aussen := filepath.Join(filepath.Dir(exe), "addons")
-	l, err := os.ReadDir(aussen)
-	if err != nil {
-		return liste
-	}
-	for _, e := range l {
-		von := filepath.Join(aussen, e.Name())
-		if _, err := os.Stat(filepath.Join(von, "addon.js")); !e.IsDir() || err != nil {
-			continue
-		}
-		if os.CopyFS(filepath.Join(eigene, e.Name()), os.DirFS(von)) == nil {
-			liste = append(liste, "eigene/"+url.PathEscape(e.Name())+"/addon.js")
-		}
-	}
-	return liste
-}
 
 // ausweichen startet das Spiel ohne WebView2.
 func ausweichen() {
@@ -272,102 +161,6 @@ func schliessen() {
 	ruf("SetTimer", hwnd, 77, 900, 0)
 }
 
-// gastgeber macht dieses Programm zum Server fuer Freunde und nennt Port, Passwort und Adressen.
-func gastgeber() string {
-	if wirt != nil {
-		return auskunft
-	}
-	fehler := func(t string, err error) string {
-		notiz("Server:", t, err)
-		b, _ := json.Marshal(map[string]string{"fehler": t})
-		return string(b)
-	}
-	z, err := zip.NewReader(bytes.NewReader(paket), int64(len(paket)))
-	if err != nil {
-		return fehler("Der Server ließ sich nicht starten.", err)
-	}
-	d := filepath.Join(daten, "Server")
-	pass, err := server.Gemerkt(d)
-	if err != nil {
-		return fehler("Der Ordner für die gemeinsame Welt lässt sich nicht anlegen.", err)
-	}
-	var l net.Listener
-	port := ""
-	for i := 7777; i < 7787 && l == nil; i++ {
-		port = fmt.Sprint(i)
-		l, err = net.Listen("tcp", ":"+port)
-	}
-	if err != nil {
-		return fehler("Der Server ließ sich nicht starten.", err)
-	}
-	s, err := server.Neu(server.Einstellungen{Dateien: z, Ordner: d, Passwort: pass, Max: 8, Log: func(t string) { notiz("Server:", t) }})
-	if err != nil {
-		l.Close()
-		return fehler("Die gemeinsame Welt lässt sich nicht öffnen.", err)
-	}
-	wirt = s
-	go func() { _ = (&http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}).Serve(l) }()
-	b, _ := json.Marshal(map[string]any{"port": port, "pass": pass, "adr": server.Adressen(port)})
-	auskunft = string(b)
-	notiz("Server laeuft auf", port)
-	return auskunft
-}
-
-// besuche schaut erst nach, ob unter der Adresse ein Demiurge-Server antwortet. Sonst staende man vor einer Fehlerseite.
-func besuche(u string) {
-	da := func() bool {
-		c := http.Client{Timeout: 6 * time.Second}
-		r, err := c.Get(u)
-		if err != nil {
-			notiz("Besuch:", err)
-			return false
-		}
-		defer r.Body.Close()
-		b, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-		return bytes.Contains(b, []byte("window.MEHRSPIELER=1"))
-	}()
-	ansicht.Dispatch(func() {
-		if zu {
-			return
-		}
-		if da {
-			ansicht.Navigate(u)
-		} else {
-			ansicht.Eval(`if(location.host==="` + host + `")Menu.unerreichbar()`)
-		}
-	})
-}
-
-// runde legt beim Server ein neues Spiel an (ohne Code) oder fragt, ob es den Code gibt. Die Antwort geht an Menu.runde.
-func runde(code string) {
-	aus := map[string]string{"fehler": "weg"}
-	c := http.Client{Timeout: 8 * time.Second}
-	q, err := http.NewRequest(http.MethodPost, vermittlung+"/runde", nil)
-	if code != "" {
-		q, err = http.NewRequest(http.MethodGet, vermittlung+"/runde?code="+url.QueryEscape(code), nil)
-	}
-	if err == nil {
-		q.Header.Set("X-Demiurge", "1")
-		var r *http.Response
-		if r, err = c.Do(q); err == nil {
-			var m map[string]string
-			if err = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&m); err == nil {
-				aus = map[string]string{"code": m["code"], "fehler": m["fehler"], "url": vermittlung + "/"}
-			}
-			r.Body.Close()
-		}
-	}
-	if err != nil {
-		notiz("Runde:", err)
-	}
-	b, _ := json.Marshal(aus)
-	ansicht.Dispatch(func() {
-		if !zu {
-			ansicht.Eval(`if(location.host==="` + host + `")Menu.runde(` + string(b) + `)`)
-		}
-	})
-}
-
 func fuelle(h, dc uintptr) {
 	var r [4]int32
 	ruf("GetClientRect", h, uintptr(unsafe.Pointer(&r)))
@@ -433,6 +226,7 @@ func main() {
 		}
 		return
 	}
+	paket = eingebaut
 	if err := auspacken(); err != nil {
 		meldung("Die Spieldateien konnten nicht ausgepackt werden:\n" + err.Error())
 		return
@@ -443,7 +237,8 @@ func main() {
 		}
 		_ = windows.SetDllDirectory(daten)
 	}
-	liste := erweiterungen()
+	exe, _ := os.Executable()
+	liste := erweiterungen(filepath.Join(filepath.Dir(exe), "addons"))
 	v, err := webviewloader.GetInstalledVersion()
 	notiz("WebView2", v, err)
 	if (v == "" || err != nil) && os.Getenv("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER") == "" {
@@ -475,6 +270,7 @@ func main() {
 		}
 		return
 	}
+	amFenster, gehe, js = ansicht.Dispatch, ansicht.Navigate, ansicht.Eval
 	notiz("Fenster da")
 	hwnd = uintptr(ansicht.Window())
 	altProc = ruf("SetWindowLongPtrW", hwnd, ^uintptr(3), windows.NewCallback(proc))

@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	demiurge/server v0.0.0
+	github.com/ebitengine/purego v0.11.3
 	github.com/jchv/go-webview2 v0.0.0-20260205173254-56598839c808
 	github.com/tc-hib/go-winres v0.3.3
 	golang.org/x/sys v0.5.0
