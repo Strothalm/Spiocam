@@ -162,7 +162,7 @@ const Forms = (() => {
     ['atrium', 'waben', 'rund', 'terrasse', '', 'kugeln', 'villa', 'keil'], ['pyramide', 'atrium', 'waben', 'helix', 'kugeln', 'ringturm', 'terrasse', ''],
     ['segel', 'ringturm', 'kristall', 'pyramide', 'helix', 'schwebe', '', 'atrium'], ['kristall', 'schwebe', '', 'segel', 'waben', 'ringturm', 'pyramide', 'teller']];
   const ZEN = [, , , , , , 'parlament', 'zentrale', 'kuppelring', 'palast', 'palast', 'krone'];
-  const N = t => t === 'haus' ? 8 : t === 'mine' ? 6 : ['zentrum', 'dyson', 'galaxis', 'fusion', 'beschl', 'tor', 'bunker', 'wache', 'kaserne', 'rampe', 'pumpe'].includes(t) ? 1 : 3;
+  const N = t => BUILD[t] && BUILD[t].frei ? 1 : t === 'haus' ? 8 : t === 'mine' ? 6 : ['zentrum', 'dyson', 'galaxis', 'fusion', 'beschl', 'tor', 'bunker', 'wache', 'kaserne', 'rampe', 'pumpe'].includes(t) ? 1 : 3;
   // malt die Form; true = fertig
   function draw(t, st, v, x) {
     if (st < 6) { const c = Object.assign(x, { v, st, h: 1, wr: Q.plaster, kr: alt(t, st, v).kr || Q.brick, ac: Q.red }), y = A[t] ? A[t](c) : null; if (y == null) return false; c.b.roofY = Math.max(4, Math.round(y)); return true; } const p = t === 'haus' ? PAL[(v * 3 + st * 7) % 10] : PAL[(v * 4 + st * 3 + t.length) % 10], c = Object.assign(x, { v, st, wr: p[0], kr: p[1], ac: p[2], h: t === 'haus' ? [1, .86, 1.06, .92, 1, .8, 1.08, .94][v % 8] : 1 });
