@@ -33,7 +33,7 @@ function tidy(g) {
   if (L.b.length || L.towns.length || Object.keys(L.res).length) g.lost = L; return g;
 }
 function start(state) {
-  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Koenig.init(); Krieg.init(); Politik.init(); Tutor.init(); started = true; npcs = [];
+  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Koenig.init(); Krieg.init(); Politik.init(); Angeln.init(); Tutor.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); EARTH.weit.wach(P.x, P.y, true); regrow(); rebuild();
   Netz.betrete(EARTH); const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
@@ -82,7 +82,7 @@ function nutzen(b) {
 // Der naechste grosse Sprung, damit man weiss, worauf man hinarbeitet
 function grosserSchritt(b) { const B = BUILD[b.t], f = B.pick ? slots : b.t === 'haus' ? homeCap : null; if (!f) return null; for (let l = b.l + 1; l < b.l + 12; l++) if (f(l) > f(b.l)) return [l, B.pick ? 'ein Arbeitsplatz mehr' : 'Platz für einen Bürger mehr']; return null; }
 const perMin = b => { const r = b.p; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b) * Krieg.lauf(b); };
-const eatPerMin = () => G.cit.length * .006 * rate(Math.max(0, G.age)) * (1 - Math.min(.5, Politik.eff('essen')));
+const eatPerMin = () => G.cit.length * .006 * rate(Math.max(0, G.age)) * (1 - Math.min(.6, Politik.eff('essen') + Angeln.spart()));
 function pickList(b) {
   return BUILD[b.t].pick.filter(r => r === 'wissen' || (RECIPES[r] ? RES[r].e <= lineOf(b.t) && Object.keys(RECIPES[r]).every(k => G.seen[k]) : G.seen[r] && RES[r].e <= Math.max(1, lineOf(b.t))));
 }
@@ -409,7 +409,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') act = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; act = false; joy = null; });
-function interact() { const f = nearFeature(); if (f) return useFeature(f); const b = nearBuilding(); if (b) return UI.open('geb', b); const v = vorHaus(); if (v) return geheZu(v); const c = Wander.nearNpc(); if (c) { stop(); Wander.villager(c); } }
+const nodeNear = () => { const x = P.x >> 4, y = P.y >> 4; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const n = nodeAt(x + a, y + b); if (n && n.k !== 'block') return true; } return false; };
+function interact() { const f = nearFeature(); if (f) return useFeature(f); const b = nearBuilding(); if (b) return UI.open('geb', b); const v = vorHaus(); if (v) return geheZu(v); if (Angeln.ufer() && !nodeNear() && !M.mobs.some(m => m.angry)) return Angeln.los(); const c = Wander.nearNpc(); if (c) { stop(); Wander.villager(c); } }
 function pressAct(v) { if (v && !blocked()) { const f = nearFeature(); if (f && !(M.mobs.some(m => Math.hypot(m.x - P.x, m.y - P.y) < 27))) { useFeature(f); return; } } act = v; }
 const world = e => View.world(e.clientX, e.clientY);
 cv.addEventListener('pointerdown', e => { if (scene) { if (scene.t > 1) Films.skip(); return; } if (blocked()) return; joy = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { } });

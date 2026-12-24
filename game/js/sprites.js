@@ -5,6 +5,7 @@ const Sprites = (() => {
   const { C, RAMP: Q, Buf, css, hash } = Art;
   function mk(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); fn((col, a, b, ww = 1, hh = 1) => { x.fillStyle = col; x.fillRect(a, b, ww, hh); }, x); return c; }
   const ICONS = {
+    fish: ['..........', '....bb....', '...bbbb..a', '.abbbbb.aa', 'abdbbbbaaa', 'aabbbbbaaa', '.aabbbb.aa', '...aaab..a', '....aa....', '..........'],
     log: ['..........', '......bbb.', '....bbabb.', '..bbaabbc.', '.bbaabbacc', '.bcbbaacc.', '.bbbaacc..', '.cbbcc....', '..cc......', '..........'],
     rock: ['..........', '...bbb....', '..bbaaa...', '.bbaaaaa..', '.baaaaaac.', 'baaacaaacc', 'aaaaaaaacc', 'aacaaaaccc', '.ccccccc..', '..........'],
     ore: ['..........', '...ggg....', '..gbbgg...', '.ggbagggg.', '.ggggggbg.', 'gggbbggagd', 'ggbbagggdd', 'gggaggbgdd', '.ddddddd..', '..........'],
