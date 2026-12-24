@@ -33,7 +33,7 @@ function tidy(g) {
   if (L.b.length || L.towns.length || Object.keys(L.res).length) g.lost = L; return g;
 }
 function start(state) {
-  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Koenig.init(); Tutor.init(); started = true; npcs = [];
+  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Koenig.init(); Krieg.init(); Tutor.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); EARTH.weit.wach(P.x, P.y, true); regrow(); rebuild();
   Netz.betrete(EARTH); const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
@@ -65,7 +65,7 @@ const skill = c => Math.min(10, Math.floor(Math.sqrt(c.xp / 6)));
 const workersOf = b => G.cit.filter(c => c.j === b.id);
 const isProd = t => !!BUILD[t].pick;
 const effOf = b => workersOf(b).reduce((s, c) => s + .7 + .06 * skill(c), 0) / slots(b.l);
-const perMin = b => { const r = b.p; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b); };
+const perMin = b => { const r = b.p; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b) * Krieg.lauf(b); };
 const eatPerMin = () => G.cit.length * .006 * rate(Math.max(0, G.age));
 function pickList(b) {
   return BUILD[b.t].pick.filter(r => r === 'wissen' || (RECIPES[r] ? RES[r].e <= lineOf(b.t) && Object.keys(RECIPES[r]).every(k => G.seen[k]) : G.seen[r] && RES[r].e <= Math.max(1, lineOf(b.t))));
@@ -117,7 +117,7 @@ function trade(a, b, share) { const n = Math.floor(have(a) * share); if (n < 1 |
 /* ---------- Fortschritt ---------- */
 function lineVal(l) {
   const s = G.line[l]; if (s < 0) return null; let f = 0, n = 0;
-  for (const t in BUILD) { const b = BUILD[t]; if (b.line !== l || t === 'zentrum' || b.maxL || b.u > s) continue; f += Math.max(0, Math.min(1, (best(t) - (s - b.u) * LV) / LV)); n++; }
+  for (const t in BUILD) { const b = BUILD[t]; if (b.line !== l || t === 'zentrum' || b.maxL || b.zus || b.u > s) continue; f += Math.max(0, Math.min(1, (best(t) - (s - b.u) * LV) / LV)); n++; }
   if (l === 'hand') { f += G.gear.tool > s ? 1 : 0; n++; }
   return s + (n ? f / n : 0);
 }
@@ -128,7 +128,7 @@ function lineReq(l) {   // offene Voraussetzungen fuer den naechsten Schritt
   if (s < 0) { for (const k in LINES[l].need) o.push([LINES[k].n + ': ' + LINES[k].st[LINES[l].need[k]], G.line[k] >= LINES[l].need[k]]); return o; }
   if (l === 'hand') o.push([GEAR.tool.names[s + 1] + ' besitzen', G.gear.tool > s]);
   else if (l === 'berg' && s === 0) o.push(['Faustkeil besitzen', G.gear.tool > 0]);
-  else { const ok = Object.keys(BUILD).filter(t => BUILD[t].line === l && t !== 'zentrum' && BUILD[t].u <= s && !BUILD[t].maxL), w = t => (s - BUILD[t].u) * LV + 3, t = ok.find(t => best(t) >= w(t)) || ok[0]; o.push([buildName(t, w(t)) + ' auf Stufe ' + w(t) + (ok.length > 1 ? ' (oder ein anderes ' + LINES[l].n + '-Gebäude)' : ''), best(t) >= w(t)]); }
+  else { const ok = Object.keys(BUILD).filter(t => BUILD[t].line === l && t !== 'zentrum' && BUILD[t].u <= s && !BUILD[t].maxL && !BUILD[t].zus), w = t => (s - BUILD[t].u) * LV + 3, t = ok.find(t => best(t) >= w(t)) || ok[0]; o.push([buildName(t, w(t)) + ' auf Stufe ' + w(t) + (ok.length > 1 ? ' (oder ein anderes ' + LINES[l].n + '-Gebäude)' : ''), best(t) >= w(t)]); }
   return o;
 }
 function advance(l) {
@@ -193,7 +193,7 @@ function solid(x, y) {
   if (nodeAt(x, y)) return true; if (M === OM) { const b = occ.get(i); if (b && sperrt(b, x, y)) return true; } return false;
 }
 /* Haeuser mit Innenraum: duenne Waende, vorn in der Mitte die Tuer. Drinnen kann man sich frei bewegen. */
-const hohl = b => b.t !== 'wache' && b.t !== 'bunker' && Houses.hohl(b.t, buildStyle(b.t, b.l));
+const hohl = b => b.t !== 'wache' && b.t !== 'kaserne' && b.t !== 'bunker' && Houses.hohl(b.t, buildStyle(b.t, b.l));
 const raumAt = (tx, ty) => { const b = M === OM ? occ.get(ty * M.w + tx) : null; return b && hohl(b) ? b : null; };
 const tuerX = b => b.x * 16 + BUILD[b.t].s * 8, tuerY = b => (b.y + BUILD[b.t].s) * 16, istTuer = (b, tx, ty) => ty === b.y + BUILD[b.t].s - 1 && tx === b.x + (BUILD[b.t].s >> 1);
 function drin(x = P.x, y = P.y) { const b = raumAt(x >> 4, y >> 4); return b && y < tuerY(b) - 1 ? b : null; }
@@ -296,7 +296,7 @@ function strike() {
   if (n.hp <= 0) { n.dead = I.wall ? 1e15 : now() + 70 + Math.random() * 50; if (n.k === 'rune') { G.st.rune++; n.dead = now() + 400; } stirbt(M, t[1] * M.w + t[0], n.dead); Netz.knotenWeg(M, t[1] * M.w + t[0], n.dead); burst(X, Y, RES[n.res].c[1], 9); if (P.target) { P.target = null; if (P.auto) goAuto(); } }
 }
 function killMob(m) {
-  if (!M.mobs.includes(m) || m.ow) return; M.mobs.splice(M.mobs.indexOf(m), 1); Netz.tot(m); G.st.kill++; if (m.mi != null && spuren.has(M.wk)) spuren.get(M.wk).m[m.mi] = now() + RUHE; if (P.hunt === m && MOBINFO[m.k].boss) P.hunt = null; if (Gate.kill(m)) return; burst(m.x, m.y, '#e8604c', 12); const e = Math.min(11, Math.max(M.lv, 0)), drop = (r, k, i) => { const n = Math.max(1, Math.round(hitGain(r) * k)); gain(r, n); float(m.x, m.y - 8 - i * 9, '+' + fmt(n), r); };
+  if (!M.mobs.includes(m) || m.ow) return; M.mobs.splice(M.mobs.indexOf(m), 1); Netz.tot(m); G.st.kill++; if (m.mi != null && spuren.has(M.wk)) spuren.get(M.wk).m[m.mi] = now() + RUHE; if (P.hunt === m && MOBINFO[m.k].boss) P.hunt = null; Krieg.gegnerTot(m); if (Gate.kill(m)) return; burst(m.x, m.y, '#e8604c', 12); const e = Math.min(11, Math.max(M.lv, 0)), drop = (r, k, i) => { const n = Math.max(1, Math.round(hitGain(r) * k)); gain(r, n); float(m.x, m.y - 8 - i * 9, '+' + fmt(n), r); };
   if (M === EARTH) { drop('nahrung', m.k === 'hase' ? 3 : 6, 0); drop('fell', m.k === 'hase' ? 3 : 7, 1); } else { drop(M.res, 6, 0); if (Math.random() < .4) drop('wissen', 6, 1); }
 }
 function hurt(m) {
@@ -429,7 +429,7 @@ function update(dt) {
   { const h = drin(); if (h !== P.in) { if (h || P.in) snd('door'); P.in = h; } } P.moving = !!l; if (!l && P.target && !P.path) { if (nodeAt(...P.target)) strike(); else { P.target = null; if (P.auto) goAuto(); } }
   if (act) strike(); if (P.hurt < -4) P.hp = Math.min(maxHp(), P.hp + dt * maxHp() * .05 * (1 + .4 * Gate.room('kranken'))); Gate.update(dt);
   if (M.weit) land(l ? vx : 0, l ? vy : 0);
-  Netz.takt(dt); if (!Netz.wartet()) for (const m of [...M.mobs]) m.ow ? Netz.geist(m, dt) : mobAI(m, dt);
+  Netz.takt(dt); if (!Netz.wartet()) for (const m of [...M.mobs]) m.ow ? Netz.geist(m, dt) : mobAI(m, dt); Krieg.update(dt);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0); for (const t of texts) { t.y -= 16 * dt; t.t -= dt * 1.1; } texts = texts.filter(t => t.t > 0);
   Wander.update(dt); if (M === OM) { walkers(dt); Wander.chat(dt); }
   if (build) { const s = BUILD[build.t].s; cam.x += ((build.x + s / 2) * 16 - cam.x) * Math.min(1, dt * 5); cam.y += ((build.y + s / 2) * 16 - cam.y) * Math.min(1, dt * 5); } else { cam.x += (P.x - cam.x) * Math.min(1, dt * 9); cam.y += (P.y - 6 - Gate.pan() - cam.y) * Math.min(1, dt * 9); }
@@ -466,7 +466,7 @@ function wildnis() {
   const wild = M.frei_ || Math.random() < .55, k = wild ? ['hirsch', 'hase', 'eber'][Math.random() * 3 | 0] : W.mobs[Math.random() * W.mobs.length | 0], m = mkMob(k, x, y, wild ? Math.max(0, W.lv - 4) : W.lv); m.wi = 1; if (!wild) m.feind = 1; M.mobs.push(m);
 }
 function mobAI(m, dt) {
-  const I = MOBINFO[m.k], Z = Netz.ziel(m), dx = Z.x - m.x, dy = Z.y - m.y, d = Math.hypot(dx, dy) || 1; m.hurt -= dt; m.t -= dt; m.an = (m.an || 0) + dt; if (Gate.ai(m, dt, dx, dy, d, Z === P)) return; if (d > 330) return;
+  const I = MOBINFO[m.k], Z = Krieg.ziel(m, Netz.ziel(m)), dx = Z.x - m.x, dy = Z.y - m.y, d = Math.hypot(dx, dy) || 1; m.hurt -= dt; m.t -= dt; m.an = (m.an || 0) + dt; if (Gate.ai(m, dt, dx, dy, d, Z === P)) return; if (d > 330) return;
   if (m.hurt > 0) { /* Rueckstoss laeuft aus */ } else if (I.flee && d < 58) { m.vx = -dx / d * I.sp; m.vy = -dy / d * I.sp; m.t = .5; } else if (!I.flee && (d < 95 || m.angry && d < 170)) { m.vx = dx / d * I.sp; m.vy = dy / d * I.sp; } else if (m.t <= 0) { m.t = 1 + Math.random() * 2; const a = Math.random() * 6.283, s = Math.random() < .5 ? 0 : I.sp * .4; m.vx = Math.cos(a) * s; m.vy = Math.sin(a) * s; }
   if (m.vx) m.flip = m.vx < 0; const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt; if (!solid(nx >> 4, m.y >> 4)) m.x = nx; else m.t = 0; if (!solid(m.x >> 4, ny >> 4)) m.y = ny; else m.t = 0; if (I.dmg && d < 13 && Z === P) hurt(m);
 }

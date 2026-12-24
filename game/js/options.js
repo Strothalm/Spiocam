@@ -1,7 +1,7 @@
 'use strict';
 /* Einstellungen (gelten fuer alle Spielstaende) und Klang mit eigener, laufend erzeugter Musik. */
 const Opt = (() => {
-  const DEF = { lang: 'de', vol: 70, mus: 45, sfx: 70, amb: 50, voice: 1, spr: 85, mute: 0, gfx: 'auto', fps: 0, weather: 1, ui: 100, raids: 1, shake: 1, films: 1, tut: 1, off: [], server: '', runden: [] }, KEY_ = 'demiurge.opt'; let o = { ...DEF }; const cb = [];
+  const DEF = { lang: 'de', vol: 70, mus: 45, sfx: 70, amb: 50, voice: 1, spr: 85, mute: 0, gfx: 'auto', fps: 0, weather: 1, ui: 100, raids: 1, blut: 1, shake: 1, films: 1, tut: 1, off: [], server: '', runden: [] }, KEY_ = 'demiurge.opt'; let o = { ...DEF }; const cb = [];
   try { o = { ...o, ...JSON.parse(localStorage.getItem(KEY_) || '{}') }; } catch (e) { /* Standardwerte */ }
   if (!localStorageOk() || !localStorage.getItem(KEY_)) o.lang = /^de/i.test(navigator.language || 'de') ? 'de' : 'en';
   function localStorageOk() { try { localStorage.getItem(KEY_); return true; } catch (e) { return false; } }

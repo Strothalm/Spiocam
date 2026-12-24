@@ -12,7 +12,7 @@ const Netz = (() => {
 
   /* ---------- Was wie abgeglichen wird (Pfade mit / getrennt, #12 ist das Element mit der Kennung 12) ---------- */
   const EIGEN = new Set(['name', 'hair', 'px', 'py', 'tu', 'last', 'mute', 'lk', 'slot', 'play', 'addons', 'nid', 'quiet', 'lost', 'gt/sqN', 'gt/films', 'gt/told', 'sea/told', 'sea/warn']);
-  const KEYED = /^(b|cit|towns|req|gt\/sq|wd\/L|wd\/L\/#[^/]+\/p)$/, PLATZ = /^sea\/d(\/\d)?$/, PLUS = /^(res\/.+|st\/(rune|chest|kill|camp)|sea\/(d\/\d\/\d|ok)|gt\/(w\/[^/]+\/kill|rel\/.+|rndFree)|kg\/[^/]+\/[rn]|st\/kg|wd\/[jz]|reqs|sats)$/;
+  const KEYED = /^(b|cit|towns|req|gt\/sq|hr\/zug|wd\/L|wd\/L\/#[^/]+\/p)$/, PLATZ = /^sea\/d(\/\d)?$/, PLUS = /^(res\/.+|st\/(rune|chest|kill|camp)|sea\/(d\/\d\/\d|ok)|gt\/(w\/[^/]+\/kill|rel\/.+|rndFree)|kg\/[^/]+\/[rn]|st\/kg|wd\/[jz]|reqs|sats)$/;
   const FLUECHTIG = /^wd\/L\/#[^/]+\/p\/#[^/]+\/(x|y|d|fr|mv)$/, LEITER = /^(citT|reqT|gt\/raidT|wd\/t|gt\/sq\/#[^/]+\/(p|trav)|cit\/#[^/]+\/xp)$/;
   const KT = /^kt\/[^/]+\/[^/]+$/, oder = (a, b) => { if (!a || a.length !== b.length) return b; let r = ''; for (let i = 0; i < b.length; i++) r += a[i] === '1' || b[i] === '1' ? '1' : '0'; return r; };
   const nicht = p => EIGEN.has(p) || p.length > 8 && p[0] === 'w' && FLUECHTIG.test(p) || (p === 'time' ? !ichLeiter() || !langsam : ichLeiter() && !langsam && LEITER.test(p));
@@ -115,13 +115,13 @@ const Netz = (() => {
     film: (d, q) => { if (d.s) seher.set(q.id, { k: d.k, v: d.s === 2 }); else seher.delete(q.id); }, rede: d => UI.rede(d.k, d.i),
     dop: () => UI.toast('Zwei haben zugleich auf denselben Fleck gebaut. Das ältere Haus bleibt, das Material für das andere kommt zurück.', 'build'),
     tr: (d) => { const m = M.mobs.find(m => m.nr === d.nr && !m.ow); if (!m || !(d.d > 0)) return; m.hp -= d.d; m.hurt = m.boss || MOBINFO[m.k].boss ? 0 : .15; m.fl = .12; m.angry = 1; if (d.vx || d.vy) { m.vx = d.vx; m.vy = d.vy; } if (m.hp <= 0) killMob(m); },
-    tot: (d) => { const m = M.mobs.find(m => m.nr === d.nr); if (!m) return; M.mobs.splice(M.mobs.indexOf(m), 1); burst(m.x, m.y, '#e8604c', 12); if (P.hunt === m && MOBINFO[m.k].boss) P.hunt = null; },
+    tot: (d) => { const m = M.mobs.find(m => m.nr === d.nr); if (!m) return; M.mobs.splice(M.mobs.indexOf(m), 1); Krieg.gegnerTot(m); burst(m.x, m.y, '#e8604c', 12); if (P.hunt === m && MOBINFO[m.k].boss) P.hunt = null; },
     gib: (d, q) => { if (!M.home) return; for (const e of d.m) { let m = M.mobs.find(m => m.nr === e[0]); if (!m) { posVon(q, { ...q, k: q.k, x: q.zx, y: q.zy, m: [e] }); m = M.mobs.find(m => m.nr === e[0]); } if (m) m.ow = 0; } },
     kn: (d) => { const m = d.k === 'erde' ? EARTH : M.nk === d.k ? M : null, n = m && oB(m, d.i); if (m) stirbt(m, d.i, d.d); if (n && n.k !== 'block') { n.dead = d.d; n.hp = 0; if (m === M) burst((d.i % m.w) * 16 + 8, (d.i / m.w | 0) * 16 + 8, RES[n.res] ? RES[n.res].c[1] : '#d9c39a', 6); } },
     ki: (d) => { const f = M.f.find(f => f.t === 'chest' && Math.abs(f.x - d.x) < 2 && Math.abs(f.y - d.y) < 2); if (f) f.open = true; },
     sch: (d) => { (M.shots || (M.shots = [])).push({ x: d.x, y: d.y, vx: Math.cos(d.w) * d.sp, vy: Math.sin(d.w) * d.sp, t: 1.6, geist: 1, own: d.f ? 0 : 1, d: 0, c: d.c, m: d.f && MOBINFO[d.f[0]] ? { k: d.f[0], lv: d.f[1] } : null }); if (Math.hypot(d.x - P.x, d.y - P.y) < 220) snd(d.f ? 'fire2' : 'fire'); },
     stand: (d) => { if (M.nk !== d.k) return; if (M.weit) M.weit.merke(d.n); else for (const [i, t] of d.n) if (M.o[i]) { M.o[i].dead = t; M.o[i].hp = 0; } for (const [x, y] of d.c) HOERT.ki({ x, y }); },
-    raid: (d) => { const T = G.towns.find(t => t.id === d.T) || G.towns[0]; Gate.ueberfall(d.gate, T, d.n); }, sieg: () => { if (M.ship) Gate.heimflug(); }, kg: d => Koenig.gefallen(d.id, d.n | 0),
+    raid: (d) => { const T = G.towns.find(t => t.id === d.T) || G.towns[0]; Gate.ueberfall(d.gate, T, d.n); }, sieg: () => { if (M.ship) Gate.heimflug(); }, kg: d => Koenig.gefallen(d.id, d.n | 0), heer: (d, q) => Krieg.fremdes(q.id, d.l || []), hran: d => { if (d.d) Krieg.kommt(d.d); },
   };
 
   /* ---------- Verbindung ---------- */

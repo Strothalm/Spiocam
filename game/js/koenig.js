@@ -139,10 +139,10 @@ const Koenig = (() => {
   function stelle(id, k, x, y, o) { const m = Object.assign(mkMob(k, x, y, kraft(id)), { feind: 1, kg: id, angry: 1 }, o); M.mobs.push(m); return m; }
   function warum(id) { const k = hol(id); return G.age < 1 ? 'Solange dein Dorf in der Steinzeit lebt, nimmt dich hier niemand ernst. Komm in der Jungsteinzeit wieder.' : k.st === 1 ? 'Der Kampf läuft schon.' : !hier(id) || !k || Math.hypot(platz(id).x - P.x, platz(id).y - P.y) > 420 ? 'Dafür musst du in der Stadt sein.' : ''; }
   function krieg(id) {
-    const w = warum(id); if (w) return UI.toast(w); const k = nimm(id); if (k.st) return; const p = platz(id), n = wachen(id); Object.assign(k, { st: 1, kk: 0, t: Math.round(G.time) }); leer = 0; rebuild();
+    const w = warum(id); if (w) return UI.toast(w); const k = nimm(id); if (k.st) return; const p = platz(id), heer = Krieg.stelleAuf({ m: M, kg: id, ort: info(id).n, volk: k.r >= 80 ? 5 : k.r >= 40 ? 3 : 0 }), n = Math.min(26, wachen(id) + Math.round(heer * .75)); Object.assign(k, { st: 1, kk: 0, t: Math.round(G.time) }); leer = 0; rebuild();
     for (let i = 0, z = 0; i < n && z < 400; z++) { const a = Math.random() * 6.283, d = 60 + Math.random() * 110, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d * .85; if (!frei(x, y) || Math.hypot(x - P.x, y - P.y) < 62) continue; stelle(id, i % 3 === 2 ? 'schuetz' : 'soldat', x, y); i++; }
     // Wer mitkommt: Leute aus deinen Trupps und, bei genug Rueckhalt, Buerger der Stadt
-    const L = G.cit.filter(c => c.j <= -10 || c.j === -1).slice(0, 3); for (let i = 0; i < (k.r >= 80 ? 2 : k.r >= 40 ? 1 : 0); i++) L.push({ id: k.x * 7 + i * 5, n: 'x', h: i }); Gate.gefolge(L.slice(0, 4));
+    const L = G.cit.filter(c => c.j <= -10 || c.j === -1).slice(0, 3); for (let i = 0; i < (k.r >= 80 ? 2 : k.r >= 40 ? 1 : 0); i++) L.push({ id: k.x * 7 + i * 5, n: 'x', h: i }); Gate.gefolge(heer ? [] : L.slice(0, 4));
     UI.close(); snd('horn'); UI.toast(tr('Die Wachen von {S} greifen zu den Waffen!').replace('{S}', info(id).n), 'star');
   }
   function friede(id, still) { const k = hol(id); if (!k || k.st !== 1) return; Object.assign(k, { st: 0, kk: 0 }); M.mobs = M.mobs.filter(m => m.kg !== id || m.ow); Gate.gefolge([]); rebuild(); if (!still) UI.toast(tr('{S} schließt die Tore wieder. Du kannst es jederzeit noch einmal versuchen.').replace('{S}', info(id).n)); }
@@ -191,7 +191,7 @@ const Koenig = (() => {
     }
   }
   const nah = (x, y, r) => alle().some(i => hol(i).st < 2 && Math.hypot(hol(i).x - x, hol(i).y - y) < r);
-  return { thron, herrVon, regiert: (w, rx, ry) => regiert(w, Math.floor(rx / FELD), Math.floor(ry / FELD)), init, neu, alle, hol, haeuser, zeit, kraft, wachen, platz, warum, krieg, friede, tot, sieg, gefallen, wunsch, preis, schenke, aufstand, lager, tick, nah, info, plane, wuerfle, weltVon, gesehen, haus };
+  return { thron, herrVon, regiert: (w, rx, ry) => regiert(w, Math.floor(rx / FELD), Math.floor(ry / FELD)), init, neu, alle, hol, nimm, haeuser, zeit, kraft, wachen, platz, warum, krieg, friede, tot, sieg, gefallen, wunsch, preis, schenke, aufstand, lager, tick, nah, info, plane, wuerfle, weltVon, gesehen, haus };
 })();
 window.Koenig = Koenig;
 
@@ -222,6 +222,7 @@ window.Koenig = Koenig;
         <div class="sec"><h3>Das Volk gewinnen</h3><p>Verschenke, was die Leute brauchen, oder vertreibe Räuber in der Umgebung. Je mehr Rückhalt du hast, desto weniger Wachen kämpfen. Bei 100 öffnet dir die Stadt von selbst die Tore, ganz ohne Kampf.</p><p>Rückhalt: ${Math.floor(k.r)} von 100</p>${bar(k.r / 100)}
         ${voll ? btn('kauf', id, 'Die Tore öffnen lassen', { c: 'go', dis: !!w }) : `<div class="grid">${Koenig.wunsch(id).map(r => { const c = Koenig.preis(id, r); return `<div class="card">${cost(c)}${btn('kgift', id + ':' + r, `${RES[r].n} verschenken`, { c: 'go', dis: !!w || !can(c) })}<span class="dim">+8 Rückhalt</span></div>`; }).join('')}</div>`}</div>
         <div class="sec"><h3>Herausfordern</h3><p>${Koenig.wachen(id)} Wachen stehen bereit. Sind sie besiegt, kommt der Thron selbst ins Feld.</p><p class="${stark ? 'ok' : 'no'}">Empfohlene Waffe: ${GEAR.weapon.names[Math.max(1, l)]}</p><p class="dim">Leute aus deinen Trupps kämpfen mit, ab 40 Rückhalt auch Bürger der Stadt. Wenn du umkippst, verlierst du nichts.</p>${btn('kkrieg', id, 'Zum Kampf herausfordern', { dis: !!w })}</div>
+        ${UI.kit.heerZiel ? UI.kit.heerZiel({ k: 'kg', id }) : ''}
         <p class="dim">Nach dem Sturz gehört die Stadt dir, mit allen Häusern und Bürgern. Sie zählt nicht zu deinen gegründeten Städten.</p>`];
     };
     Object.assign(A, { kauf: v => Koenig.aufstand(v), kkrieg: v => Koenig.krieg(v), kgift: v => { const [i, r] = v.split(':'); Koenig.schenke(i, r); }, kgo: v => { const p = Koenig.platz(v); Karte.geh({ x: p.x, y: p.y + 10 }); } });
