@@ -100,6 +100,10 @@ func TestAendern(t *testing.T) {
 		{`["|","ex","0001"]`, `[["ex","0101"]]`},
 		{`["+","sea/d/0/1",0.5]`, `[["sea/d/0/1",0.5]]`},
 		{`["-","b/#2"]`, `[["b/#2"]]`},
+		// Doerfer (+) und ferne Koenigreiche (~) haben besondere Kennungen
+		{`["=","df",{"+129_127":{"v":40}}]`, `[["df",{"+129_127":{"v":40}}]]`},
+		{`["=","df/+129_127/v",55]`, `[["df/+129_127/v",55]]`},
+		{`["=","kg",{"moosgrund~129_127":{"st":1}}]`, `[["kg",{"moosgrund~129_127":{"st":1}}]]`},
 	} {
 		m.sag(`{"t":"op","n":1,"o":[` + f.op + `]}`)
 		g, _ := json.Marshal(m.hoert("op")["o"])
