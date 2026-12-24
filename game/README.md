@@ -6,7 +6,7 @@
 - Im Browser öffnen genügt, kein Build nötig
 - Windows-Programme bauen: `bash game/desktop/bauen.sh ZIELORDNER` erzeugt `Demiurge.exe` und `Demiurge-Entwickler.exe` (rund 90 MB, bringt alles selbst mit)
 - Kleine Windows-Programme: `bash game/desktop/klein/bauen.sh ZIELORDNER` (rund 9 MB, nutzt das WebView2 von Windows 10 und 11; braucht Go)
-- Mac-App: `bash game/desktop/klein/mac-bauen.sh ZIELORDNER` (rund 12 MB, für Apple-Chip und Intel ab macOS 13; geht auch auf Linux, braucht Go, python3 und [rcodesign](https://github.com/indygreg/apple-platform-rs))
+- Mac-App: `bash game/desktop/klein/mac-bauen.sh ZIELORDNER` (rund 12 MB, für Apple-Chip und Intel ab macOS 12; geht auch auf Linux, braucht Go, python3 und [rcodesign](https://github.com/indygreg/apple-platform-rs))
 - Alles in einer Datei für den Browser: `node game/desktop/eine-datei.js Demiurge.html`
 - Mehrspieler-Server: `bash game/server/bauen.sh ZIELORDNER` baut Programme für Windows und Linux samt Anleitung ([server/LIESMICH.txt](server/LIESMICH.txt)). Jede Runde hat einen Code, den man im Spiel erstellt oder eingibt. `DEMIURGE_VERMITTLUNG=http://SERVER:7777 bash game/desktop/klein/bauen.sh ZIELORDNER` baut die EXE für einen bestimmten Server. `installieren.sh` richtet ihn auf Debian ein, `seite.sh` hostet andere Seiten daneben
 - Erweiterungen: siehe `addons/LIESMICH.md`

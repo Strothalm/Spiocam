@@ -1,6 +1,6 @@
 module demiurge
 
-go 1.27.5
+go 1.26.0
 
 require (
 	demiurge/server v0.0.0

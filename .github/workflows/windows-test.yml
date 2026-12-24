@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version-file: game/desktop/klein/go.mod, cache-dependency-path: game/desktop/klein/go.sum }
+        with: { go-version: '1.27.5', cache-dependency-path: game/desktop/klein/go.sum }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Kleine EXE bauen

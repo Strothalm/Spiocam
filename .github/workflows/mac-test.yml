@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version-file: game/desktop/klein/go.mod, cache-dependency-path: game/desktop/klein/go.sum }
+        with: { go-version: '1.27.5', cache-dependency-path: game/desktop/klein/go.sum }
       - name: Bauen
         run: |
           curl -sSfL "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-macos-universal.tar.gz" | tar xz -C "$RUNNER_TEMP"

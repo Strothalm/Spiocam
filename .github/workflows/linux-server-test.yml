@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version-file: game/server/go.mod, cache-dependency-path: game/server/go.sum }
+        with: { go-version: '1.27.5', cache-dependency-path: game/server/go.sum }
       - run: bash game/server/bauen.sh aus/server
       - name: Einrichten wie in der Anleitung, zweimal
         run: |

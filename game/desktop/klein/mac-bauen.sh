@@ -1,7 +1,8 @@
 #!/bin/bash
-# Baut Demiurge.app fuer alle Macs ab macOS 13 (Apple-Chip und Intel in einem). Aufruf: bash game/desktop/klein/mac-bauen.sh ZIELORDNER [normal|entwickler]
+# Baut Demiurge.app fuer alle Macs ab macOS 12 (Apple-Chip und Intel in einem). Aufruf: bash game/desktop/klein/mac-bauen.sh ZIELORDNER [normal|entwickler]
 # Geht auf Linux und auf dem Mac. Braucht Go, zip, python3 und rcodesign (Pfad in RCODESIGN) oder auf dem Mac codesign.
 set -e
+export GOTOOLCHAIN=go1.26.9 # die letzte Reihe von Go, deren Programme noch auf macOS 12 laufen
 D="$(cd "$(dirname "$0")" && pwd)"; G="$D/../.."; Z="$(mkdir -p "$1" && cd "$1" && pwd)"; V="${DEMIURGE_VERSION:-$(sed -n 's/.*DEMIURGE_VERSION:-\([0-9.]*\)}.*/\1/p' "$D/bauen.sh")}"
 for A in ${2:-normal entwickler}; do
   N=Demiurge; X=; K=spiel.demiurge.app; [ "$A" = entwickler ] && N="Demiurge Entwickler" && X=1 && K=spiel.demiurge.entwickler
@@ -24,7 +25,7 @@ P
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>$N</string><key>CFBundleDisplayName</key><string>$N</string><key>CFBundleIdentifier</key><string>$K</string>
 <key>CFBundleExecutable</key><string>Demiurge</string><key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-<key>CFBundleShortVersionString</key><string>$V</string><key>CFBundleVersion</key><string>$V</string><key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>CFBundleShortVersionString</key><string>$V</string><key>CFBundleVersion</key><string>$V</string><key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>CFBundleDevelopmentRegion</key><string>de</string><key>CFBundleLocalizations</key><array><string>de</string><string>en</string></array>
 <key>LSApplicationCategoryType</key><string>public.app-category.simulation-games</string><key>NSHighResolutionCapable</key><true/><key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
