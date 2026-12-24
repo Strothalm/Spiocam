@@ -18,5 +18,7 @@ done
 grep -q 'Laden 4[0-9][0-9][0-9]' bilder/lauf2.txt || nein Spielstand; grep -q 'Mehrspieler laeuft.*wiedergefunden' bilder/lauf1.txt || nein Mehrspieler; [ "$(LC_ALL=en_US.UTF-8 pbpaste)" = "Code ABC123 ä" ] || nein "Zwischenablage: $(pbpaste)"
 # Wie beim Spieler: ueber den Finder oeffnen, dann regulaer beenden
 open "$A"; sleep 8; pgrep -x Demiurge >/dev/null && echo "Finder-Start ok" || nein "Finder-Start"; bild finder; osascript -e 'with timeout of 10 seconds' -e 'tell application id "spiel.demiurge.app" to quit' -e 'end timeout' 2>&1 | head -2; sleep 3; pgrep -x Demiurge >/dev/null && { echo "laeuft nach Beenden noch"; pkill -x Demiurge; }
+# Was sieht jemand, der die App aus dem Internet geladen hat? Nur zum Anschauen, zaehlt nicht als Fehler
+mkdir -p "$RUNNER_TEMP/neu"; cp -R "$A" "$RUNNER_TEMP/neu/"; xattr -r -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$RUNNER_TEMP/neu/Demiurge.app"; spctl --status; spctl -a -vv "$RUNNER_TEMP/neu/Demiurge.app" 2>&1 | head -3; (open "$RUNNER_TEMP/neu/Demiurge.app" 2>&1 | head -3) & sleep 9; bild download; pkill -x Demiurge
 ls ~/Library/Application\ Support/Demiurge; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i demiurge && nein Absturzbericht
 kill $SRV; exit $schlecht
