@@ -33,7 +33,7 @@ function tidy(g) {
   if (L.b.length || L.towns.length || Object.keys(L.res).length) g.lost = L; return g;
 }
 function start(state) {
-  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Koenig.init(); Tutor.init(); started = true; npcs = [];
+  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Koenig.init(); Tutor.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); EARTH.weit.wach(P.x, P.y, true); regrow(); rebuild();
   Netz.betrete(EARTH); const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
@@ -81,7 +81,7 @@ function economy(dt) {
     gain(b.p, n);
   }
   for (const d in G.dest) { const o = G.dest[d]; if (o.post) DEST[d].res.forEach((r, i) => gain(r, postProd(d, o.post, i) * mult.p * m)); }
-  Gate.economy(m);
+  Gate.economy(m); Dorf.wirtschaft(m);
   const food = eatPerMin() * m, hungry = have('nahrung') < food && G.cit.length > 3; G.res.nahrung = Math.max(0, have('nahrung') - food);
   if (hungry && !G.hungry) UI.toast('Deine Bürger haben Hunger! Sie arbeiten nur halb so schnell.', 'nahrung'); G.hungry = hungry;
   const learn = m * (1 + .1 * best('schule')); for (const c of G.cit) if (c.j) c.xp += learn;
@@ -170,6 +170,7 @@ function rebuild() {
     Wege.netz(OM, T, townR(T), G.b.filter(b => onMap(b) && (b.c || 0) === T.id), k => { const b = occ.get(k); return (!b || feuer(b) && !sperrt(b, k % W, k / W | 0)) && !SOLID.has(gB(OM, k)) && !(oB(OM, k) && oB(OM, k).k === 'block'); }, k => occ.has(k) && !feuer(occ.get(k)), k => !!oB(OM, k) && !occ.has(k), pathTiles, OM.tuer);
   }
   if (fremd.length) for (const id of Koenig.alle()) { const T = { ...Koenig.hol(id), id: strHash(id) % 9e5 + 1e5 }, L = fremd.filter(b => b.kg === id); if (L.length) Wege.netz(OM, T, 13, L, k => { const b = occ.get(k); return !b && !SOLID.has(gB(OM, k)) && !(oB(OM, k) && oB(OM, k).k === 'block'); }, k => occ.has(k), k => !!oB(OM, k) && !occ.has(k), pathTiles, OM.tuer); }
+  if (fremd.length) for (const D_ of Dorf.alle()) { const L = fremd.filter(b => b.kg === D_.id); if (L.length) Wege.netz(OM, { ...D_, id: strHash(D_.id) % 9e5 + 1e5 }, 9, L, k => { const b = occ.get(k); return !b && !SOLID.has(gB(OM, k)) && !(oB(OM, k) && oB(OM, k).k === 'block'); }, k => occ.has(k), k => !!oB(OM, k) && !occ.has(k), pathTiles, OM.tuer); }
   // Spielart je Haus (Form und Farbe), Strassenschmuck
   for (const b of G.b) if (b.v == null) newLook(b); const st = Math.max(0, Math.min(11, G.age)); OM.putz = [];
   for (const T of [...townsOn(OM.id), ...(fremd.length ? Koenig.alle().filter(i => Koenig.hol(i).st < 2).map(i => ({ ...Koenig.hol(i), b: 1 })) : [])]) OM.putz.push(...Forms.setze(T, T.b ? 13 : townR(T), st, (x, y) => { const k = y * W + x; return x > 1 && y > 1 && x < W - 2 && y < OM.h - 2 && !occ.has(k) && !SOLID.has(gB(OM, k)) && (!oB(OM, k) || pathTiles.has(k)); }, (x, y) => pathTiles.has(y * W + x)));
@@ -233,7 +234,7 @@ function goAuto() {
 const spuren = new Map(), RUHE = 240;
 function merkeKarte(m) { if (!m || !m.wk) return; const q = spuren.get(m.wk) || { m: {} }; q.n = []; if (m.weit) { for (const [i, t] of m.weit.tote) if (t > now()) q.n.push([i, t]); } else for (let i = 0; i < m.o.length; i++) if (m.o[i] && m.o[i].dead > now()) q.n.push([i, m.o[i].dead]); spuren.set(m.wk, q); }
 function erinnere(m) { if (!m.wk) return; const q = spuren.get(m.wk) || { m: {} }; spuren.set(m.wk, q); const L = (q.n || []).filter(e => e[1] > now()); if (m.weit) m.weit.merke(L); else for (const [i, t] of L) if (m.o[i]) { m.o[i].dead = t; m.o[i].hp = 0; } m.mobs.forEach((x, i) => { x.mi = i; }); m.mobs = m.mobs.filter(x => !(q.m[x.mi] > now())); }
-function enter(m, x, y) { if (M !== m) { merkeKarte(M); erinnere(m); } const wasShip = M && M.ship; if (M && M !== m && M !== EARTH) M.chunks.clear(); P.fern = null; M = m; if (m.weit) m.weit.wach(x, y, true); if (m.home && OM !== m) { npcs = []; rebuild(); } if (wasShip && !m.ship) P.hp = maxHp(); P.x = x; P.y = y; stop(); parts = []; texts = []; Netz.betrete(m); unstick(); cam.x = P.x; cam.y = P.y; Gate.arrive(m); View.fade(); UI.place(); }
+function enter(m, x, y) { if (M !== m) { merkeKarte(M); erinnere(m); } const wasShip = M && M.ship; if (M && M !== m && M !== EARTH) M.chunks.clear(); P.fern = null; M = m; if (m.weit) m.weit.wach(x, y, true); if (m.home && (OM !== m || m.weit && Koenig.neu())) { npcs = []; rebuild(); } if (wasShip && !m.ship) P.hp = maxHp(); P.x = x; P.y = y; stop(); parts = []; texts = []; Netz.betrete(m); unstick(); cam.x = P.x; cam.y = P.y; Gate.arrive(m); View.fade(); UI.place(); }
 function stop() { P.fern = null; P.hunt = null; P.path = null; P.target = null; P.auto = null; P.use = null; P.haus = null; }
 // Zu einem Gebaeude laufen, hineingehen und es dort bedienen
 function geheZu(b) {

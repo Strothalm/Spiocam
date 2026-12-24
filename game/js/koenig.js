@@ -1,7 +1,7 @@
 'use strict';
 /* Fremde Staedte auf der Heimatwelt, jede mit eigenem Herrscher. Man kann sie im Kampf stuerzen oder das Volk fuer sich gewinnen.
    G.kg[id] = { x, y Mittelpunkt, b Haeuser [Art, x, y, Spielart], st 0 Frieden, 1 Kampf, 2 gestuerzt, r Rueckhalt 0..100, n Geschenke, s gesehen, t letzter Augenzeuge, kk Herrscher steht im Feld }
-   Die sechs Koenige der Heimat (KOENIGE) stehen in G.kg. Weit draussen hat fast jedes Gebiet ein eigenes Koenigreich, auf jeder Welt: Kennung "~rx_ry" oder "welt~rx_ry".
+   Der erste Koenig der Heimat (KOENIGE) steht in G.kg. Sonst regiert in jedem Feld aus 5 x 5 Gebieten hoechstens einer, auf jeder Welt: Kennung "~rx_ry" oder "welt~rx_ry".
    Diese ergeben sich ganz aus Seed und Lage; in G.kg kommen sie erst, wenn man dort etwas veraendert (ohne b).
    Haeuser der sechs stehen in G.kg, damit im Mehrspieler alle dieselbe Stadt sehen. Nach dem Sieg wird daraus eine ganz normale Stadt in G.towns. */
 Object.assign(MOBINFO, {
@@ -10,12 +10,15 @@ Object.assign(MOBINFO, {
 });
 // e = Zeitalter, ab dem sich die Stadt wehren kann wie du; w = Zahl der Wachen, h = Haeuser, fa = Banner
 const KOENIGE = {
-  k1: { n: 'Rauhfels', w: 'König Bertold', k: 'koenig', e: 1, fern: [48, 74], wa: 5, h: 5, fa: 1, l: '1-10-6-2-0-3-9-0-7-0-2-0', d: 'Er zählt jeden Abend seine Vorräte. Und jeden Morgen noch einmal.', sagt: 'Drei Scheunen voll, und niemand darf hinein. Sicher ist sicher.', fall: ['Meine Scheunen … Ihr macht sie auf? Einfach so? Für alle?', 'Und trotzdem ist morgen noch etwas da. Das verstehe ich nicht.', 'Was wird jetzt aus mir?'] },
-  k2: { n: 'Silberau', w: 'Königin Ragna', k: 'koenigin', e: 2, fern: [66, 100], wa: 7, h: 6, fa: 4, l: '0-3-7-0-2-5-9-2-6-0-0-0', d: 'Sie hat noch nie einen Zweikampf verloren und auch noch nie jemanden um Rat gefragt.', sagt: 'Wer hier regieren will, muss an mir vorbei. Bisher wollte niemand.', fall: ['Du bist an mir vorbei. Das hat noch niemand geschafft.', 'Sie jubeln. Für mich haben sie immer nur geklatscht.', 'Also gut. Sag mir, wohin ich gehen soll.'] },
-  k3: { n: 'Dornhafen', w: 'König Odilo', k: 'koenig', e: 3, fern: [100, 145], wa: 9, h: 7, fa: 0, l: '4-5-0-3-0-2-9-3-2-0-0-0', d: 'Bei ihm kostet alles Zoll: die Brücke, der Brunnen und seit Neuestem das Pfeifen.', sagt: 'Willkommen! Das macht dann zwei Münzen fürs Reden.', fall: ['Keine Zölle mehr? Auch nicht aufs Pfeifen?', 'Hörst du das? Die ganze Stadt pfeift. Schief, aber alle zusammen.', 'Verlange bitte nichts dafür, dass ich frage: Was wird aus mir?'] },
-  k4: { n: 'Hochwacht', w: 'König Falk', k: 'koenig', e: 5, fern: [140, 190], wa: 11, h: 8, fa: 3, l: '2-0-7-5-5-8-9-7-1-1-2-0', d: 'Seine Türme sehen jeden Feind schon zwei Tage vorher. Freunde sehen sie leider nicht.', sagt: 'Meine Türme haben dich längst gesehen. Die Frage ist, ob ich dich auch gesehen haben will.', fall: ['Zwanzig Jahre lang habe ich in die Ferne geschaut.', 'Und die ganze Zeit stand der Hunger unten vor meiner Tür.', 'Du hast ihn gesehen. Entscheide, was mit mir geschieht.'] },
-  k5: { n: 'Salzfurt', w: 'Königin Ilva', k: 'koenigin', e: 6, fern: [180, 235], wa: 12, h: 8, fa: 2, l: '3-3-4-0-4-5-9-5-6-0-0-0', d: 'Sie verspricht jedem alles. Seit elf Jahren. Bekommen hat noch niemand etwas.', sagt: 'Morgen wird alles besser. Das sage ich seit Jahren, und bisher war es immer erst heute.', fall: ['Jetzt ist also morgen.', 'Ich hatte mir so viel vorgenommen. Es stand sogar schon auf einer Liste.', 'Die Liste ist lang. Soll ich helfen, oder soll ich gehen?'] },
-  k6: { n: 'Kaltenstein', w: 'König Harm', k: 'koenig', e: 8, fern: [220, 285], wa: 14, h: 8, fa: 5, l: '0-10-7-7-1-8-9-0-3-2-1-0', d: 'Seine Krone ist aus Eis. Er friert ständig und gibt es nicht zu.', sagt: 'Mir ist nicht kalt. Das Zittern ist Absicht.', fall: ['Gut. Ich gebe es zu. Mir war die ganze Zeit kalt.', 'Bei euch brennt ja überall Feuer. Einfach so, für jeden.', 'Dürfte ich mich kurz dazusetzen, bevor du entscheidest?'] },
+  k1: { n: 'Rauhfels', w: 'König Bertold', k: 'koenig', e: 1, fern: [120, 200], wa: 5, h: 5, fa: 1, l: '1-10-6-2-0-3-9-0-7-0-2-0', d: 'Er zählt jeden Abend seine Vorräte. Und jeden Morgen noch einmal.', sagt: 'Drei Scheunen voll, und niemand darf hinein. Sicher ist sicher.', fall: ['Meine Scheunen … Ihr macht sie auf? Einfach so? Für alle?', 'Und trotzdem ist morgen noch etwas da. Das verstehe ich nicht.', 'Was wird jetzt aus mir?'] },
+};
+// Diese fuenf sitzen in den Feldern rund um die Heimat, siehe wuerfle
+const NACHBARN = {
+  k2: { n: 'Silberau', w: 'Königin Ragna', k: 'koenigin', e: 2, wa: 7, h: 6, fa: 4, l: '0-3-7-0-2-5-9-2-6-0-0-0', d: 'Sie hat noch nie einen Zweikampf verloren und auch noch nie jemanden um Rat gefragt.', sagt: 'Wer hier regieren will, muss an mir vorbei. Bisher wollte niemand.', fall: ['Du bist an mir vorbei. Das hat noch niemand geschafft.', 'Sie jubeln. Für mich haben sie immer nur geklatscht.', 'Also gut. Sag mir, wohin ich gehen soll.'] },
+  k3: { n: 'Dornhafen', w: 'König Odilo', k: 'koenig', e: 3, wa: 9, h: 7, fa: 0, l: '4-5-0-3-0-2-9-3-2-0-0-0', d: 'Bei ihm kostet alles Zoll: die Brücke, der Brunnen und seit Neuestem das Pfeifen.', sagt: 'Willkommen! Das macht dann zwei Münzen fürs Reden.', fall: ['Keine Zölle mehr? Auch nicht aufs Pfeifen?', 'Hörst du das? Die ganze Stadt pfeift. Schief, aber alle zusammen.', 'Verlange bitte nichts dafür, dass ich frage: Was wird aus mir?'] },
+  k4: { n: 'Hochwacht', w: 'König Falk', k: 'koenig', e: 5, wa: 11, h: 8, fa: 3, l: '2-0-7-5-5-8-9-7-1-1-2-0', d: 'Seine Türme sehen jeden Feind schon zwei Tage vorher. Freunde sehen sie leider nicht.', sagt: 'Meine Türme haben dich längst gesehen. Die Frage ist, ob ich dich auch gesehen haben will.', fall: ['Zwanzig Jahre lang habe ich in die Ferne geschaut.', 'Und die ganze Zeit stand der Hunger unten vor meiner Tür.', 'Du hast ihn gesehen. Entscheide, was mit mir geschieht.'] },
+  k5: { n: 'Salzfurt', w: 'Königin Ilva', k: 'koenigin', e: 6, wa: 12, h: 8, fa: 2, l: '3-3-4-0-4-5-9-5-6-0-0-0', d: 'Sie verspricht jedem alles. Seit elf Jahren. Bekommen hat noch niemand etwas.', sagt: 'Morgen wird alles besser. Das sage ich seit Jahren, und bisher war es immer erst heute.', fall: ['Jetzt ist also morgen.', 'Ich hatte mir so viel vorgenommen. Es stand sogar schon auf einer Liste.', 'Die Liste ist lang. Soll ich helfen, oder soll ich gehen?'] },
+  k6: { n: 'Kaltenstein', w: 'König Harm', k: 'koenig', e: 8, wa: 14, h: 8, fa: 5, l: '0-10-7-7-1-8-9-0-3-2-1-0', d: 'Seine Krone ist aus Eis. Er friert ständig und gibt es nicht zu.', sagt: 'Mir ist nicht kalt. Das Zittern ist Absicht.', fall: ['Gut. Ich gebe es zu. Mir war die ganze Zeit kalt.', 'Bei euch brennt ja überall Feuer. Einfach so, für jeden.', 'Dürfte ich mich kurz dazusetzen, bevor du entscheidest?'] },
 };
 /* Koenigreiche weit draussen: Namen und Eigenheiten werden aus der Lage gewuerfelt */
 const REICHE = {
@@ -49,7 +52,13 @@ const Koenig = (() => {
   const infos = new Map(), rohe = new Map(); let rohS = -1;
   const weltVon = i => i.includes('~') ? i.split('~')[0] || 'erde' : 'erde', karte = i => { const w = weltVon(i); return OM && (OM.id || 'erde') === w ? OM : w === 'erde' ? EARTH : null; }, hier = i => M && M.home && (M.id || 'erde') === weltVon(i);
   // Wer in Gebiet rx, ry regiert: fuer dieselbe Lage immer dasselbe
+  // Je Feld aus 5 x 5 Gebieten regiert hoechstens einer: von einem Thron zum naechsten sind es zu Fuss rund fuenf Minuten
+  const FELD = 5, mitte = 25, regiert = (w, bx, by) => { if (w === 'erde' && bx === mitte && by === mitte) return null; const h = strHash('feld' + G.seed + w + bx + '_' + by); return [bx * FELD + 1 + h % 3, by * FELD + 1 + (h >> 4) % 3]; };
+  const thron = (w, rx, ry) => { const q = regiert(w, Math.floor(rx / FELD), Math.floor(ry / FELD)); return !!q && q[0] === rx && q[1] === ry; };
+  // Wer hier frueher das Sagen hatte: der Thron dieses Feldes
+  const herrVon = (w, rx, ry) => { const q = regiert(w, Math.floor(rx / FELD), Math.floor(ry / FELD)); return q ? info((w === 'erde' ? '' : w) + '~' + q[0] + '_' + q[1]) : info('k1'); };
   function wuerfle(w, rx, ry) {
+    if (w === 'erde') { const a = Math.floor(rx / FELD) - mitte, b = Math.floor(ry / FELD) - mitte, n = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].findIndex(q => q[0] === a && q[1] === b), z = n < 0 ? 9 : (n + G.seed % 8) % 8; if (z < 5) return NACHBARN['k' + (z + 2)]; }
     const r = rng((G.seed + strHash('reich' + w + rx + '_' + ry)) >>> 0), eins = L => L[r() * L.length | 0], fern = Math.hypot(rx - 127.5, ry - 127.5) * 256, frau = r() < .5, e = w === 'erde' ? Math.min(11, Math.max(2, Math.round(2 + Math.min(5, fern / 700) + r() * 4))) : Math.min(11, weltOf(w).lv + (r() * 2 | 0)), q = eins(REICHE.e), n = eins(REICHE.a) + eins(REICHE.b);
     return { n: n.replace(/(.)\1\1/, '$1$1'), w: (frau ? 'Königin ' : 'König ') + eins(frau ? REICHE.f : REICHE.m), k: frau ? 'koenigin' : 'koenig', e, wa: 6 + Math.round(e * .8 + r() * 3), h: 5 + (r() * 4 | 0), fa: r() * 6 | 0, l: Figures.randomLook(r, true), d: q[0], sagt: q[1], fall: [q[2], eins(REICHE.z)] };
   }
@@ -68,12 +77,12 @@ const Koenig = (() => {
   const platz = i => { const k = hol(i); return { x: k.x * K + 8, y: (k.y + 3) * K + 10 }; };
 
   // Stadtplan: Halle in der Mitte, Haeuser dicht darum, Platz davor bleibt frei
-  function plane(x, y, hz, boden, platzDa, i) {
+  function plane(x, y, hz, boden, platzDa, i, plan = PLAN, R_ = 12) {
     const zu = new Set(), v = [], legt = (t, X, Y) => { const s = BUILD[t].s; for (let b = 0; b < s; b++) for (let a = 0; a < s; a++) zu.add((Y + b) * 65536 + X + a); v.push([t, X, Y, 0]); }; legt('zentrum', x - 2, y - 2);
-    let h = 0; for (const t of PLAN) {
+    let h = 0; for (const t of plan) {
       if (t === 'haus' && ++h > hz) continue; const s = BUILD[t].s; let at = null, bd = 1e9;
       for (let Y = y - 13; Y <= y + 12; Y++) for (let X = x - 14; X <= x + 13; X++) {
-        const d = Math.hypot(X + s / 2 - x, (Y + s / 2 - y) * 1.15) + Art.hash(X, Y, G.seed % 9973) * 3 + (t === 'wache' ? -Math.hypot(X - x, Y - y) * 1.9 + 14 : t === 'feld' || t === 'mine' ? 2 : 0); if (d >= bd || Math.hypot(X + s / 2 - x, Y + s / 2 - y) > 12) continue;
+        const d = Math.hypot(X + s / 2 - x, (Y + s / 2 - y) * 1.15) + Art.hash(X, Y, G.seed % 9973) * 3 + (t === 'wache' ? -Math.hypot(X - x, Y - y) * 1.9 + 14 : t === 'feld' || t === 'mine' ? 2 : 0); if (d >= bd || Math.hypot(X + s / 2 - x, Y + s / 2 - y) > R_) continue;
         let frei = true; for (let b = -1; b <= s && frei; b++) for (let a = -1; a <= s && frei; a++) { const X_ = X + a, Y_ = Y + b, innen = a >= 0 && b >= 0 && a < s && b < s; if (zu.has(Y_ * 65536 + X_) || (innen || b === s) && !boden(X_, Y_) || Y_ > y + 1 && Y_ < y + 7 && Math.abs(X_ - x) < 4) frei = false; }
         if (frei && platzDa(X, Y, s)) { bd = d; at = [X, Y]; }
       }
@@ -109,10 +118,10 @@ const Koenig = (() => {
     for (const i in KOENIGE) if (G.kg[i]) for (let b = -2; b <= 5; b++) for (let c = -5; c <= 5; c++) if (Math.hypot(c, b * 1.3 - 1.5) < 5.6) EARTH.weit.leer(G.kg[i].x + c, G.kg[i].y + 3 + b); }   // der Platz vor dem Thron bleibt frei
 
   /* ---------- Was davon auf der Karte steht ---------- */
-  const kennung = m => (m.id || 'erde') + ':' + alle().map(i => i + (hol(i).st > 1 ? 'x' : zeit(i) + (hol(i).st ? 'k' : ''))).join() + '|' + G.seed, neu = () => !!OM && !!OM.weit && kennung(OM) !== sig;
+  const kennung = m => (m.id || 'erde') + ':' + alle().map(i => i + (hol(i).st > 1 ? 'x' : zeit(i) + (hol(i).st ? 'k' : ''))).join() + '|' + Dorf.kennung(m) + '|' + G.seed, neu = () => !!OM && !!OM.weit && kennung(OM) !== sig;
   function haeuser() {
     const m = OM; if (!m || !m.weit) return liste = []; const L = alle(), s = kennung(m); if (s === sig && m === sigM) return liste; sig = s; sigM = m; liste = [];
-    const weg = q => !q.kg || q.t === 'fund'; m.f = m.f.filter(weg); m.deco = (m.deco || []).filter(weg); m.folk = (m.folk || []).filter(weg);
+    const weg = q => !q.kg && !q.df || q.t === 'fund'; m.f = m.f.filter(weg); m.deco = (m.deco || []).filter(weg); m.folk = (m.folk || []).filter(weg);
     for (const id of L) {
       const k = hol(id), I = info(id), e = zeit(id), p = platz(id);
       if (k.st > 1) continue;
@@ -121,6 +130,7 @@ const Koenig = (() => {
       const leute = (n, o, R) => { for (let i = 0, z = 0; i < n && z < 90; z++) { const a = Art.hash(z, n, k.x) * 6.283, d = R + Art.hash(z, n, k.y) * 90, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d * .8, tx = x >> 4, ty = y >> 4; if (SOLID.has(gB(m, ty * m.w + tx)) || oB(m, ty * m.w + tx) || liste.some(b => tx >= b.x && tx < b.x + BUILD[b.t].s && ty >= b.y && ty < b.y + BUILD[b.t].s)) continue; m.folk.push({ kg: id, mensch: 1, x, y, hx: x, hy: y, w: Art.hash(z, 5, 1) * 4, vx: 0, vy: 0, go: 0, fr: 0, d: 0, ...o(i) }); i++; } };
       if (!k.st) { leute(5 + I.h, () => ({}), 24); leute(Math.min(8, I.wa), i => ({ sol: i % 3 === 2 ? 'schuetz' : 'soldat' }), 46); }
     }
+    Dorf.haeuser(m, liste, stufe);
     return liste;
   }
 
@@ -181,7 +191,7 @@ const Koenig = (() => {
     }
   }
   const nah = (x, y, r) => alle().some(i => hol(i).st < 2 && Math.hypot(hol(i).x - x, hol(i).y - y) < r);
-  return { init, neu, alle, hol, haeuser, zeit, kraft, wachen, platz, warum, krieg, friede, tot, sieg, gefallen, wunsch, preis, schenke, aufstand, lager, tick, nah, info, plane, wuerfle, weltVon, gesehen, haus };
+  return { thron, herrVon, regiert: (w, rx, ry) => regiert(w, Math.floor(rx / FELD), Math.floor(ry / FELD)), init, neu, alle, hol, haeuser, zeit, kraft, wachen, platz, warum, krieg, friede, tot, sieg, gefallen, wunsch, preis, schenke, aufstand, lager, tick, nah, info, plane, wuerfle, weltVon, gesehen, haus };
 })();
 window.Koenig = Koenig;
 

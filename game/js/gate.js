@@ -223,12 +223,13 @@ const Gate = (() => {
   function down() { if (M.ship) { UI.toast('Dein Schiff ist schwer getroffen. Der Autopilot bringt dich heim.', 'rocket'); toBunker(); P.hp = maxHp(); return true; } if (M.welt) { UI.toast('Dein Team hat dich durch das Tor zurückgezogen.', 'home'); toBunker(true); P.hp = maxHp(); return true; } if (M.id === 'bunker') { P.hp = maxHp(); M.mobs = M.mobs.filter(m => m.ow); raid = null; UI.alarm(null); toBunker(); M.gate = { o: 0, lit: 0, on: 0 }; UI.toast('Deine Leute haben die Angreifer zurückgedrängt.', 'home'); return true; } return false; }
 
   /* ---------- Benutzen ---------- */
-  const NEAR = { ...Tempel.WAS, stor: 'Tor', harfe: 'Wählen', hebel: 'Schild', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager', wander: 'Reden', burg: 'Ansehen' };
+  const NEAR = { ...Tempel.WAS, stor: 'Tor', harfe: 'Wählen', hebel: 'Schild', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager', wander: 'Reden', burg: 'Ansehen', dorf: 'Reden' };
   const hidden = f => Tempel.versteckt(f) ? true : f.t === 'schrein' ? !!G.opened[f.id] : f.t === 'camp' ? true : f.t === 'ruine' ? T_().ring > 1 : f.t === 'burg' ? (Koenig.hol(f.kg) || {}).st !== 0 : false;
   const label = f => NEAR[f.t];
   function use(f) {
     if (!NEAR[f.t]) return false; if (dialing) return true; if (Tempel.use(f)) return true;
     if (f.t === 'burg') { if ((Koenig.hol(f.kg) || {}).st !== 1) { snd('door'); UI.open('koenig', f.kg); } }
+    else if (f.t === 'dorf') { snd('door'); UI.open('dorf', f.df); }
     else if (f.t === 'wander') Wander.talk(f.g);
     else if (f.t === 'stor') { if (M.welt) dial('bunker'); else UI.open('reich', 'tor'); }
     else if (f.t === 'hebel') schildZu();
@@ -262,7 +263,7 @@ const Gate = (() => {
   }
 
   /* ---------- Takt ---------- */
-  function tick(dt) { if (Netz.leiter()) raids(dt); if (M.weit) camps(); Koenig.tick(dt); Tempel.tick(dt); if (Netz.an || !scene && !UI.talking()) checkQuest_(); if (raid && raid.ruf != null) { if (!scene) rufTakt(dt); } else if (raid && raid.gate) { if (M.id !== 'bunker') { raid = null; UI.alarm(null); } else torTakt(dt); } else if (raid && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid || m.ow); raid = null; } }
+  function tick(dt) { if (Netz.leiter()) raids(dt); if (M.weit) camps(); Koenig.tick(dt); Dorf.tick(dt); Tempel.tick(dt); if (Netz.an || !scene && !UI.talking()) checkQuest_(); if (raid && raid.ruf != null) { if (!scene) rufTakt(dt); } else if (raid && raid.gate) { if (M.id !== 'bunker') { raid = null; UI.alarm(null); } else torTakt(dt); } else if (raid && ((raid.t -= dt) < 0 || !M.mobs.some(m => m.feind))) { if (raid.t >= 0) { const n = amount('wissen', 2, G.age); gain('wissen', n, true); UI.toast(`Überfall abgewehrt! +${fmt(n)} Wissen`, 'star'); } M.mobs = M.mobs.filter(m => !m.raid || m.ow); raid = null; } }
   function update(dt) {
     shots(dt); const g = M.gate; if (g) { if (dialing) { dialing.t += dt * (D.spd > 1 ? 2 : 1); const t = dialing.t; const l = Math.min(6, t / .3 | 0); if (l > g.lit) snd('lamp'); g.lit = Math.max(g.lit, l); g.o = Math.max(g.o, Math.min(1, (t - 1.6) * 1.1)); if (t > 2.3) g.on = Math.min(1, (t - 2.3) * 1.1); if (t > 2.1 && !dialing.sn) { dialing.sn = 1; snd('gate'); } if (t > 3.6) { const id = dialing.id; dialing = null; go(id); return; } } else if (g.shut > 0) g.shut -= dt; else if (g.lit || g.o > 0) { g.on = Math.max(0, g.on - dt); g.o = Math.max(0, g.o - dt * .6); if (g.o <= 0) g.lit = 0; } }
     if (M.ship) { if (P.moving) P.a = turn(P.a, Math.atan2(P.vy || 0, P.vx || 1), dt * 7); if (!M.mobs.some(m => m.feind) && Netz.wirt() && !Netz.wartet()) { if ((winT += dt) > 1.6) { winT = -1e9; Netz.ev({ a: 'sieg' }, { k: M.nk }); sectorWon(); return; } } }

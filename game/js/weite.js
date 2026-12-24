@@ -121,7 +121,9 @@ const Gebiete = (() => {
     const lv = erde ? Math.min(11, Math.max(2, Math.round(3 + Math.min(5, fern / 900) + r() * 4))) : Math.min(11, W.lv + (r() * 2 | 0));
 
     // Ein Koenigreich. Seine Haeuser liegen fest, Koenig macht daraus eine Stadt.
-    if (r() < .74) { const b = ort(17, 11, 26, 24); if (b && b[2] > .9) { const [x, y] = b, I = Koenig.wuerfle(id, rx, ry), boden_ = (a, c) => a > 3 && c > 3 && land(a, c); nimm(x, y, 16); for (let b = -2; b <= 5; b++) for (let c = -5; c <= 5; c++) if (Math.hypot(c, b * 1.3 - 1.5) < 5.6) setz(x + c, y + 3 + b, { o: null }); R.kg = { id: (erde ? '' : id) + '~' + rid, w: id, x, y, b: Koenig.plane(x, y, I.h, boden_, () => true, nr) }; } }
+    if (Koenig.thron(id, rx, ry)) { const b = ort(17, 11, 60, 24); if (b && b[2] > .9) { const [x, y] = b, I = Koenig.wuerfle(id, rx, ry), boden_ = (a, c) => a > 3 && c > 3 && land(a, c); nimm(x, y, 16); for (let b = -2; b <= 5; b++) for (let c = -5; c <= 5; c++) if (Math.hypot(c, b * 1.3 - 1.5) < 5.6) setz(x + c, y + 3 + b, { o: null }); R.kg = { id: (erde ? '' : id) + '~' + rid, w: id, x, y, b: Koenig.plane(x, y, I.h, boden_, () => true, nr) }; } }
+    // Ein Dorf, meist eins alle ein bis zwei Minuten Weg
+    else if (r() < .44) { const b = ort(13, 8, 30, 20); if (b) { const [x, y] = b, I = Dorf.wuerfle(id, rx, ry), boden_ = (a, c) => a > 3 && c > 3 && land(a, c); nimm(x, y, 12); for (let b = -2; b <= 4; b++) for (let c = -4; c <= 4; c++) if (Math.hypot(c, b * 1.3 - 1) < 4.6) setz(x + c, y + 2 + b, { o: null }); R.df = { id: (erde ? '' : id) + '+' + rid, w: id, x, y, b: Dorf.plane(x, y, I, boden_, nr) }; } }
     // Ein Tempel
     if (erde && r() < .5) {
       const b = ort(13, 7, 14, 18); if (b) { const [x, y] = b, art = r() * 9 | 0; nimm(x, y, 12); leer(x, y - 1, 9, 7); for (let b = -7; b <= 4; b++) for (let a = -8; a <= 8; a++) if (land(x + a, y + b) && Math.hypot(a / 5, (b - .5) / 3.4) < 1) setz(x + a, y + b, { g: 26 }); for (let b = -4; b <= -1; b++) for (let a = -4; a <= 4; a++) block(x + a, y + b);
@@ -149,7 +151,7 @@ const Gebiete = (() => {
     }
     for (let n = 0; n < 12; n++) { const b = ort(5, 1, 6, 6); if (!b) continue; nimm(b[0], b[1], 3); setz(b[0], b[1], { o: null }); F({ t: 'chest', x: b[0] * 16 + 8, y: b[1] * 16 + 14, id: 'f' + (erde ? '' : id) + rid + '.' + n }); }
     // Wegweiser zeigen zum naechsten Koenigreich
-    if (R.kg) for (let n = 0; n < 5; n++) { const b = ort(6, 1, 6, 8); if (!b) continue; nimm(b[0], b[1], 3); setz(b[0], b[1], { o: null }); block(b[0], b[1] - 1); F({ t: 'fund', k: 'weiser', id: 'weiser' + rid + '.' + n, i: n, kg: R.kg.id, zx: R.kg.x, zy: R.kg.y, x: b[0] * 16 + 8, y: b[1] * 16 + 8, r: 24 }); }
+    const Kg = R.kg || (() => { const q = Koenig.regiert(id, rx, ry); return q && { id: (erde ? '' : id) + '~' + q[0] + '_' + q[1], x: q[0] * 256 + 128, y: q[1] * 256 + 128 }; })(); if (Kg) for (let n = 0; n < (R.kg ? 5 : 2); n++) { const b = ort(6, 1, 6, 8); if (!b) continue; nimm(b[0], b[1], 3); setz(b[0], b[1], { o: null }); block(b[0], b[1] - 1); F({ t: 'fund', k: 'weiser', id: 'weiser' + rid + '.' + n, i: n, kg: Kg.id, zx: Kg.x, zy: Kg.y, x: b[0] * 16 + 8, y: b[1] * 16 + 8, r: 24 }); }
     delete R.weg; return R;
   }
   return { mache };
