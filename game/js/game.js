@@ -33,7 +33,7 @@ function tidy(g) {
   if (L.b.length || L.towns.length || Object.keys(L.res).length) g.lost = L; return g;
 }
 function start(state) {
-  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Neben.init(); Freizeit.init(); Koenig.init(); Krieg.init(); Politik.init(); Angeln.init(); Schutz.init(); Not.init(); Anfang.init(); Tutor.init(); started = true; npcs = [];
+  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Neben.init(); Freizeit.init(); Koenig.init(); Krieg.init(); Politik.init(); Angeln.init(); Tiere.init(); Schutz.init(); Not.init(); Anfang.init(); Tutor.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); EARTH.weit.wach(P.x, P.y, true); regrow(); rebuild();
   Netz.betrete(EARTH); const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
@@ -393,7 +393,7 @@ function sperrtAus(t, x, y, move, T) {
 function whyNot() { const { t, x, y, T } = build, s = BUILD[t].s, r = townR(T); for (const [a, b] of [[0, 0], [s - 1, 0], [0, s - 1], [s - 1, s - 1]]) if (Math.hypot(x + a - T.x, y + b - T.y) > r) return 'Zu weit weg vom Dorf. Bleib im gestrichelten Kreis.'; return tuerZu(t, x, y, build.move) ? 'Vor jeder Tür muss ein Feld frei bleiben. Sonst kommt niemand mehr hinein.' : 'Hier ist kein Platz.'; }
 function confirmBuild() {
   const { t, x, y, move, T } = build; if (!canPlace(t, x, y, move, T)) return UI.toast(whyNot()); if (sperrtAus(t, x, y, move, T)) return UI.toast('So wäre ein Haus eingesperrt. Lass einen Weg zum Dorfplatz frei.');
-  if (move) { move.x = x; move.y = y; } else { if (countB(t, T.id) >= capB(t, T.id) || !pay(disc(levelCost(t, 1)))) return; const b = { id: G.nid++, t, x, y, l: 1 }; if (T.id) { b.c = T.id; b.m = T.m; } G.b.push(b); if (isProd(t)) { b.p = pickList(b)[0]; if (G.autoJob) autoAssign(); } if (t === 'bunker') Films.play('bunker'); }
+  if (move) { move.x = x; move.y = y; } else { if (countB(t, T.id) >= capB(t, T.id) || !pay(disc(levelCost(t, 1)))) return; const b = { id: G.nid++, t, x, y, l: 1 }; if (t === 'garten') b.ga = [0, 0, 0, 0]; if (T.id) { b.c = T.id; b.m = T.m; } G.b.push(b); if (isProd(t)) { b.p = pickList(b)[0]; if (G.autoJob) autoAssign(); } if (t === 'bunker') Films.play('bunker'); }
   build = null; rebuild(); refreshAge(); unstick(); burst((x + BUILD[t].s / 2) * 16, (y + BUILD[t].s) * 16, '#d9c39a', 24); snd('build'); UI.buildBar(); save();
 }
 function demolish(b) { if (b.t === 'zentrum') return; for (const c of G.cit) if (c.j === b.id) c.j = null; G.b.splice(G.b.indexOf(b), 1); const c = levelCost(b.t, b.l); for (const r in c) gain(r, Math.floor(c[r] / 2)); rebuild(); while (G.cit.length > Math.max(capCit(), 0)) { const i = G.cit.findIndex(c => !c.j); G.cit.splice(i < 0 ? 0 : i, 1); } }
@@ -432,7 +432,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') act = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; act = false; joy = null; });
 const nodeNear = () => { const x = P.x >> 4, y = P.y >> 4; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const n = nodeAt(x + a, y + b); if (n && n.k !== 'block') return true; } return false; };
-function interact() { if (Schutz.laeute() || Not.los()) return; const f = nearFeature(); if (f) return useFeature(f); if (Anfang.los() || Malstein.los()) return; const b = nearBuilding(); if (b) return UI.open('geb', b); const v = vorHaus(); if (v) return geheZu(v); if (Angeln.ufer() && !nodeNear() && !M.mobs.some(m => m.angry)) return Angeln.los(); const c = Wander.nearNpc(); if (c) { stop(); Wander.villager(c); } }
+function interact() { if (Schutz.laeute() || Not.los()) return; const f = nearFeature(); if (f) return useFeature(f); if (Anfang.los() || Malstein.los() || Stuben.los()) return; const b = nearBuilding(); if (b) return UI.open('geb', b); const v = vorHaus(); if (v) return geheZu(v); if (Angeln.ufer() && !nodeNear() && !M.mobs.some(m => m.angry)) return Angeln.los(); const c = Wander.nearNpc(); if (c) { stop(); Wander.villager(c); } }
 function pressAct(v) { if (v && !blocked()) { const f = nearFeature(); if (f && !(M.mobs.some(m => Math.hypot(m.x - P.x, m.y - P.y) < 27))) { useFeature(f); return; } } act = v; }
 const world = e => View.world(e.clientX, e.clientY);
 cv.addEventListener('pointerdown', e => { if (scene) { if (scene.t > 1) Films.skip(); return; } if (blocked()) return; joy = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { } });
@@ -444,7 +444,7 @@ function tap(x, y) {
   stop();
   for (const m of M.mobs) if (Math.hypot(m.x - x, m.y - 6 - y) < 16) { P.hunt = m; P.huntT = 0; return; }
   for (const f of M.f) if (!Gate.hidden(f) && Math.abs(f.x - x) < (f.r ? f.r * .8 : 16) && y < f.y + 8 && y > f.y - (f.r > 30 ? 60 : 28)) { if (nearFeature() === f) return useFeature(f); const gx = f.x >> 4, gy = (f.y >> 4), p = findPath((a, b) => Math.hypot(a * 16 + 8 - f.x, b * 16 + 8 - f.y - (f.t === 'cave' ? 6 : 0)) < (f.r || 22) - 4); if (p) { P.path = p; P.use = f; } return; }
-  if (Not.tipp(x, y)) return; if (Wander.tapNpc(x, y)) return; if (Anfang.tipp(x, y)) return;
+  if (Not.tipp(x, y)) return; if (Wander.tapNpc(x, y)) return; if (Anfang.tipp(x, y) || Stuben.tipp(x, y)) return;
   if (M === OM) { let b = occ.get(ty * M.w + tx) || (occ.get((ty + 1) * M.w + tx)); if (b && feuer(b) && (Math.abs(x - FX(b)) > 17 || y > FY(b) + 10 || y < FY(b) - 30)) b = null; if (b && b.kg) b = null; if (b) { const h = drin(); if (h !== b || !hohl(b)) return geheZu(b); if (ty > b.y) { const p = findPath((x, y) => x === tx && y === ty, 60, b); if (p && p.length) { P.path = p; return; } } return UI.open('geb', b); } }
   let n = nodeAt(tx, ty), nx = tx, ny = ty; if ((!n || n.k === 'block') && !NODES.fels[M.kind]) { const m = nodeAt(tx, ty + 1); if (m && m.k !== 'block' && !NODES[m.k].wall) { n = m; ny = ty + 1; } }
   if (n && n.k !== 'block') { if (!toolOk(n)) return UI.toast(NODES[n.k].n + ' braucht: ' + GEAR.tool.names[nodeTier(n)], 'pick'); if (goNode(nx, ny)) { if (G.tech.auto && n.k !== 'fels') P.auto = n.res; return; } }

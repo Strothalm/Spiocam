@@ -12,7 +12,7 @@ const Netz = (() => {
 
   /* ---------- Was wie abgeglichen wird (Pfade mit / getrennt, #12 ist das Element mit der Kennung 12) ---------- */
   const EIGEN = new Set(['name', 'hair', 'px', 'py', 'tu', 'last', 'mute', 'lk', 'slot', 'play', 'addons', 'nid', 'quiet', 'lost', 'gt/sqN', 'gt/films', 'gt/told', 'sea/told', 'sea/warn']);
-  const KEYED = /^(nf\/an|nf\/tot|b|cit|towns|req|nb\/l|gt\/sq|hr\/zug|wd\/L|wd\/L\/#[^/]+\/p)$/, PLATZ = /^sea\/d(\/\d)?$/, PLUS = /^(res\/.+|st\/(rune|chest|kill|camp)|sea\/(d\/\d\/\d|ok)|gt\/(w\/[^/]+\/kill|rel\/.+|rndFree)|kg\/[^/]+\/[rn]|st\/kg|an\/f\/.+|st\/(fisch|nb|auto)|fz\/pl\/.+|nb\/z|nb\/l\/#[^/]+\/p|wd\/[jz]|reqs|sats)$/;
+  const KEYED = /^(ti|nf\/an|nf\/tot|b|cit|towns|req|nb\/l|gt\/sq|hr\/zug|wd\/L|wd\/L\/#[^/]+\/p)$/, PLATZ = /^(sea\/d(\/\d)?|b\/#[^/]+\/ga)$/, PLUS = /^(res\/.+|st\/(rune|chest|kill|camp)|sea\/(d\/\d\/\d|ok)|gt\/(w\/[^/]+\/kill|rel\/.+|rndFree)|kg\/[^/]+\/[rn]|st\/kg|an\/f\/.+|st\/(fisch|nb|auto)|fz\/pl\/.+|nb\/z|nb\/l\/#[^/]+\/p|wd\/[jz]|reqs|sats)$/;
   const FLUECHTIG = /^wd\/L\/#[^/]+\/p\/#[^/]+\/(x|y|d|fr|mv)$/, LEITER = /^(nf\/t|nf\/alt|citT|reqT|nb\/t|gt\/raidT|wd\/t|gt\/sq\/#[^/]+\/(p|trav)|cit\/#[^/]+\/xp)$/;
   const KT = /^kt\/[^/]+\/[^/]+$/, oder = (a, b) => { if (!a || a.length !== b.length) return b; let r = ''; for (let i = 0; i < b.length; i++) r += a[i] === '1' || b[i] === '1' ? '1' : '0'; return r; };
   const nicht = p => EIGEN.has(p) || p.length > 8 && p[0] === 'w' && FLUECHTIG.test(p) || (p === 'time' ? !ichLeiter() || !langsam : ichLeiter() && !langsam && LEITER.test(p));

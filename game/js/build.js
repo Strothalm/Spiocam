@@ -67,8 +67,11 @@ const Houses = (() => {
     hay(b, x, y) { b.tex(x, y, 17, 12, Q.straw, (a, c) => c === 0 ? .9 : .55 + (hash(a, c >> 1, 3) - .5) * .4 - c * .02).rect(x + 5, y, 1, 12, Q.brick[2]).rect(x + 11, y, 1, 12, Q.brick[2]); },
   };
 
+  // Einrichtungen aus anderen Dateien: MOEBEL[t](b, x, y, w, st)
+  const MOEBEL = {}, DAZU = {};   // DAZU: Kleinigkeiten, die zu einer normalen Einrichtung noch dazukommen
   // Inneneinrichtung je Gebaeudeart; x, y = linke obere Ecke des nutzbaren Raums (48 x 40)
   function furnish(t, st, b, x, y, w) {
+    if (MOEBEL[t]) return MOEBEL[t](b, x, y, w, st);
     const mod = st > 5, R = [Q.hide, Q.tile, Q.red, Q.red, Q.blue, Q.red, Q.teal, Q.blue, Q.teal, Q.tile, Q.gold, Q.teal][st];
     switch (t) {
       case 'haus': F.rug(b, x + 17, y + 18, 16, 14, st % 2 ? Q.red : Q.blue); F.bed(b, x + 1, y - 2, R); if (mod) { F.bed(b, x + 32, y - 2, R); F.consolE(b, x + 17, y - 1, 13); F.plant(b, x + 1, y + 24); } else { F.oven(b, x + 31, y - 8); F.table(b, x + 28, y + 17, 18); F.stool(b, x + 21, y + 19); F.chest(b, x + 2, y + 25); } break;
@@ -110,9 +113,9 @@ const Houses = (() => {
   function inside(t, st, FW) {
     const S = STYLE[st], H = FW + TOP + 6, b = new Buf(FW + 2 * M, H), ox = M, oy = TOP, x0 = 3, x1 = FW - 3, wt = W[S.w], cap = S.beam;
     const [fr, ff] = floor(S.fl, st); b.tex(ox + x0, oy + 4, x1 - x0, FW - 9, fr, ff, .3);
-    b.tex(ox + x0, oy - 7, x1 - x0, 19, S.wr, (x, y) => wt(x, y) * .86 + (y > 16 ? -.2 : 0), .3); if (S.timber) for (let a = 0; a < FW; a += 14) b.rect(ox + x0 + a, oy - 7, 3, 19, Q.dwood[2]);
+    b.tex(ox + x0, oy - 7, x1 - x0, 19, S.wr, (x, y) => wt(x, y) * .86 + (y > 16 ? -.2 : 0), .3); if (S.timber) for (let a = 0; a < x1 - x0 - 2; a += 14) b.rect(ox + x0 + a, oy - 7, 3, 19, Q.dwood[2]);
     b.tex(ox + x0, oy + 12, x1 - x0, 5, [INK], () => null); for (let a = x0 + 5; a < x1 - 5; a++) for (let c = 0; c < 4; c++) b.set(ox + a, oy + 12 + c, C('1a0f1c', 70 - c * 16));
-    furnish(t, st, b, ox + 8, oy + 13, FW - 16); if (FW > 64 && t !== 'zentrum') more(t, st, b, ox + 8, oy + 13, FW - 16);
+    furnish(t, st, b, ox + 8, oy + 13, FW - 16); if (FW > 64 && t !== 'zentrum' && !MOEBEL[t]) more(t, st, b, ox + 8, oy + 13, FW - 16); if (DAZU[t]) DAZU[t](b, ox + 8, oy + 13, FW - 16, st);
     const capT = (x, y, w, h) => b.tex(ox + x, oy + y, w, h, cap, (a, c) => (h > w ? a : c) === 0 ? .92 : (h > w ? a === w - 1 : c === h - 1) ? .2 : .62 + (hash(a >> 2, c >> 2, 4) - .5) * .2);
     capT(x0 - 1, -11, x1 - x0 + 2, 5); capT(x0 - 1, -7, 5, FW - 1); capT(x1 - 4, -7, 5, FW - 1);
     const dw = FW > 64 ? 28 : 14, c = FW / 2; b.dw = dw; for (const [a, w] of [[x0 - 1, c - dw / 2 - x0 + 1], [c + dw / 2, x1 - c - dw / 2 + 1]]) { b.tex(ox + a, oy + FW - 8, w, 6, S.wr, (x, y) => wt(x, y) * .8 - .1, .3); capT(a, FW - 12, w, 5); }
@@ -227,5 +230,5 @@ const Houses = (() => {
   }
   // Hat dieses Haus einen Innenraum, in den man hineingehen kann?
   const hohl = (t, st) => { const key = t === 'zentrum' && st === 0 ? 'zentrum0' : t === 'kraftwerk' && (st < 6 || st > 7) ? null : t; return !(key && SPECIAL[key] && key !== 'fusionS'); };
-  return { make, hohl, TOP, M, F };
+  return { make, hohl, TOP, M, F, MOEBEL, DAZU };
 })();

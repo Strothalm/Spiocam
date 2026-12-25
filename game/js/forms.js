@@ -205,5 +205,5 @@ const Forms = (() => {
   const setze = (T, R, st, frei, weg) => { const o = [], L = PUTZ[st]; for (let y = T.y - R; y <= T.y + R; y++) for (let x = T.x - R; x <= T.x + R; x++) { const h = hash(x, y, 77); if (h > .2 || Math.abs(x - T.x) + Math.abs(y - T.y - 1) < 5 || !frei(x, y) || weg(x, y) && h > .035) continue; let nah = weg(x, y); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (weg(x + a, y + b)) nah = true; if (!nah || o.some(p => Math.abs(p[0] - x) + Math.abs(p[1] - y) < 3)) continue; o.push([x, y, L[hash(x, y, 5) * L.length | 0], hash(x, y, 9) * 4 | 0]); } return o; };
   // Spielart fuer ein neues Haus: die, die in der Nachbarschaft am seltensten vorkommt
   const waehle = (t, near, seed) => { const n = N(t); if (n < 2) return 0; let best = 0, bs = 1e9; for (let i = 0; i < n; i++) { const v = (i + seed * 5) % n; let s = 0; for (const [q, d] of near) if (q === v) s += 1 + 6 / (d + 1); if (s < bs - 1e-9) { bs = s; best = v; } } return best; };
-  return { draw, A, alt, N, putz, setze, waehle, H, B, Z, PAL, WOHN };
+  return { draw, A, alt, N, putz, setze, waehle, H, B, Z, PAL, WOHN, T: { lit, pane, rows, box, glas, glasLit, cyl, band, tuer, busch, baum, hecke, mast, solar, ring, kugel, kuppel, vieleck, wand, giebel, quer, turm, pforte, fen, esse, stoff, dach, tz, ts, tb, tl, tp } };
 })();

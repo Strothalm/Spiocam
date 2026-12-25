@@ -32,6 +32,6 @@ const Malstein = (() => {
   }
   UI.kit.malstein = b => `<div class="sec"><p>${tr(gut(b.mal) && b.mal !== LEER ? 'Dein Bild gefällt dir nicht mehr? Mal einfach weiter.' : 'Der Stein ist noch leer.')}</p>${UI.kit.btn('malen', b.id, 'Bemalen', { c: 'go' })}</div>`;
   UI.kit.A.malen = id => { const b = G.b.find(b => b.id === +id); if (b) male(b); return true; };
-  return { LEER, gut, male, nah, los, listen, uebernimm, label: () => nah() ? 'Malen' : '' };
+  return { LEER, gut, flaeche, male, nah, los, listen, uebernimm, label: () => nah() ? 'Malen' : '' };
 })();
 window.Malstein = Malstein;

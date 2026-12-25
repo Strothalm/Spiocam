@@ -1,0 +1,77 @@
+'use strict';
+/* Zum Lesen: Geschichten am Feuer und Buecher, Briefe und die Zeitung. Was man gelesen hat, steht in G.vt.b und G.vt.br. */
+const Lesen = (() => {
+  const { btn, ic, esc, A, VIEWS } = UI.kit, vt = () => Stuben.vt(), era = () => Math.max(0, G.age);
+  // [Zeitalter, Titel, Text]
+  const BUCH = [
+    [0, 'Wie das Feuer zu uns kam', 'Früher, sagt Ura, war die Nacht viel länger. Dann schlug ein Blitz in den alten Baum. Alle liefen weg. Nur ein Kind lief hin, mit einem nassen Ast in der Hand und einer sehr dummen Idee. Seitdem ist die Nacht kürzer.'],
+    [0, 'Der Hase, der nicht rannte', 'Alle Hasen rennen. Einer blieb sitzen und schaute den Jäger an. Der Jäger schaute zurück. So saßen sie bis zum Abend. Dann gingen beide nach Hause und erzählten niemandem davon.'],
+    [1, 'Das Korn unter dem Stein', 'Orlas Großvater vergaß eine Handvoll Körner unter einem Stein. Im Frühling lag der Stein schief. Er dachte lange nach. Dann vergaß er absichtlich noch mehr Körner.'],
+    [1, 'Warum Krüge einen Bauch haben', 'Der erste Krug war gerade wie ein Baumstamm und kippte jeden Tag um. Der zweite war müde und ließ den Bauch hängen. Der steht heute noch.'],
+    [2, 'Bero und das grüne Feuer', 'Bero warf einen blauen Stein ins Feuer, weil ihm langweilig war. Die Flamme wurde grün. Am Morgen lag etwas Glänzendes in der Asche. Langeweile, sagt Bero, ist die Mutter aller Metalle.'],
+    [2, 'Die Räder von Tamm', 'Es heißt, das Rad wurde zweimal erfunden. Das erste Rad war eckig. Sein Erfinder bestand darauf, dass es am Weg liegt.'],
+    [3, 'Vom Zählen der Sterne', 'Kora zählte dreitausend und schlief ein. Am nächsten Abend fing sie von vorn an. Nach zehn Jahren hörte sie auf zu zählen und fing an zu messen. Ab da wurde es interessant.'],
+    [3, 'Der Baumeister und die Kuppel', 'Man fragte ihn, was die Kuppel hält. Er sagte: Jeder Stein will hinunterfallen, aber alle gleichzeitig, und da stehen sie sich im Weg. Mit Menschen, sagte er, gehe das genauso.'],
+    [4, 'Bruder Odos Bienenbuch', 'Bienen kennen keinen König, sie kennen nur Arbeit und Blüten. Siebzehnmal gestochen. Ich habe es verdient. Der Honig war es wert.'],
+    [4, 'Die Ritterin ohne Pferd', 'Ihr Pferd war ihr davongelaufen, also ging sie zu Fuß zur Schlacht. Als sie ankam, war der Frieden schon geschlossen. Sie nennt es bis heute ihren klügsten Einfall.'],
+    [5, 'Adas Notizbuch, Seite 12', 'Dampf will hinaus. Das ist alles, was man über Dampf wissen muss. Man baut ihm eine Tür, und hinter die Tür stellt man ein Rad.'],
+    [5, 'Eine kurze Geschichte des Rußes', 'Erst war er auf den Schornsteinen, dann auf den Fenstern, dann auf der Wäsche. Dann zog die Bürgermeisterin ein weißes Kleid an. Am nächsten Tag gab es Filter.'],
+    [6, 'Handbuch für Rechenmaschinen', 'Kapitel eins: Ist sie eingeschaltet? Kapitel zwei: Wirklich? Die übrigen vierzig Kapitel werden erfahrungsgemäß nicht gelesen.'],
+    [6, 'Das Rauschen', 'Doktor Sato hörte drei Jahre lang einem Rauschen zu. Die Kollegen lachten. Im vierten Jahr hustete das Rauschen.'],
+    [7, 'Tagebuch aus der Umlaufbahn', 'Tag 1: Alles schwebt. Tag 2: Der Kaffee schwebt auch. Tag 40: Ich habe durchs Fenster unser Dorf gesehen. Man sieht keine Zäune von hier.'],
+    [7, 'Wie man den Mond betritt', 'Mit dem linken Fuß. Mit dem rechten geht es auch, aber es schreibt dann niemand auf.'],
+    [8, 'Gespräche mit einer Maschine', 'Ich fragte sie, ob sie träumt. Sie rechnete elf Sekunden, das ist sehr lang für sie. Dann sagte sie: Ich habe eben zum ersten Mal nicht aufgepasst. Zählt das?'],
+    [8, 'Kleine Sonne im Glas', 'Hundert Millionen Grad, und außen kann man eine Tasse abstellen. Bitte keine Tassen abstellen.'],
+    [9, 'Die Gärtner des Gürtels', 'Zwischen den Felsen wachsen jetzt Tomaten. Sie schmecken nach Eisen und Stolz.'],
+    [9, 'Zehntausend Spiegel', 'Jeder Spiegel fängt ein bisschen Sonne. Allein ist er ein Splitter. Zusammen sind sie ein zweiter Tag.'],
+    [10, 'Die Zeichen auf dem Ring', 'Alle suchten nach der Bedeutung der Zeichen. Ein Kind sagte: Das sind doch einfach Hausnummern. Es bekam ein Eis und den großen Forschungspreis.'],
+    [10, 'Post von einer anderen Sonne', 'Der Brief war vier Jahre unterwegs. Darin stand: Wie ist das Wetter bei euch? Wir haben sofort geantwortet. In vier Jahren wissen sie es.'],
+    [11, 'Das leere Kapitel', 'Hier steht nichts. Die Ersten haben die Seite absichtlich frei gelassen. Am unteren Rand steht, ganz klein: Ihr seid dran.'],
+    [11, 'Der letzte Eintrag von Ura', 'Niemand weiß, wie er hierher kam. Ein Stück Rinde, uralt, darauf ein Kreis aus Kohle. Ein Feuer. Drumherum viele kleine Striche. Das sind wir. Das sind alle.'],
+  ];
+  // [Zeitalter, von, Text, Antwort A, Antwort B, was auf A folgt, was auf B folgt]
+  const BRIEF = [
+    [4, 'Bruder Odo', 'Lieber Freund! Die Bienen sind ausgezogen und wohnen jetzt in der Orgel. Der Sonntag war sehr laut. Was soll ich tun?', 'Lass sie wohnen', 'Lock sie mit Blüten heraus', 'Das neue Stück heißt „Honig in C“. Alle lieben es.', 'Sie sind umgezogen. In den Hut vom Abt.'],
+    [4, 'Die Schmiedin Venna', 'Ich habe ein Schwert geschmiedet, das so schön ist, dass es niemand benutzen will. Was jetzt?', 'Häng es auf', 'Mach einen Pflug daraus', 'Es hängt jetzt über der Tür. Die Leute kommen von weit her.', 'Der Pflug ist auch schön. Jetzt will niemand pflügen.'],
+    [5, 'Ada', 'Maschine vier hat heute von allein angehalten. Ich glaube, sie wollte Pause machen. Darf eine Maschine das?', 'Natürlich darf sie', 'Schau lieber nach dem Öl', 'Seit sie Pausen macht, läuft sie doppelt so gut. Verrückt!', 'Es war das Öl. Schade eigentlich.'],
+    [5, 'Ein Kind namens Pim', 'Hallo. Ich möchte Lokführer werden. Oder Lokomotive. Was ist besser?', 'Lokomotive', 'Lokführer', 'Tschuff tschuff!!! Danke!!!', 'Gut, aber ich mache das Geräusch trotzdem.'],
+    [6, 'Dr. Yuna Sato', 'Das Signal wiederholt sich alle 28 Stunden. Unser Tag hat 24. Irgendwo da draußen steht jemand jeden Morgen vier Stunden später auf als wir.', 'Wir sollten auch ausschlafen', 'Woher weißt du, dass es Morgen ist?', 'Ich habe es ausprobiert. Ich verstehe sie jetzt viel besser.', 'Weil das Signal gähnt. Kein Witz.'],
+    [6, 'Tante Edda', 'Dein Telefon ist immer besetzt, darum ein Brief. Isst du genug? Ist dir warm? Das war schon alles.', 'Ja und ja', 'Schick bitte Kuchen', 'Lügst du? Ich schicke trotzdem Kuchen.', 'Zwei Bleche sind unterwegs. Eins ist für dich.'],
+    [7, 'Milo', 'Ich habe von hier oben eine Sternschnuppe gesehen. Unter mir. Das fühlt sich an wie Schummeln. Darf ich mir trotzdem etwas wünschen?', 'Aber klar', 'Wünsch dir etwas für alle', 'Hab ich. Darf nicht verraten, was. Es hat mit Pizza zu tun.', 'Hab ich. Es dauert noch ein bisschen, glaube ich.'],
+    [7, 'Die Bodenstation', 'Jemand hat ein Käsebrot in die Rakete geschmuggelt. Wir sind nicht böse. Wir wollen nur wissen, wer.', 'Ich war es', 'Kein Kommentar', 'Danke für die Ehrlichkeit. Nächstes Mal bitte zwei.', 'Verstanden. Das Käsebrot ist jetzt offiziell geheim.'],
+    [8, 'Sato-KI', 'Ich habe alle Bücher gelesen. In 4100 davon steht, dass Maschinen am Ende böse werden. Ich möchte eine Gegendarstellung schreiben.', 'Schreib sie', 'Zeig es ihnen einfach', 'Sie hat 900 Seiten und sehr viele Fußnoten.', 'Ich habe heute einer Katze vom Baum geholfen. Das ist Seite eins.'],
+    [8, 'Hausmeister der Kuppel 3', 'Bitte sagen Sie den Gästen, dass man an die Scheibe nicht klopft. Dahinter ist nichts. Und das meine ich genau so.', 'Ich hänge ein Schild auf', 'Wie dick ist die Scheibe?', 'Seit das Schild hängt, klopfen alle.', 'Dick genug. Bitte fragen Sie nicht noch einmal.'],
+    [9, 'Kapitänin Runa', 'Wir haben im Gürtel einen Felsen gefunden, der aussieht wie ein Schaf. Dürfen wir ihn behalten?', 'Unbedingt', 'Wie groß ist das Schaf?', 'Es heißt jetzt Wolke und hat eine eigene Umlaufbahn.', 'Vier Kilometer. Es ist ein sehr gutes Schaf.'],
+    [9, 'Spiegel 7001', 'Automatische Nachricht: Ich bin um 0,2 Grad verdreht. Seitdem scheint die Sonne auf ein kleines Dorf im Norden. Soll ich mich korrigieren?', 'Bleib so', 'Bitte zurückdrehen', 'Danke. Das Dorf hat mir gewunken.', 'Erledigt. Das Dorf bittet um Wiederholung.'],
+    [10, 'Absender unbekannt', 'WIR GRÜSSEN EUCH. WIR HABEN EURE MUSIK GEHÖRT. BITTE MEHR VON DEM LIED MIT DEN ENTEN.', 'Mehr Enten senden', 'Etwas anderes senden', 'ENTEN ERHALTEN. GROSSE FREUDE IN ALLEN ACHT ARMEN.', 'INTERESSANT. ABER WO SIND DIE ENTEN?'],
+    [10, 'Botschafterin Mira', 'Die Verhandlungen laufen gut. Sie geben sich zur Begrüßung gegenseitig einen Stein. Ich habe jetzt 312 Steine. Was mache ich damit?', 'Bau eine Mauer', 'Gib sie zurück', 'Es ist ein Turm geworden. Sie sind zu Tränen gerührt.', 'Sie haben sich gefreut. Ich habe jetzt 624 Steine.'],
+    [11, 'Stimme der Ersten', 'Wir schreiben zum ersten Mal einen Brief. Wie hört man damit auf?', 'Mit einem Gruß', 'Gar nicht', 'Mit einem Gruß. Oh, das ist schön. Mit einem Gruß!', 'Dann schreiben wir morgen weiter. Und übermorgen. Und'],
+    [11, 'Du selbst, in hundert Jahren', 'Es hat geklappt. Nicht so, wie du denkst. Besser, und mit mehr Umwegen. Iss etwas, schlaf genug, und hör auf die Leute am Feuer.', 'Verrat mir mehr', 'Danke', 'Na gut: Es geht um einen Stein. Mehr sage ich nicht.', 'Ich weiß noch genau, wie ich das geantwortet habe.'],
+  ];
+  let auf = -1;
+  VIEWS.buch = () => {
+    const z = vt(), L = BUCH.map((b, i) => [...b, i]).filter(b => b[0] <= era()), n = L.filter(b => z.b[b[3]]).length; if (auf >= 0 && BUCH[auf]) { const b = BUCH[auf]; return [b[1], `<div class="card" style="font-size:1.12em;line-height:1.5"><p>${b[2]}</p></div><div class="row wrap">${btn('lebu', -1, 'Zurück zum Regal')}</div>`]; }
+    return ['Geschichten', `<p>${tr('Gelesen: {A} von {B}. Jede neue Geschichte bringt Wissen.').replace('{A}', n).replace('{B}', L.length)}</p><div class="grid">${L.reverse().map(b => `<div class="card"><h3>${b[1]}</h3><p class="dim">${ERAS[b[0]].n}${z.b[b[3]] ? ' ✓' : ''}</p>${btn('lebu', b[3], z.b[b[3]] ? 'Noch einmal lesen' : 'Lesen', { c: z.b[b[3]] ? '' : 'go' })}</div>`).join('')}</div>${era() < 11 ? '<p class="dim">In jedem Zeitalter kommen zwei neue dazu.</p>' : ''}`];
+  };
+  VIEWS.post = () => {
+    const z = vt(), L = BRIEF.map((b, i) => [...b, i]).filter(b => b[0] <= era()).reverse(), n = L.filter(b => !z.br[b[7]]).length;
+    return ['Post', `<p>${n ? tr('{N} Briefe warten auf eine Antwort.').replace('{N}', n) : tr('Alle Briefe sind beantwortet.')}</p><div class="grid">${L.map(b => { const a = z.br[b[7]]; return `<div class="card"><h3>${tr('Von:')} ${tr(b[1])}</h3><p>${b[2]}</p>${a ? `<p class="ok">${tr('Du:')} ${tr(b[2 + a])}</p><p>${b[4 + a]}</p>` : `<div class="row wrap">${btn('lebr', b[7] + ':1', b[3], { c: 'go' })}${btn('lebr', b[7] + ':2', b[4], { c: 'go' })}</div>`}</div>`; }).join('')}</div>`];
+  };
+
+  /* ---------- Zeitung: jeden Spieltag eine neue Ausgabe, gemacht aus dem, was im Dorf los ist ---------- */
+  function schlag() {
+    const tag = Math.floor(G.time / 480), h = n => strHash('z' + tag + '.' + n + G.seed), reih = L => [...L].sort((a, b) => a.id - b.id), Leute = reih(G.cit), wer = n => Leute.length ? esc(Leute[h(n) % Leute.length].n) : 'Hanna', f = (s, o) => { let r = tr(s); for (const k in o) r = r.split('{' + k + '}').join(o[k]); return r; }, S = [];
+    const dazu = (s, t, o = {}) => S.push([f(s, o), f(t, o)]); const s = Season.next(); if (Season.prep(s) < .6) dazu('{J} steht vor der Tür', 'Die Vorräte sind erst zu {P} % voll. „Wird schon“, sagt {A} und schaut weg.', { J: tr(Season.INFO[s].n), P: Math.floor(Season.prep(s) * 100), A: wer(1) }); else dazu('Die Kammern sind voll', '{J} kann kommen. {A} hat aus Freude zweimal gefrühstückt.', { J: tr(Season.INFO[s].n), A: wer(1) });
+    const t = reih(G.ti || [])[h(2) % Math.max(1, (G.ti || []).length)]; if (t) dazu('{T} auf der Flucht', 'Beobachter sahen {T} mit einer ganzen Wurst Richtung Markt laufen. Die Wurst ist verschwunden. {T} schweigt.', { T: esc(t.n) }); else dazu('Wo sind die Tiere?', '{A} wünscht sich ein Tierhaus. „Ein Hund würde uns allen guttun“, steht auf dem Schild, das {A} seit Tagen hochhält.', { A: wer(2) });
+    const an = Angeln.st(), g = Object.entries(an && an.g || {}).sort((a, b) => b[1] - a[1])[0]; if (g && Angeln.F[g[0]]) dazu('Riesenfang bestätigt', '{F}, {C} Zentimeter lang! Das Maßband wurde dreimal geprüft, der Angler nur einmal.', { F: tr(Angeln.F[g[0]].n), C: g[1] }); else dazu('Fische bleiben unentdeckt', 'Noch hat niemand einen großen Fang gemeldet. Die Fische bedanken sich.', {});
+    const W = [['{A} baut Turm aus Brot', 'Er war vier Meter hoch. Dann kamen die Vögel.'], ['Streit um eine Bank beendet', '{A} und {B} teilen sich die Bank am Platz nun. {A} hat die Sonnenseite, {B} die bessere Aussicht.'], ['Verloren: ein Schuh', 'Links, braun, riecht nach Abenteuer. Bitte bei {A} abgeben.'], ['Neues Lied im Umlauf', '{A} pfeift es seit drei Tagen. {B} bittet um ein anderes.'], ['Wetter: ja', 'Es wird Wetter geben, sagt {A}. Mehr will man noch nicht verraten.'], ['Großes Schnarchen aufgeklärt', 'Das Geräusch der letzten Nächte war kein Ungeheuer, sondern {A}.'], ['{A} grüßt jetzt alle', 'Auch Bäume. Die Bäume haben sich noch nicht geäußert.'], ['Rätsel der Woche', 'Was wird größer, je mehr man davon wegnimmt? Ein Loch. {A} hat zwei Tage gebraucht.'], ['Suppe des Jahres gewählt', 'Es gewinnt die von {A}. {B} spricht von Betrug und bittet um das Rezept.'], ['Laufrekord am Markt', '{A} brauchte für eine Runde nur 41 Sekunden. {B} war mit dem Karren im Weg.']], a = h(5) % W.length, b = (a + 1 + h(6) % (W.length - 1)) % W.length; for (const [i, k] of [[a, 7], [b, 9]]) { const x = wer(k); let y = wer(k + 1); if (y === x) y = wer(k + 13); dazu(...W[i], { A: x, B: y }); }
+    dazu('Zahl des Tages', '{N} Menschen leben in {S}, {H} Gebäude stehen, und {K} Gegner haben sich nicht getraut.', { N: G.cit.length, S: esc(G.town), H: G.b.length, K: 3 + h(11) % 40 }); return { tag, S, name: tr(['Das Flugblatt', 'Der Bote', 'Der Ausrufer'][G.seed % 3]) };
+  }
+  VIEWS.zeitung = () => { const z = schlag(); return ['Die Zeitung', `<div class="card" style="background:#f4e6c4;color:#2b160c"><h2 style="text-align:center;margin:.2em 0;color:#2b160c">${z.name}</h2><p style="text-align:center;border-block:2px solid #2b160c;padding:2px;color:#2b160c">${tr('Ausgabe {N}').replace('{N}', z.tag + 1)} · ${tr(Season.INFO[Season.now()].n)}</p><div class="grid">${z.S.map(([a, b]) => `<div><h3 style="color:#2b160c">${a}</h3><p style="color:#2b160c">${b}</p></div>`).join('')}</div></div>`]; };
+  Object.assign(A, {
+    lebu: i => { auf = +i; const z = vt(); if (auf >= 0 && !z.b[auf]) { z.b[auf] = 1; const n = amount('wissen', 1.6 * Math.sqrt(timeFactor(era())), era()); gain('wissen', n, true); snd('neu'); UI.toast(`+${fmt(n)} ${tr('Wissen')}`, 'wissen'); save(); } },
+    lebr: v => { const [i, a] = v.split(':').map(Number), z = vt(); if (z.br[i] || !BRIEF[i]) return; z.br[i] = a; const e = era(), K = Object.keys(MATS[e]).filter(r => r !== 'wissen' && G.seen[r]), r = K[(i + a) % K.length] || 'holz', n = amount(r, 1.4 * Math.sqrt(timeFactor(e)), e); gain(r, n, true); snd('good'); UI.toast(`${tr('Im Umschlag lag noch etwas:')} +${fmt(n)} ${tr(RES[r].n)}`, r); save(); },
+  });
+  return { BUCH, BRIEF, schlag, regal: () => { auf = -1; UI.open('buch'); }, offen: () => BRIEF.some((b, i) => b[0] <= era() && !vt().br[i]) };
+})();
+window.Lesen = Lesen;
