@@ -53,10 +53,10 @@ const Schutz = (() => {
   const sektor = (T, x, y) => { let a = Math.atan2(y - T.y * 16 - 8, x - T.x * 16 - 8); if (a < 0) a += 6.2832; return Math.min(SEK - 1, a / 6.2832 * SEK | 0); };
   /* Ein Raeuber will nach (vx, vy). true = er haengt an der Mauer und reisst daran */
   function halt(m, dt, vx, vy, T) {
-    if (!K || K.T.id !== T.id) return false; const cx_ = T.x * 16 + 8, cy = T.y * 16 + 8, r0 = Math.hypot(m.x - cx_, m.y - cy), r1 = Math.hypot(m.x + vx * .1 - cx_, m.y + vy * .1 - cy), R = radius(T) * 16;
+    if (!K || K.T.id !== T.id || MOBINFO[m.k].fly) return false; const cx_ = T.x * 16 + 8, cy = T.y * 16 + 8, r0 = Math.hypot(m.x - cx_, m.y - cy), r1 = Math.hypot(m.x + vx * .1 - cx_, m.y + vy * .1 - cy), R = radius(T) * 16;
     if (T.fg && r0 > R && r0 < R + 80) for (const f of fallen(T)) if (!K.weg.has(f.i) && Math.hypot(f.x - m.x, f.y - m.y) < 13) { K.weg.add(f.i); m.lahm = 2.6; burst(f.x, f.y, '#7a4526', 16); snd('dumpf'); Gate.damage(m, m.max * .42 * kr(1, T.fg, K.lv)); return !M.mobs.includes(m); }
     if (!K.max || r0 < R - 6 || r1 > R + 5) return false; const s = sektor(T, m.x, m.y); if (K.hp[s] <= 0) return false; if (!ring(T).L.some(q => q.s === s && Math.abs(q.x - m.x) + Math.abs(q.y - m.y) < 26)) return false;
-    K.hp[s] -= dt; m.reiss = (m.reiss || 0) - dt; if (m.reiss <= 0) { m.reiss = .55; burst(m.x, m.y - 8, '#c9a06a', 4); snd('chop'); } if (K.hp[s] <= 0) { burst(m.x, m.y - 6, '#8a5a34', 34); snd('falle'); UI.toast('Die Mauer ist an einer Stelle durchbrochen!', 'home'); Netz.ev({ a: 'mw', s }, { k: M.nk }); } return true;
+    if (m.k === 'rspreng' && !m.bum) { Arten.bombe(m); K.hp[s] -= K.max * .45; } K.hp[s] -= dt; m.reiss = (m.reiss || 0) - dt; if (m.reiss <= 0) { m.reiss = .55; burst(m.x, m.y - 8, '#c9a06a', 4); snd('chop'); } if (K.hp[s] <= 0) { burst(m.x, m.y - 6, '#8a5a34', 34); snd('falle'); UI.toast('Die Mauer ist an einer Stelle durchbrochen!', 'home'); Netz.ev({ a: 'mw', s }, { k: M.nk }); } return true;
   }
   function update(dt) {
     blitze = blitze.filter(b => (b.t -= dt) > 0); if (M !== OM) return; for (const m of M.mobs) if (m.lahm > 0) m.lahm -= dt; const F = M.mobs.filter(m => m.feind && !m.ow); if (!F.length) return; const weit = K ? Math.max(1, radius(K.T) / 13.5) : 1.2;   // grosse Staedte: Tuerme reichen weiter

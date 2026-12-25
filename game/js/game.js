@@ -316,7 +316,7 @@ const hitGain = r => Season.pick(r) * RES[r].r * Math.pow(GROWTH, G.gear.tool - 
 const frac = {}; const whole = (r, n) => { frac[r] = (frac[r] || 0) + n; const w = Math.floor(frac[r]); frac[r] -= w; return w; };
 // Geraeusch eines Treffers: nach Waffe und danach, woraus der Gegner ist
 const KOERPER = { schleim: 'schleim', golem: 'stein', alien: 'schleim', koloss: 'metall', kaefer: 'metall', garde: 'panzer', lanze: 'panzer', krone: 'metall', splitter: 'metall', dorn: 'metall', fuerst: 'panzer', raeuber: 'fell', bogner: 'fell', soldat: 'panzer', schuetz: 'fell', koenig: 'panzer', koenigin: 'panzer' };
-function schlag(m, gun) { const w = gun ? 3 : G.gear.weapon; snd('hit', { w: gun ? 3 : w < 1 ? 0 : w < 3 ? 1 : w < 7 ? 2 : 3, m: KOERPER[m.k] || (M.ship ? 'metall' : 'fell'), z: m.hp <= 0 ? 1 : 0 }); if (!KOERPER[m.k] && m.hp > 0) snd('quiek', { hase: 1150, maus: 1500, spinne: 1000, wolf: 480, hirsch: 620 }[m.k] || 380); }
+function schlag(m, gun) { const w = gun ? 3 : G.gear.weapon; snd('hit', { w: gun ? 3 : w < 1 ? 0 : w < 3 ? 1 : w < 7 ? 2 : 3, m: KOERPER[m.k] || Arten.KOERPER[m.k] || (M.ship ? 'metall' : 'fell'), z: m.hp <= 0 ? 1 : 0 }); if (!KOERPER[m.k] && !Arten.KOERPER[m.k] && !MOBINFO[m.k].man && m.hp > 0) snd('quiek', { hase: 1150, maus: 1500, spinne: 1000, wolf: 480, hirsch: 620 }[m.k] || 380); }
 function strike() {
   if (P.swing > 0) return; const atk = 4 * Math.pow(1.5, G.gear.weapon) * mult.a * (M.ship ? SHIPS[M.ship].dmg : 1);
   let mb = null, bd = 27; for (const m of M.mobs) { const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < bd) { bd = d; mb = m; } }
@@ -338,7 +338,7 @@ function killMob(m) {
   if (M === EARTH) { drop('nahrung', m.k === 'hase' ? 3 : 6, 0); drop('fell', m.k === 'hase' ? 3 : 7, 1); } else { drop(M.res, 6, 0); if (Math.random() < .4) drop('wissen', 6, 1); }
 }
 function hurt(m) {
-  if (P.hurt > 0 || P.sicher || D.god) return; const d = MOBINFO[m.k].dmg * 9 * Math.pow(1.28, m.lv) / Math.pow(1.28, G.gear.armor); P.hp -= d; P.hurt = .7; float(P.x, P.y - 18, '-' + Math.ceil(d), null, '#ff7d6b'); snd('ouch'); if (!/^(garde|lanze|raeuber|bogner|fuerst|krone|splitter|golem|soldat|schuetz|koenig|koenigin)$/.test(m.k)) snd('knurr', { maus: 210, spinne: 170, wolf: 70 }[m.k] || 95);
+  if (P.hurt > 0 || P.sicher || D.god) return; const d = MOBINFO[m.k].dmg * 9 * Math.pow(1.28, m.lv) / Math.pow(1.28, G.gear.armor); P.hp -= d; P.hurt = .7; float(P.x, P.y - 18, '-' + Math.ceil(d), null, '#ff7d6b'); snd('ouch'); if (!/^(garde|lanze|raeuber|bogner|fuerst|krone|splitter|golem|soldat|schuetz|koenig|koenigin)$/.test(m.k) && !MOBINFO[m.k].man) snd('knurr', { maus: 210, spinne: 170, wolf: 70 }[m.k] || 95);
   if (P.hp <= 0) { if (Gate.down()) return; P.hp = maxHp(); UI.toast('Du bist umgekippt. Deine Leute haben dich nach Hause getragen.', 'home'); goHome(); }
 }
 function face(dx, dy) { P.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 3) : dy > 0 ? 0 : 1; }
@@ -498,7 +498,7 @@ function laufe(x, y, use = null, n = 0) {
 }
 function animals() {
   if ((spawnT += 1) % 50) return; if (M !== EARTH) return wildnis(); M.mobs = M.mobs.filter(m => { const d = Math.hypot(m.x - P.x, m.y - P.y); return m.ow || m.feind && !(m.wd && d > 900) || d < 420 && !(m.an > 45 && d > 110); }); if (M.mobs.length > 8) return;
-  const a = Math.random() * 6.283, r = 190 + Math.random() * 120, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, tx = x >> 4, ty = y >> 4; if (solid(tx, ty) || G.towns.some(t => t.m === 'erde' && Math.hypot(tx - t.x, ty - t.y) < 10) || Koenig.nah(tx, ty, 13)) return; const g = gB(M, ty * WORLD + tx);
+  const a = Math.random() * 6.283, r = 190 + Math.random() * 120, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, tx = x >> 4, ty = y >> 4; if (solid(tx, ty) || G.towns.some(t => t.m === 'erde' && Math.hypot(tx - t.x, ty - t.y) < 10) || Koenig.nah(tx, ty, 13)) return; const g = gB(M, ty * WORLD + tx), wk = Arten.wild(g, Math.min(...G.towns.filter(t => t.m === 'erde').map(t => Math.hypot(tx - t.x, ty - t.y)))); if (wk) return M.mobs.push(mkMob(wk, x, y, Math.max(0, Math.min(G.age, G.gear.weapon) - (Math.random() < .5 ? 1 : 0))));
   M.mobs.push(mkMob(g === 6 ? 'wolf' : g !== 2 && G.gear.weapon && Math.random() < .14 ? 'eber' : g === 4 && Math.random() < .55 ? 'hirsch' : Math.random() < .3 ? 'hirsch' : 'hase', x, y, g === 6 ? 1 : 0)); const nm = M.mobs[M.mobs.length - 1]; if (nm.k === 'eber') { nm.lv = 1; nm.hp = nm.max = MOBINFO.eber.hp * 15; }
 }
 // Fremde Welten: abseits der Mitte streifen Tiere und Gegner umher, solange du in der Naehe bist
