@@ -1,6 +1,7 @@
 {
   /* Eine kleine Landschaft aus Pixeln: Himmel, Berge, Wald, See, Ufer und die Kugel. Alles wird hier gerechnet, es werden keine Bilder geladen.
      Die Tageszeit folgt der Uhr des Besuchers, ein Tipp auf die Kugel stellt sie weiter. */
+  /* Dieselbe Datei liegt in theorb/ und auswahl/. Die Auswahl schneidet ueber self.WELT.nach nach jedem Bild ihre Kante hinein. */
   const cv = document.querySelector('#welt'), c = cv.getContext('2d'), knopf = document.querySelector('#orb'), ruhig = matchMedia('(prefers-reduced-motion:reduce)');
   const hex = s => s.split(' ').map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)));
   const ZEIT = {
@@ -56,7 +57,7 @@
 
   function bau() {
     S = Math.max(2, Math.round(Math.sqrt(innerWidth * innerHeight / 76000))); W = Math.ceil(innerWidth / S); H = Math.ceil(innerHeight / S); cv.width = W; cv.height = H; yL = H * .6 | 0; yB = H * .81 | 0; R = Math.max(12, Math.min(W * .14, H * .105)) | 0; oy = H * .4 | 0; welt();
-    knopf.style.left = '50%'; knopf.style.top = oy * S + 'px'; knopf.style.width = knopf.style.height = R * 2.6 * S + 'px';
+    if (knopf) knopf.style.left = '50%'; if (knopf) knopf.style.top = oy * S + 'px'; if (knopf) knopf.style.width = knopf.style.height = R * 2.6 * S + 'px';
   }
   function welt() {
     const p = Z = ZEIT[zeit], w = W + RAND * 2, himmel = hex(p.himmel), b = new Bild(W, yL + 2); for (let y = 0; y < yL + 2; y++) for (let x = 0; x < W; x++) b.set(x, y, farbe(himmel, (y / yL) ** .95, x, y));
@@ -64,7 +65,7 @@
     E = { himmel: b.fertig(), fern: berge(w, H * .42 | 0, 3.3, H * .4, .0125 * 384 / Math.max(260, W), F, sn), nah: berge(w, H * .24 | 0, 71, H * .2, .021, N), wald: [wald(w, H * .13 | 0, 5, H * .04, H * .075, 3, hex(p.wald[0])), wald(w, H * .17 | 0, 9, H * .055, H * .12, 5, hex(p.wald[1]))], wolken: Array.from({ length: W > 240 ? 7 : 4 }, (_, i) => ({ b: wolke(i + 3, wr), x: hash(i, 60) * (W + 120), y: H * (.05 + hash(i, 61) * .26), v: .8 + hash(i, 62) * 1.6 })), kugel: E ? E.kugel : null, schein: null, ufer: ufer(p) };
     if (!E.kugel || E.kugel[0].width !== R * 2 + 1) E.kugel = kugel(); E.schein = schein(); E.sterne = Array.from({ length: p.stern * W * yL / 260 | 0 }, (_, i) => [hash(i, 70) * W | 0, hash(i, 71) ** 1.4 * yL * .8 | 0, hash(i, 72)]);
     E.funken = Array.from({ length: 34 }, (_, i) => ({ x: hash(i, 80) * W, y: yL + hash(i, 81) * (H - yL) * .9 - H * .08, p: hash(i, 82) * 9, v: .5 + hash(i, 83) })); E.voegel = Array.from({ length: zeit === 'nacht' ? 0 : 6 }, (_, i) => ({ x: i * 9 + hash(i, 90) * 5, y: H * .2 + Math.abs(i - 2) * 4 + hash(i, 91) * 3, p: i }));
-    document.querySelector('meta[name=theme-color]').content = '#' + p.himmel.slice(0, 6);
+    if (knopf) document.querySelector('meta[name=theme-color]').content = '#' + p.himmel.slice(0, 6);
   }
 
   let mx = 0, zx = 0;
@@ -83,11 +84,11 @@
     // Ufer, Schilf und Halme im Wind
     const u = v(22), wind = (p, l) => (Math.sin(t * 1.5 - p * 1.4) + Math.sin(t * 2.7 - p * 3) * .4) * l; for (const q of E.ufer.rohr) { const w = wind(q.p, q.h * .09); c.fillStyle = `rgb(${q.f})`; for (let k = 0; k < q.h; k++) c.fillRect(q.x + u + w * (k / q.h) ** 2 | 0, q.y - k | 0, 1, 1); if (q.k) { c.fillStyle = E.ufer.kolben; c.fillRect(q.x + u + w * .8 | 0, q.y - q.h - 2 | 0, 2, 5); } }
     c.drawImage(E.ufer.bild, u, 0); for (const q of E.ufer.halm) { const w = wind(q.p, q.h * .2); c.fillStyle = `rgb(${q.f})`; for (let k = 0; k < q.h; k++) c.fillRect(q.x + u + w * (k / q.h) ** 2 | 0, q.y - k | 0, 1, 1); if (q.b) { const x = q.x + u + w | 0, y = q.y - q.h | 0; c.fillStyle = q.b; c.fillRect(x - 1, y, 3, 1); c.fillRect(x, y - 1, 1, 3); c.fillStyle = '#fff4c0'; c.fillRect(x, y, 1, 1); } }
-    for (const f of E.funken) { const k = Math.sin(t * f.v * 1.6 + f.p); if (k < 0) continue; const x = (f.x + Math.sin(t * .4 * f.v + f.p) * 16 + zx * 18 + W) % W | 0, y = f.y + Math.sin(t * .6 * f.v + f.p * 2) * 9 | 0; c.fillStyle = '#' + Z.funke; if (zeit !== 'tag') { c.globalAlpha = k * .25; c.fillRect(x - 1, y - 1, 3, 3); } c.globalAlpha = k * (zeit === 'tag' ? .6 : 1); c.fillRect(x, y, 1, 1); } c.globalAlpha = 1;
+    for (const f of E.funken) { const k = Math.sin(t * f.v * 1.6 + f.p); if (k < 0) continue; const x = (f.x + Math.sin(t * .4 * f.v + f.p) * 16 + zx * 18 + W) % W | 0, y = f.y + Math.sin(t * .6 * f.v + f.p * 2) * 9 | 0; c.fillStyle = '#' + Z.funke; if (zeit !== 'tag') { c.globalAlpha = k * .25; c.fillRect(x - 1, y - 1, 3, 3); } c.globalAlpha = k * (zeit === 'tag' ? .6 : 1); c.fillRect(x, y, 1, 1); } c.globalAlpha = 1; self.WELT?.nach(c, W, H, S, t);
   }
 
   const uhr = new Date().getHours(), folge = ['tag', 'abend', 'nacht'], will = location.hash.slice(1); zeit = folge.includes(will) ? will : uhr >= 9 && uhr < 17 ? 'tag' : uhr >= 22 || uhr < 6 ? 'nacht' : 'abend';
-  bau(); let vor = 0, gr = 0; const bild = t => { requestAnimationFrame(bild); if (document.hidden || t - vor < 40) return; vor = t; zx += (mx - zx) * .08; mal(t / 1000); };
+  bau(); let vor = 0, gr = 0; const bild = t => { requestAnimationFrame(bild); if (document.hidden || t - vor < 40 && !self.WELT?.schnell) return; vor = t; zx += (mx - zx) * .08; mal(t / 1000); };
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') mx = 1 - e.clientX / innerWidth * 2; }, { passive: true }); addEventListener('resize', () => { clearTimeout(gr); gr = setTimeout(() => { bau(); if (ruhig.matches) mal(3); }, 120); });
-  knopf.onclick = () => { zeit = folge[(folge.indexOf(zeit) + 1) % 3]; welt(); if (ruhig.matches) mal(3); }; if (ruhig.matches) mal(3); else requestAnimationFrame(bild);
+  if (knopf) knopf.onclick = () => { zeit = folge[(folge.indexOf(zeit) + 1) % 3]; welt(); if (ruhig.matches) mal(3); }; if (ruhig.matches) mal(3); else requestAnimationFrame(bild);
 }
