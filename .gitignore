@@ -10,3 +10,5 @@ game/desktop/klein/*.dll
 aus/
 bilder/
 game/server/cmd/demiurge-server/spiel.zip
+# Die Bilder der Webseiten gehoeren dazu, der Server holt sie von hier
+!website/*/bilder/
