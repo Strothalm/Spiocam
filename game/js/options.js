@@ -70,6 +70,7 @@ const Sound = (() => {
   Object.assign(FX, {
     pling: (t, n = 0) => { const f = 523 * Math.pow(2, n / 12); tone(sfx, f, t, .28, 'triangle', .09, .002); tone(sfx, f * 2.01, t, .18, 'sine', .05, .002); tone(sfx, f * 3, t, .05, 'square', .012, .001); }, flip: t => { klopf(t, 340, .14); klopf(t + .03, 210, .08); }, rollen: t => { hiss(sfx, t, 1.1, .11, 'lowpass', 240, 420); for (let i = 0; i < 5; i++) klopf(t + i * .2, 120, .03); },
     kegel: t => { const q = .85 + Math.random() * .4; klopf(t, 760 * q, .16); klopf(t + .03, 540 * q, .1); klatsch(t, 1900 * q, .08); }, glocke: t => { [880, 1320, 1760, 2640].forEach((f, i) => tone(sfx, f, t, 1.8 - i * .3, 'sine', .11 / (i + 1), .002)); klang(t, 1760, .06, .7); }, dose: t => { const q = .9 + Math.random() * .3; klang(t, 980 * q, .06, .16); klang(t + .06, 1240 * q, .035, .12); },
+    wuff: t => { const q = .92 + Math.random() * .16; for (const d of [0, .2]) { const o = tone(sfx, 260 * q, t + d, .11, 'sawtooth', .06, .008, 900); o.frequency.linearRampToValueAtTime(430 * q, t + d + .03); o.frequency.exponentialRampToValueAtTime(170 * q, t + d + .1); hiss(sfx, t + d, .06, .05, 'bandpass', 900, 500); } },
     klack: t => { klopf(t, 300, .12); klang(t + .02, 1500, .03, .1); }, anlauf2: t => { const o = tone(sfx, 90, t, 1.1, 'sawtooth', .025, .05, 700); o.frequency.linearRampToValueAtTime(130, t + 1); }, muenze: t => { [1318, 1760].forEach((f, i) => tone(sfx, f, t + i * .07, .3, 'triangle', .08, .002)); },
   });
   // Bei einer Fanfare tritt die Musik zurueck und kommt danach wieder
