@@ -497,7 +497,7 @@ function laufe(x, y, use = null, n = 0) {
   P.path = w.weg; if (w.da) P.use = use; else { P.path = w.weg.slice(0, Math.max(1, w.weg.length * .8 | 0)); P.fern = { x, y, m: M, use, n }; } return true;
 }
 function animals() {
-  if ((spawnT += 1) % 50) return; if (M !== EARTH) return wildnis(); M.mobs = M.mobs.filter(m => { const d = Math.hypot(m.x - P.x, m.y - P.y); return m.ow || m.feind && !(m.wd && d > 900) || d < 420 && !(m.an > 45 && d > 110); }); if (M.mobs.length > 8) return;
+  if ((spawnT += 1) % 50) return; if (M !== EARTH) return wildnis(); landstrichHier(); M.mobs = M.mobs.filter(m => { const d = Math.hypot(m.x - P.x, m.y - P.y); return m.ow || m.feind && !(m.wd && d > 900) || d < 420 && !(m.an > 45 && d > 110); }); if (M.mobs.length > 8) return;
   const a = Math.random() * 6.283, r = 190 + Math.random() * 120, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, tx = x >> 4, ty = y >> 4; if (solid(tx, ty) || G.towns.some(t => t.m === 'erde' && Math.hypot(tx - t.x, ty - t.y) < 10) || Koenig.nah(tx, ty, 13)) return; const g = gB(M, ty * WORLD + tx), wk = Arten.wild(g, Math.min(...G.towns.filter(t => t.m === 'erde').map(t => Math.hypot(tx - t.x, ty - t.y)))); if (wk) return M.mobs.push(mkMob(wk, x, y, Math.max(0, Math.min(G.age, G.gear.weapon) - (Math.random() < .5 ? 1 : 0))));
   M.mobs.push(mkMob(g === 6 ? 'wolf' : g !== 2 && G.gear.weapon && Math.random() < .14 ? 'eber' : g === 4 && Math.random() < .55 ? 'hirsch' : Math.random() < .3 ? 'hirsch' : 'hase', x, y, g === 6 ? 1 : 0)); const nm = M.mobs[M.mobs.length - 1]; if (nm.k === 'eber') { nm.lv = 1; nm.hp = nm.max = MOBINFO.eber.hp * 15; }
 }
