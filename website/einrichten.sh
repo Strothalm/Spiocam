@@ -89,12 +89,13 @@ kopf() { # Was der Browser darf (Content-Security-Policy)
 	respond @versteckt 404
 T
 }
-dateien() { printf '\troot * %s/%s\n\tfile_server\n' "$W" "$1"; }
+# Holt sich der Server die Seiten schon selbst (automatik.sh), bleibt es dabei
+dateien() { local o="$W/$1"; [ ! -e "$W/auto/aktuell/$2/index.html" ] || o="$W/auto/aktuell/$2"; printf '\troot * %s\n\tfile_server\n' "$o"; }
 { echo "$DOMAIN {"; kopf "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'"
-  printf '\t@panel path /admin /admin/* /links.json\n\treverse_proxy @panel 127.0.0.1:7780\n'; dateien "$DOMAIN"; echo "}"; } > "$S/$DOMAIN.caddy"
+  printf '\t@panel path /admin /admin/* /links.json\n\treverse_proxy @panel 127.0.0.1:7780\n'; dateien "$DOMAIN" haupt; echo "}"; } > "$S/$DOMAIN.caddy"
 printf 'www.%s {\n\tredir https://%s{uri} permanent\n}\n' "$DOMAIN" "$DOMAIN" > "$S/www.$DOMAIN.caddy"
-{ echo "spiel.$DOMAIN {"; kopf "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'"; dateien "spiel.$DOMAIN"; echo "}"; } > "$S/spiel.$DOMAIN.caddy"
-{ echo "powi-test.$DOMAIN {"; kopf "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; form-action 'none'"; dateien "powi-test.$DOMAIN"; echo "}"; } > "$S/powi-test.$DOMAIN.caddy"
+{ echo "spiel.$DOMAIN {"; kopf "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'"; dateien "spiel.$DOMAIN" spiel; echo "}"; } > "$S/spiel.$DOMAIN.caddy"
+{ echo "powi-test.$DOMAIN {"; kopf "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; form-action 'none'"; dateien "powi-test.$DOMAIN" politik; echo "}"; } > "$S/powi-test.$DOMAIN.caddy"
 if ! L="$(caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1)"; then
   find "$S" -maxdepth 1 -name '*.caddy' -delete; cp -a "$ALT/." "$S/"; echo "$L" | tail -3; stopp "Der Webserver nimmt die Einstellungen nicht an. Es gelten wieder die alten."
 fi

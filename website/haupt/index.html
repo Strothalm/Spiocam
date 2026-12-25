@@ -6,7 +6,7 @@
 <meta name="description" content="Strothalm: Spiele, FPV und KI.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#041214">
+<meta name="theme-color" content="#0a0a0a">
 <meta property="og:title" content="Strothalm">
 <meta property="og:description" content="Spiele, FPV und KI.">
 <link rel="icon" href="zeichen.svg" type="image/svg+xml">
@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="stil.css">
 </head>
 <body>
-<canvas id="flug" aria-hidden="true"></canvas>
+<div id="licht" aria-hidden="true"></div>
 <main>
 <header>
-  <h1>Strothalm</h1>
+  <h1><svg class="logo" viewBox="146 354 1709 360" role="img" aria-label="Strothalm"><g class="st"><path pathLength="1" d="M696 386.3H251.9A73.45 73.45 0 0 0 251.9 533.2H340A73.45 73.45 0 0 1 340 680.1H158.5"/><path pathLength="1" d="M567 386.3V712.1"/></g><path class="wort" fill-rule="evenodd" d="M654.1 586.7H755.6C779 586.7 793.3 602 793.3 626C793.3 645 784 656 769.3 662.3L796.6 713.2H765L742 668H682V713.2H654.1zM682 610V644.9H747C758.5 644.9 764.5 638.5 764.5 627.3C764.5 616.5 758.5 610 747 610zM906.2 584.5C969.9 584.5 987.8 618.2 987.8 649.2C987.8 680.3 969.9 714.0 906.2 714.0C842.6 714.0 824.7 680.3 824.7 649.2C824.7 618.2 842.6 584.5 906.2 584.5zM906.4 607.9C932.8 607.9 959.2 618.4 959.2 650.0C959.2 681.6 932.8 692.1 906.4 692.1C879.9 692.1 853.5 681.6 853.5 650.0C853.5 618.4 879.9 607.9 906.4 607.9zM1012.4 586.7H1152.7V611.3H1096.6V713.2H1068.5V611.3H1012.4zM1188.8 586.7H1216.8V636.4H1302.8V586.7H1330.9V713.2H1302.8V661.1H1216.8V713.2H1188.8zM1420.5 586.7H1452.5L1515.8 713.2H1485.3L1473.3 688.7H1397.8L1385.8 713.2H1357.2zM1434.9 610.7L1409.2 666.2H1462L1436.9 610.7zM1542.3 586.7H1570.3V688.5H1650.8V713.2H1542.3zM1684.9 586.7H1728.5L1769.4 681.7H1770.4L1811.2 586.7H1853.8V713.2H1826V614.5H1824.8Q1824 617.5 1823 620L1782.4 713.2H1755.5L1714.7 620Q1713.4 617.5 1712.7 614.5H1711.7V713.2H1684.9z"/></svg></h1>
   <p class="vor">Spiele, FPV und KI.</p>
 </header>
 
@@ -31,16 +31,16 @@
 </section>
 
 <section id="karten">
-  <div class="glas karte"><h2>FPV</h2><p>Brille auf und mitten im Flug sitzen. So wie hier im Hintergrund.<b class="maus"> Du steuerst mit der Maus.</b></p></div>
+  <div class="glas karte"><h2>FPV</h2><p>Brille auf und mitten im Flug sitzen. Danach will man nicht mehr am Boden bleiben.</p></div>
   <div class="glas karte"><h2>KI</h2><p>Den Code schreibt die KI. Von mir kommen die Ideen und die Kritik.</p></div>
   <a class="glas karte" href="https://powi-test.__DOMAIN__/"><h2>Politiktest</h2><p>Zwölf Achsen, direkt im Browser. Deine Antworten bleiben bei dir.</p><span>Test machen</span></a>
 </section>
 
 <section id="folgen" hidden><h2 class="weg">Links</h2><ul class="links" id="linkliste"></ul></section>
 </main>
-<footer><button id="halt" type="button">Flug anhalten</button><a href="/admin/">Admin</a></footer>
+<footer><a href="/admin/">Admin</a></footer>
 <script src="zeichen.js"></script>
-<script src="flug.js"></script>
+
 <script src="seite.js"></script>
 </body>
 </html>
