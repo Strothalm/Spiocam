@@ -156,7 +156,7 @@ const Koenig = (() => {
   function sieg(id, friedlich) {
     const k = nimm(id), I = info(id); if (!k || k.st > 1) return; const w = weltVon(id), e = zeit(id), a = Math.max(0, G.age); k.st = 2; M.mobs = M.mobs.filter(m => m.kg !== id); Gate.gefolge([]);
     const T = { id: G.nid++, m: w, x: k.x, y: k.y, n: I.n, kg: id }; G.towns.push(T); const neu = [];
-    for (const [t, x, y, v] of haus(id)) { if (BUILD[t].u > e) continue; const b = { id: G.nid++, t, x, y, v, l: t === 'zentrum' ? a + 1 : Math.max(1, Math.min(stufe(t, e), maxLevel(t, Math.max(0, lineOf(t))))), c: T.id }; if (w !== 'erde') b.m = w; G.b.push(b); neu.push(b); if (isProd(t)) b.p = t === 'feld' || t === 'jagd' ? 'nahrung' : pickList(b)[0]; }
+    for (const [t, x, y, v] of haus(id)) { if (BUILD[t].u > e) continue; const b = { id: G.nid++, t, x, y, v, l: t === 'zentrum' ? a + 1 : Math.max(1, Math.min(stufe(t, e), maxLevel(t, Math.max(0, bauStufe(t))))), c: T.id }; if (w !== 'erde') b.m = w; G.b.push(b); neu.push(b); if (isProd(t)) b.p = t === 'feld' || t === 'jagd' ? 'nahrung' : pickList(b)[0]; }
     // Die Buerger bringen ihre Haeuser mit und arbeiten weiter
     const n = Math.max(4, Math.round(neu.reduce((s, b) => s + (b.t === 'haus' ? homeCap(b.l) : 0), 0) * .8)), da = new Set(G.cit.map(c => c.n)), pool = NAMES.filter(q => !da.has(q)), jobs = neu.filter(b => isProd(b.t) && b.p).sort((x, y) => (y.p === 'nahrung') - (x.p === 'nahrung')).flatMap(b => Array(slots(b.l)).fill(b.id));
     for (let i = 0; i < n; i++) { const nm = pool.length ? pool.splice(Math.random() * pool.length | 0, 1)[0] : NAMES[Math.random() * NAMES.length | 0] + ' ' + (G.nid % 90 + 2); G.cit.push({ id: G.nid++, n: nm, h: Math.random() * 4 | 0, j: jobs[i] || null, xp: 60 * e }); }

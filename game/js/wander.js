@@ -129,6 +129,6 @@ const Wander = (() => {
   const nearNpc = () => { if (M !== OM) return null; const n = npcAt(P.x, P.y - 7, 18); return n && n.c; };
   const info = c => { const o = []; if (c.kid) o.push('Kind'); const pa = c.pa && byId(c.pa); if (pa) o.push(`lebt mit ${pa.n}`); const f = W().fr.filter(f => f[2] > 1 && (f[0] === c.id || f[1] === c.id)).length; if (f) o.push(f === 1 ? '1 Freundschaft' : f + ' Freundschaften'); return o; };
   const walk = g => { const f = feat(g); if (!f) return; if (M !== EARTH) goHome(); stop(); laufe(f.x, f.y, f); };
-  return { init, abgleich, tick, update, spawn, talk, hold, cap, boost, chat, tapNpc, nearNpc, villager, info, feast, feasting, festCost, festWait, walk, KIND, ART, L: () => W() ? W().L : [], z: () => W().z, wait: () => W().L.filter(g => !g.st || g.st === 2) };
+  return { bond, log, init, abgleich, tick, update, spawn, talk, hold, cap, boost, chat, tapNpc, nearNpc, villager, info, feast, feasting, festCost, festWait, walk, KIND, ART, L: () => W() ? W().L : [], z: () => W().z, wait: () => W().L.filter(g => !g.st || g.st === 2) };
 })();
 window.Wander = Wander;

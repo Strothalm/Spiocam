@@ -12,8 +12,8 @@ const Anfang = (() => {
     { id: 'angeln', v: 6, c: 0, w: 'Ura', x: 0, t: ['Während die anderen arbeiten, zeige ich dir etwas. Kannst du still sitzen?', 'Bau dir aus Holz und Fasern eine Angel und geh ans Wasser. Wenn der Schwimmer untertaucht, zieh!'], g: 'Fang deinen ersten Fisch', need: { zw: 'angeln' }, r: .6 },
     { id: 'traum', v: 7, c: 0, w: 'Ura', x: 0, t: ['Du bist ganz blass. Hat der Stein zu dir gesprochen?', 'Setz dich ans Feuer und mach die Augen zu. Sieh hin, wohin die Sterne dich führen.'], g: 'Ruh dich am Feuer aus und träume', need: { zw: 'traum' }, r: .8 },
   ], ZZ = Object.fromEntries(Z.map(z => [z.id, z]));
-  const st = id => (G.zw || {})[id] || 0, offen = () => { const z = G.zw && Z.find(z => z.v === G.q && st(z.id) < 2); return z || null; }, jetzt = () => offen() || STORY[G.q], ist = id => { const z = offen(); return !!z && z.id === id && !st(id); };
-  function init() { if (!G.zw) { G.zw = {}; if (G.q > 0 || G.age > 0) for (const z of Z) if (z.v <= G.q || G.age > 0) G.zw[z.id] = 2; } spur = null; wasser = undefined; uhr = 0; if (ist('feuer') && !amFeuer()) G.zw.feuer = 2; }
+  const st = id => (G.zw || {})[id] || 0, offen = () => { if (!G.zw) return null; if (G.zwn && st(G.zwn) < 2) return ZZ[G.zwn] || null; return Z.find(z => z.v === G.q && st(z.id) < 2) || null; }, jetzt = () => offen() || STORY[G.q], ist = id => { const z = offen(); return !!z && z.id === id && !st(id); };
+  function init() { if (!G.zw) { G.zw = {}; if (G.q > 0 || G.age > 0) for (const z of Z) if (!z.neu && (z.v <= G.q || G.age > 0)) G.zw[z.id] = 2; } for (const z of Z) if (z.neu && !st(z.id) && z.v < G.q && G.zwn !== z.id) G.zw[z.id] = 3; if (G.zwn && st(G.zwn) > 1) G.zwn = null; spur = null; wasser = undefined; uhr = 0; if (ist('feuer') && !amFeuer()) G.zw.feuer = 2; }
   const fertig = id => { if (!st(id)) { G.zw[id] = 1; save(); } };
   const melde = (k, a) => { if (k === 'tot' && ist('jagd') && /^(hase|hirsch|eber|wolf)$/.test(a)) fertig('jagd'); if (k === 'fisch' && ist('angeln')) fertig('angeln'); };
 
@@ -24,7 +24,7 @@ const Anfang = (() => {
   function suche() { const px = P.x >> 4, py = P.y >> 4; let o = null, bd = 1e9; for (let r = 1; r < 150 && r * r < bd; r += r < 40 ? 1 : 2) for (let a = -r; a <= r; a += r < 40 ? 1 : 3) for (const [x, y] of [[px + a, py - r], [px + a, py + r], [px - r, py + a], [px + r, py + a]]) { if (x < 1 || y < 1 || x > M.w - 2 || y > M.h - 2) continue; const d = (x - px) ** 2 + (y - py) ** 2; if (d >= bd || SOLID.has(gB(M, y * M.w + x)) || nodeAt(x, y)) continue; const k = [gB(M, y * M.w + x + 1), gB(M, y * M.w + x - 1), gB(M, (y + 1) * M.w + x), gB(M, (y - 1) * M.w + x)]; if (k.some(g => g === 0 || g === 1)) { bd = d; o = { x: x * 16 + 8, y: y * 16 + 8 }; } } return o; }
   function tierNah() { let o = null, bd = 1e9; for (const m of M.mobs) if (/^(hase|hirsch)$/.test(m.k)) { const d = Math.hypot(m.x - P.x, m.y - P.y) - (m.k === 'hase' ? 60 : 0); if (d < bd) { bd = d; o = m; } } return o; }
   function ziel() {
-    if (M !== EARTH || !G.zw) return null; const z = offen(); if (!z || st(z.id)) return null; if (z.id === 'feuer' || z.id === 'traum') return glutOrt(); if (z.id === 'malen') return stein();
+    if (M !== EARTH || !G.zw) return null; const z = offen(); if (!z || st(z.id)) return null; if (z.neu) return Erleben.ort(); if (z.id === 'feuer' || z.id === 'traum') return glutOrt(); if (z.id === 'malen') return stein();
     if (z.id === 'jagd') return spur && M.mobs.includes(spur.m) ? { x: spur.m.x, y: spur.m.y } : null; if (z.id === 'angeln') return G.an.r ? wasser || null : null; return null;
   }
   function update(dt) {
@@ -35,10 +35,10 @@ const Anfang = (() => {
 
   /* ---------- Benutzen ---------- */
   function nah() { if (M !== EARTH || M.depth || P.in || !G.zw || build) return ''; const a = glutOrt(), s = stein(); if (a && (ist('feuer') || ist('traum')) && Math.hypot(P.x - a.x, P.y - a.y) < 46) return ist('feuer') ? 'feuer' : 'traum'; if (s && Math.hypot(P.x - s.x, P.y - s.y) < (ist('malen') ? 34 : 15) && (ist('malen') || st('malen'))) return 'malen'; return ''; }
-  function tipp(x, y) { if (M !== EARTH) return false; const s = stein(), a = glutOrt(), k = s && (ist('malen') || st('malen')) && Math.abs(x - s.x) < 17 && y < s.y + 6 && y > s.y - 28 ? 'malen' : a && (ist('feuer') || ist('traum')) && Math.hypot(x - a.x, y - a.y) < 24 ? 'x' : ''; if (!k) return false; if (nah()) return los(); const z = k === 'malen' ? s : a, p = findPath((u, v) => Math.hypot(u * 16 + 8 - z.x, v * 16 + 8 - z.y) < 26); if (p) { P.path = p; P.dann = () => los(); } return true; }
-  const label = () => ({ feuer: 'Anfachen', traum: 'Ausruhen', malen: 'Malen' })[nah()] || '';
+  function tipp(x, y) { if (M !== EARTH) return false; if (Erleben.tipp(x, y)) return true; const s = stein(), a = glutOrt(), k = s && (ist('malen') || st('malen')) && Math.abs(x - s.x) < 17 && y < s.y + 6 && y > s.y - 28 ? 'malen' : a && (ist('feuer') || ist('traum')) && Math.hypot(x - a.x, y - a.y) < 24 ? 'x' : ''; if (!k) return false; if (nah()) return los(); const z = k === 'malen' ? s : a, p = findPath((u, v) => Math.hypot(u * 16 + 8 - z.x, v * 16 + 8 - z.y) < 26); if (p) { P.path = p; P.dann = () => los(); } return true; }
+  const label = () => ({ feuer: 'Anfachen', traum: 'Ausruhen', malen: 'Malen' })[nah()] || Erleben.label();
   function los(k = nah()) {
-    if (!k) return false; stop(); UI.close();
+    if (!k) return Erleben.los(); stop(); UI.close();
     if (k === 'feuer') Spiel.los({ titel: 'Das letzte Feuer', phasen: [{ k: 'quirl' }, { k: 'pusten' }], fertig: () => { fertig('feuer'); snd('era', 0); const a = glutOrt(); if (a) burst(a.x, a.y - 10, '#ffb04a', 40); } });
     if (k === 'malen') Spiel.los({ titel: 'Der Malstein', zu: 'Weg hier', phasen: [{ k: 'malen' }], fertig: () => { fertig('malen'); save(); } });
     if (k === 'traum') Spiel.los({ titel: 'Der Traum', phasen: [{ k: 'traum' }], fertig: () => fertig('traum') }); return true;
@@ -106,13 +106,13 @@ const Anfang = (() => {
 
   /* ---------- In der Welt ---------- */
   function listen(add, see, c) {
-    if (M !== EARTH || !G.zw) return; if (st('malen') || ist('malen')) { const s = stein(); if (s && see(s.x * 2 - 40, s.y * 2 - 60, 80, 70)) add(s.y, () => { const b = steinBild(); c.drawImage(b, s.x * 2 - (b.width >> 1) | 0, s.y * 2 - b.height + 4 | 0); }); }
+    if (M !== EARTH || !G.zw) return; Erleben.listen(add, see, c); if (st('malen') || ist('malen')) { const s = stein(); if (s && see(s.x * 2 - 40, s.y * 2 - 60, 80, 70)) add(s.y, () => { const b = steinBild(); c.drawImage(b, s.x * 2 - (b.width >> 1) | 0, s.y * 2 - b.height + 4 | 0); }); }
     if (spur) for (let i = 0; i < spur.l.length; i++) { const [x, y] = spur.l[i]; if (!see(x * 2 - 6, y * 2 - 6, 12, 12)) continue; add(-1e9, () => { c.fillStyle = `rgba(40,20,10,${.25 + i / spur.l.length * .45})`; const X = x * 2 | 0, Y = y * 2 | 0, k = i & 1 ? 3 : -3; c.fillRect(X + k, Y, 3, 4); c.fillRect(X + k - 2, Y - 3, 2, 2); c.fillRect(X + k + 1, Y - 4, 2, 2); c.fillRect(X + k + 4, Y - 3, 2, 2); }); }
   }
   const glut = () => ist('feuer');
   // Schritte fuer das Story-Fenster
   function weg(id) {
-    const { btn } = UI.kit, hin = btn('zwgeh', id, 'Hinlaufen', { c: 'go' }); if (id === 'feuer') return [{ t: 'Geh zum Feuer in der Mitte und drück die große Taste.', b: hin }]; if (id === 'malen') return [{ t: 'Geh zum Stein links neben dem Feuer und drück die große Taste.', b: hin }]; if (id === 'traum') return [{ t: 'Geh zum Feuer und drück die große Taste.', b: hin }];
+    const { btn } = UI.kit, hin = btn('zwgeh', id, 'Hinlaufen', { c: 'go' }); if (Erleben.H[id]) return Erleben.H[id].weg(hin); if (id === 'feuer') return [{ t: 'Geh zum Feuer in der Mitte und drück die große Taste.', b: hin }]; if (id === 'malen') return [{ t: 'Geh zum Stein links neben dem Feuer und drück die große Taste.', b: hin }]; if (id === 'traum') return [{ t: 'Geh zum Feuer und drück die große Taste.', b: hin }];
     if (id === 'jagd') return [{ t: 'Folge den Spuren im Gras bis zum Tier.', b: ziel() ? hin : '' }, { t: 'Halte die große Taste, wenn du nah genug bist.' }]; const L = []; if (!G.an.r) L.push({ t: tr('Baue deine erste Angel.'), c: disc(Angeln.preis(1)), b: btn('open', 'angeln', 'Angel bauen', { c: 'go' }) }); L.push({ t: 'Geh ans Wasser und drück die große Taste.', b: G.an.r && ziel() ? hin : '' }, { t: 'Tippe, wenn der Schwimmer untertaucht. Halte dann den hellen Bereich auf dem Fisch.' }); return L;
   }
   UI.kit.A.zwgeh = () => { const z = ziel(); UI.close(); if (z) Karte.geh({ x: z.x, y: z.y + 10 }); return true; };

@@ -25,34 +25,64 @@ const Tempel = (() => {
   const eff = k => geholt().reduce((s, i) => s + (TEMPEL[i].k.eff[k] || 0), 0) + (FERNMAX[k] ? Math.min(FERNMAX[k], fernGeholt().reduce((s, i) => s + (tempelVon(i).k.eff[k] || 0), 0)) : 0);
   const SPRUCH = ['Wer das liest, ist weiter gegangen als die meisten.', 'Sie trug das Licht, bis jemand anderes es tragen konnte.', 'Hier endete unser Weg. Eurer noch nicht.', 'Er hat nie gewonnen und nie aufgegeben.', 'Vergiss nicht, dich umzudrehen. Von hier ist die Aussicht am schönsten.', 'Unsere Kinder bauten besser als wir. So soll es sein.', 'Für alle, deren Namen niemand aufgeschrieben hat.', 'Sie konnte jeden Stern benennen und keinen einzigen erreichen.', 'Wenn der Stein bröckelt, erzählt es weiter.', 'Er lachte zuletzt. Und zuerst. Eigentlich immer.', 'Hier stand ein Baum. Er war uns wichtiger als diese Statue.', 'Der Nächste, der vorbeikommt, soll es gut haben.'];
 
-  /* ---------- Das Innere ---------- */
+  /* ---------- Das Innere ----------
+     Jeder Tempel hat einen Grundriss (plan), ein Raetsel fuer seine drei Feuer (rae), einen Hueter mit eigenen Angriffen (hue) und eigene Bewohner (viech).
+     Raetsel: feuer einfach anzuenden | lauf Flamme hintragen | reihe richtige Reihenfolge | welle Waechter besiegen | sonst ein kleines Spiel aus grotte.js/erleben.js */
+  const ART = [
+    { plan: 'hoehle', rae: 'feuer', hue: ['ruf'], viech: ['maus', 'schleim'], tief: 0 }, { plan: 'kammern', rae: 'spiegel', hue: ['ring'], viech: ['kaefer', 'spinne'], tief: 0 }, { plan: 'inseln', rae: 'lauf', hue: ['sturm'], viech: ['maus', 'maus'], tief: 12 },
+    { plan: 'ring', rae: 'rohre', hue: ['schlag'], viech: ['schleim', 'schleim'], tief: 1 }, { plan: 'labyrinth', rae: 'reihe', hue: ['teilen'], viech: ['spinne', 'schleim'], tief: 0 }, { plan: 'hoehle', rae: 'memory', hue: ['ruf', 'schlag'], viech: ['spinne', 'golem'], tief: 0 },
+    { plan: 'schlange', rae: 'welle', hue: ['schlag', 'ring'], viech: ['gluthund', 'kaefer'], tief: 21 }, { plan: 'inseln', rae: 'sternbild', hue: ['ring', 'schlag'], viech: ['hohler', 'maus'], tief: 39 }, { plan: 'ring', rae: 'glocken', hue: ['sturm', 'teilen', 'ring'], viech: ['hohler', 'golem'], tief: 12 }];
+  const PLAN = ['kammern', 'inseln', 'ring', 'schlange', 'labyrinth', 'hoehle'], RAE = ['feuer', 'spiegel', 'lauf', 'rohre', 'reihe', 'memory', 'welle', 'sternbild', 'glocken'], TIEF = [12, 1, 21, 12, 39];
+  const RTEXT = { feuer: 'Zünde alle drei Feuer an.', spiegel: 'Lenke das Licht mit Spiegeln auf die Schalen.', lauf: 'Hol dir unten eine Flamme und trag sie schnell zu den Schalen. Wirst du getroffen, geht sie aus.', rohre: 'Dreh die Rohre so, dass das Öl in die Schalen fließt.', reihe: 'Zünde die Feuer in der richtigen Reihenfolge an. Eine Tafel verrät sie.', memory: 'Finde an jeder Schale die Runenpaare.', welle: 'Berühre eine Schale und besiege ihre Wächter.', sternbild: 'Zeichne an jeder Schale ein Sternbild.', glocken: 'Hör dir an jeder Schale die Melodie an und spiel sie nach.' };
+  const arten = new Map(), artVon = nr => { if (TEMPEL[nr]) return ART[nr]; let A = arten.get(nr); if (!A) { const h = strHash('art' + nr), g = ART[tempelArt(nr)]; arten.set(nr, A = { plan: PLAN[h % 6], rae: RAE[(h >>> 5) % 9], hue: ART[(h >>> 10) % 9].hue, viech: g.viech, tief: TIEF[(h >>> 14) % 5] }); } return A; };
+  const ordnung = nr => { const L = [0, 1, 2], h = strHash('folge' + nr); L.push(L.splice(h % 3, 1)[0]); if (h & 8) L.reverse(); return L; }, ZEICHEN = ['Sonne', 'Welle', 'Stern'];
   function gen(i) {
-    const nr = i, T = tempelVon(nr); i = tempelArt(nr); const W = 41, H = 62, m = blank('tempel', W, H, T.bo), r = rng(TEMPEL[nr] ? G.seed * 17 + i * 7919 + 5 : (G.seed + strHash('innen' + nr)) >>> 0), frei = new Uint8Array(W * H), CX_ = 20; m.deco = []; m.lights = []; m.folk = []; m.fallen = [];
-    const weg = (x, y, w, h) => { for (let b = y; b < y + h; b++) for (let a = x; a < x + w; a++) frei[b * W + a] = 1; }, X0 = c => 2 + c * 13, Y0 = z => 17 + z * 12;
-    for (let z = 0; z < 3; z++) for (let c = 0; c < 3; c++) weg(X0(c), Y0(z), 11, 10); weg(13, 3, 15, 11); weg(18, 53, 5, 6); weg(19, 51, 3, 3);
-    // Zufaelliger Weg durch die neun Kammern, dazu zwei Abkuerzungen
-    const key = (c, z) => z * 3 + c, auf = new Map([[key(1, 2), 0]]), rand = [[1, 2]], tuer = (c, z, dc, dz) => dc ? weg(Math.min(X0(c), X0(c + dc)) + 11, Y0(z) + 3 + (r() * 3 | 0), 2, 3) : weg(X0(c) + 3 + (r() * 3 | 0), Math.min(Y0(z), Y0(z + dz)) + 10, 3, 2);
-    while (rand.length) { const n = r() * rand.length | 0, [c, z] = rand[n], L = [[1, 0], [-1, 0], [0, -1], [0, 1]].filter(([a, b]) => c + a >= 0 && c + a < 3 && z + b >= 0 && z + b < 3 && !auf.has(key(c + a, z + b))); if (!L.length) { rand.splice(n, 1); continue; } const [a, b] = L[r() * L.length | 0]; tuer(c, z, a, b); auf.set(key(c + a, z + b), auf.get(key(c, z)) + 1); rand.push([c + a, z + b]); }
-    for (let n = 0; n < 2; n++) { const c = r() * 2 | 0, z = r() * 3 | 0; tuer(c, z, 1, 0); }
-    weg(19, 14, 3, 3); m.tor = [[19, 15], [20, 15], [21, 15]];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!frei[y * W + x]) m.o[y * W + x] = { k: 'block', dead: 0, wall: true };
-    const saeule = (x, y, a = r() * 2 | 0) => { const j = y * W + x; if (!frei[j] || m.o[j]) return; m.o[j] = { k: 'block', dead: 0 }; m.deco.push({ k: 'saeule', a: a + (i === 5 || i === 6 ? 6 : i > 1 ? 4 : 0), x: x * 16 + 8, y: y * 16 + 15 }); }, fackel = (x, y) => { m.deco.push({ k: 'feuerschale', a: i, x: x * 16 + 8, y: y * 16 + 14 }); m.o[y * W + x] = { k: 'block', dead: 0 }; };
-    const rest = [...auf.entries()].filter(([k]) => k !== key(1, 2) && k !== key(1, 0)).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(q => q[0]), schalen = rest.slice(0, 3);
-    for (let z = 0; z < 3; z++) for (let c = 0; c < 3; c++) {
-      const x = X0(c), y = Y0(z), k = key(c, z), art = r() * 4 | 0, n = schalen.indexOf(k); fackel(x, y); if (r() < .6) fackel(x + 10, y);
-      if (n >= 0) { m.f.push({ t: 'siegel', n, x: (x + 5) * 16 + 8, y: (y + 4) * 16 + 10, r: 24 }); m.o[(y + 3) * W + x + 5] = { k: 'block', dead: 0 }; for (const [a, b] of [[2, 2], [8, 2], [2, 7], [8, 7]]) saeule(x + a, y + b, 0); }
-      else if (art === 0) for (const [a, b] of [[2, 2], [8, 2], [2, 7], [8, 7]]) saeule(x + a, y + b); else if (art === 1) for (let a = 2; a < 10; a += 3) { saeule(x + a, y + 2); saeule(x + a, y + 7); } else if (art === 2 && i > 0) for (let b = 2; b < 8; b++) for (let a = 2; a < 9; a++) if ((a + b) % 3 === 0) m.fallen.push([x + a, y + b, (a + b * 2) % 2 * 1.5]);
-      if (n >= 0 && i > 0) for (const [a, b] of [[4, 6], [5, 6], [6, 6], [4, 5], [6, 5]]) m.fallen.push([x + a, y + b, ((a + b) & 1) * 1.5]);
-      if (k !== key(1, 2)) { const z_ = 1 + (r() < .6) + (i > 2 && r() < .5); for (let q = 0; q < z_; q++) m.mobs.push(mkMob('steinmann', (x + 2 + r() * 7) * 16, (y + 3 + r() * 5) * 16, T.lv)); if (r() < .7) for (let q = 0; q < 2; q++) m.mobs.push(mkMob(r() < .5 ? 'maus' : 'spinne', (x + 2 + r() * 7) * 16, (y + 3 + r() * 5) * 16, T.lv)); }
+    const nr = i, T = tempelVon(nr); i = tempelArt(nr); const A = artVon(nr), W = 41, H = 62, m = blank('tempel', W, H, T.bo), r = rng(TEMPEL[nr] ? G.seed * 17 + i * 7919 + 5 : (G.seed + strHash('innen' + nr)) >>> 0), frei = new Uint8Array(W * H), CX_ = 20; m.deco = []; m.lights = []; m.folk = []; m.fallen = [];
+    const weg = (x, y, w, h) => { for (let b = y; b < y + h; b++) for (let a = x; a < x + w; a++) if (a > 1 && a < W - 2 && b > 1 && b < H - 2) frei[b * W + a] = 1; }, gang = (x, y, u, v, w = 3) => { const q = w >> 1; if (r() < .5) { weg(Math.min(x, u) - q, y - q, Math.abs(x - u) + w, w); weg(u - q, Math.min(y, v) - q, w, Math.abs(y - v) + w); } else { weg(x - q, Math.min(y, v) - q, w, Math.abs(y - v) + w); weg(Math.min(x, u) - q, v - q, Math.abs(x - u) + w, w); } };
+    // Knoten = Raeume. e ist der Eingang unten, o der Raum vor dem Tor
+    let K = [], e = 0, o = 0; const baum = (N, kanten, tuer, extra) => { const auf = new Set([e]), R = [e]; while (R.length) { const n = r() * R.length | 0, k = R[n], L = kanten(k).filter(q => !auf.has(q)); if (!L.length) { R.splice(n, 1); continue; } const q = L[r() * L.length | 0]; tuer(k, q); auf.add(q); R.push(q); } for (let n = 0; n < extra; n++) { const k = r() * N | 0, L = kanten(k); tuer(k, L[r() * L.length | 0]); } };
+    const netz = (c, z) => k => { const x = k % c, y = k / c | 0, L = []; if (x) L.push(k - 1); if (x < c - 1) L.push(k + 1); if (y) L.push(k - c); if (y < z - 1) L.push(k + c); return L; };
+    if (A.plan === 'kammern') {
+      const X0 = c => 2 + c * 13, Y0 = z => 17 + z * 12; for (let k = 0; k < 9; k++) { weg(X0(k % 3), Y0(k / 3 | 0), 11, 10); K.push({ x: X0(k % 3) + 5, y: Y0(k / 3 | 0) + 4, w: 5, h: 4 }); } e = 7; o = 1;
+      baum(9, netz(3, 3), (a, b) => { const c = a % 3, z = a / 3 | 0, dc = b % 3 - c, dz = (b / 3 | 0) - z; if (dc) weg(Math.min(X0(c), X0(c + dc)) + 11, Y0(z) + 3 + (r() * 3 | 0), 2, 3); else weg(X0(c) + 3 + (r() * 3 | 0), Math.min(Y0(z), Y0(z + dz)) + 10, 3, 2); }, 2);
+    } else if (A.plan === 'inseln' || A.plan === 'hoehle') {
+      const ins = A.plan === 'inseln', Z = 4; for (let k = 0; k < 12; k++) { const mitte = k === 1 || k === 10, x = mitte ? 20 : 7 + (k % 3) * 13 + (r() * 5 - 2 | 0), y = 21 + (k / 3 | 0) * 9 + (mitte ? 0 : r() * 3 - 1 | 0), R = mitte ? 4 : 3 + r() * 1.7; K.push({ x, y, w: 3, h: 3 }); for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) if (Math.hypot(a, b * 1.15) < R + (ins ? .3 : (Art.noise((x + a) * .4 + nr, (y + b) * .4) - .5) * 3)) weg(x + a, y + b, 1, 1); weg(x - 2, y - 2, 5, 5); } e = 10; o = 1;
+      baum(12, netz(3, Z), (a, b) => gang(K[a].x, K[a].y, K[b].x, K[b].y, ins ? 2 : 3), ins ? 3 : 2);
+    } else if (A.plan === 'ring') {
+      for (let y = 17; y < 51; y++) for (let x = 2; x < 39; x++) { const q = Math.hypot((x - 20) / 18, (y - 34) / 16.4), k = Math.hypot((x - 20) / 6, (y - 34) / 5.4); if (q < 1.02 && q > .7 || k < 1) frei[y * W + x] = 1; } K = [[20, 48], [20, 20], [20, 34], [6, 26], [34, 26], [6, 42], [34, 42]].map(([x, y]) => ({ x, y, w: 3, h: 3 })); for (const k of K.slice(3)) weg(k.x - 3, k.y - 3, 7, 7); e = 0; o = 1;
+      const S = [[20, 34, 20, 48], [20, 34, 20, 20], [20, 34, 6, 34], [20, 34, 34, 34]], n = r() * 4 | 0; S.forEach((s, k) => { if (k !== n && (k !== (n + 2) % 4)) weg(Math.min(s[0], s[2]) - 1, Math.min(s[1], s[3]) - 1, Math.abs(s[0] - s[2]) + 3, Math.abs(s[1] - s[3]) + 3); });
+    } else if (A.plan === 'schlange') {
+      const L = [45, 38, 31, 24, 17], s = r() < .5 ? 0 : 1; L.forEach((y, k) => { weg(3, y, 35, 5); for (const x of [8, 20, 32]) K.push({ x, y: y + 2, w: 4, h: 2 }); if (k) weg((k + s) & 1 ? 33 : 4, y + 4, 4, 4); }); e = 1; o = 13;
+    } else {
+      const C = 7, Z = 7, X = c => 5 + c * 5, Y = z => 18 + z * 5; for (let k = 0; k < 49; k++) { weg(X(k % C) - 1, Y(k / C | 0) - 1, 3, 3); K.push({ x: X(k % C), y: Y(k / C | 0), w: 1, h: 1 }); } e = 45; o = 3; const tuer = (a, b) => weg(Math.min(K[a].x, K[b].x) - 1, Math.min(K[a].y, K[b].y) - 1, Math.abs(K[a].x - K[b].x) + 3, Math.abs(K[a].y - K[b].y) + 3); baum(49, netz(C, Z), tuer, 4);
+      for (const k of [8, 12, 24, 36, 40]) { weg(K[k].x - 2, K[k].y - 2, 5, 5); K[k].w = K[k].h = 2; }
     }
-    for (const n of rest.slice(3, 5)) { const c = n % 3, z = n / 3 | 0; m.f.push({ t: 'chest', x: (X0(c) + 9) * 16 + 8, y: (Y0(z) + 1) * 16 + 14, id: `t${nr}.${n}` }); }
+    weg(13, 3, 15, 11); weg(18, 53, 5, 6); weg(19, K[e].y, 3, 55 - K[e].y); weg(19, 14, 3, K[o].y - 13); m.tor = [[19, 15], [20, 15], [21, 15]];
+    // Wie weit ist jeder Raum vom Eingang weg? Die drei Feuer kommen in die entferntesten, aber nicht nebeneinander
+    const D_ = new Int16Array(W * H).fill(-1), Q_ = [55 * W + 20]; D_[Q_[0]] = 0; for (let h = 0; h < Q_.length; h++) { const j = Q_[h]; for (const d of [1, -1, W, -W]) if (frei[j + d] && D_[j + d] < 0) { D_[j + d] = D_[j] + 1; Q_.push(j + d); } }
+    const gross = K.map((k, n) => ({ ...k, n, d: D_[k.y * W + k.x] })).filter(k => k.n !== e && k.n !== o && k.w > 1 && k.d > 0).sort((a, b) => b.d - a.d), schalen = []; for (const fern of [13, 9, 5]) for (const k of gross) if (schalen.length < 3 && !schalen.includes(k) && schalen.every(q => Math.hypot(q.x - k.x, q.y - k.y) >= fern)) schalen.push(k);
+    const rest = K.map((k, n) => ({ ...k, n })).filter(k => k.n !== e && !schalen.some(q => q.n === k.n) && D_[k.y * W + k.x] > 0);
+    // Zwischen den Wegen: Mauer oder, je nach Tempel, Abgrund, Wasser, Lava
+    const tief = A.tief && ['inseln', 'ring', 'schlange'].includes(A.plan) ? A.tief : 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const j = y * W + x; if (frei[j]) continue; if (tief && y > 16 && y < 51 && x > 1 && x < W - 2 && !(y < 19 && Math.abs(x - 20) < 5)) m.g[j] = tief; else m.o[j] = { k: 'block', dead: 0, wall: true }; }
+    const belegt = new Set(), platz = (x, y) => { const j = y * W + x; return frei[j] && !m.o[j] && !belegt.has(j); }, eng = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => frei[(y + b) * W + x + a] && !m.o[(y + b) * W + x + a]).length < 4;
+    const saeule = (x, y, a = r() * 2 | 0) => { const j = y * W + x; if (!platz(x, y) || eng(x, y) && A.plan !== 'kammern') return; m.o[j] = { k: 'block', dead: 0 }; m.deco.push({ k: 'saeule', a: a + (i === 5 || i === 6 ? 6 : i > 1 ? 4 : 0), x: x * 16 + 8, y: y * 16 + 15 }); }, fackel = (x, y) => { if (!platz(x, y)) return; m.deco.push({ k: 'feuerschale', a: i, x: x * 16 + 8, y: y * 16 + 14 }); m.o[y * W + x] = { k: 'block', dead: 0 }; }, truhe = (k, n) => { m.f.push({ t: 'chest', x: k.x * 16 + 8, y: k.y * 16 + 14, id: `t${nr}.${n}` }); belegt.add(k.y * W + k.x); };
+    schalen.forEach((k, n) => { m.f.push({ t: 'siegel', n, x: k.x * 16 + 8, y: (k.y) * 16 + 10, r: 24 }); m.o[(k.y - 1) * W + k.x] = { k: 'block', dead: 0 }; for (let b = 0; b < 3; b++) for (let a = -1; a < 2; a++) belegt.add((k.y + b) * W + k.x + a); if (A.plan === 'kammern') for (const [a, b] of [[-3, -2], [3, -2], [-3, 3], [3, 3]]) saeule(k.x + a, k.y + b, 0); else { fackel(k.x - 2, k.y - 1); fackel(k.x + 2, k.y - 1); } if (i > 0 && A.rae !== 'lauf') for (const [a, b] of [[-1, 2], [0, 2], [1, 2], [-1, 1], [1, 1]]) if (frei[(k.y + b) * W + k.x + a]) m.fallen.push([k.x + a, k.y + b, ((a + b) & 1) * 1.5]); });
+    // Truhen: moeglichst in Sackgassen. Danach fuellt jeder Raum sich mit etwas anderem
+    const tr_ = rest.filter(k => k.n !== o).sort((a, b) => D_[b.y * W + b.x] - D_[a.y * W + a.x]); tr_.slice(0, A.plan === 'labyrinth' ? 4 : 2).forEach((k, n) => truhe(k, n < 2 ? 3 + n : 7 + n)); if (A.rae === 'reihe') { const k = tr_[Math.min(tr_.length - 1, 5)]; m.f.push({ t: 'tafel', hin: 1, x: k.x * 16 + 8, y: k.y * 16 + 6, r: 24 }); m.o[(k.y - 1) * W + k.x] = { k: 'block', dead: 0 }; if (D_[(k.y - 1) * W + k.x] < 0 || A.plan === 'labyrinth') m.o[(k.y - 1) * W + k.x] = frei[(k.y - 1) * W + k.x] ? null : m.o[(k.y - 1) * W + k.x]; }
+    for (const k of rest) {
+      const w = k.w, h = k.h, art = r() * 5 | 0, kl = w < 3; if (A.plan === 'kammern') { fackel(k.x - 5, k.y - 4); if (r() < .6) fackel(k.x + 5, k.y - 4); } else if (r() < (kl ? .16 : .6)) fackel(k.x + (r() < .5 ? -w : w), k.y - Math.min(2, h)); if (k.n === o) continue;
+      if (!kl) { if (art === 0) for (const [a, b] of [[-w + 1, -1], [w - 1, -1], [-w + 1, h - 1], [w - 1, h - 1]]) saeule(k.x + a, k.y + b); else if (art === 1 && i > 0) for (let b = -1; b < 4; b++) for (let a = -w + 1; a < w; a++) if ((a + b + 12) % 3 === 0 && platz(k.x + a, k.y + b)) m.fallen.push([k.x + a, k.y + b, (a + b * 2 + 16) % 2 * 1.5]); if (art === 2) { saeule(k.x - 1, k.y); saeule(k.x + 1, k.y); } }
+      else if (i > 0 && r() < .12) m.fallen.push([k.x, k.y, r() * 3]);
+      const z_ = kl ? (r() < .16 ? 1 : 0) : (r() < .75) + (i > 2 && r() < .45); for (let q = 0; q < z_; q++) m.mobs.push(mkMob('steinmann', (k.x + (r() - .5) * w) * 16, (k.y + r() * 2) * 16, T.lv)); if (r() < (kl ? .1 : .6)) for (let q = 0; q < (kl ? 1 : 2); q++) m.mobs.push(mkMob(A.viech[r() * 2 | 0], (k.x + (r() - .5) * w) * 16, (k.y + r() * 2) * 16, T.lv));
+    }
     for (const [a, b] of [[15, 6], [25, 6], [15, 11], [25, 11]]) saeule(a, b, 0); fackel(13, 3); fackel(27, 3); fackel(18, 53); fackel(22, 53);
     m.f.push({ t: 'hort', x: CX_ * 16 + 8, y: 6 * 16 + 8, r: 26 }, { t: 'tafel', x: 16 * 16 + 8, y: 4 * 16 + 6, r: 24 }, { t: 'raus', x: CX_ * 16 + 8, y: 58 * 16 + 8, r: 20 }); m.o[5 * W + CX_] = { k: 'block', dead: 0 }; m.o[3 * W + 16] = { k: 'block', dead: 0 };
-    // Nichts darf auf Mauern oder Saeulen stehen
-    for (const q of m.mobs) { let x = q.x >> 4, y = q.y >> 4, z = 0; while (m.o[y * W + x] && z++ < 40) { x = Math.max(3, Math.min(W - 4, x + (z % 3) - 1)); y = Math.max(18, Math.min(50, y + (z % 5) - 2)); } q.x = x * 16 + 8; q.y = y * 16 + 8; }
-    m.fallen = m.fallen.filter(([x, y]) => frei[y * W + x] && !m.o[y * W + x]); return Object.assign(m, { id: 'tempel' + nr, tempel: nr, name: T.n, lv: T.lv, tier: 0, res: 'kalk', amb: i === 4 || i === 3 ? [104, 112, 132] : i === 5 || i === 6 ? [78, 60, 62] : [104, 82, 74], sx: CX_ * 16 + 8, sy: 57 * 16, wk: 'tempel' + nr, theme: 0 });
+    if (A.rae === 'lauf') m.f.push({ t: 'glut', x: 20 * 16 + 8, y: 53 * 16 + 4, r: 20 });
+    // Nichts darf auf Mauern, im Wasser oder auf Saeulen stehen
+    m.mobs = m.mobs.filter(q => { const X = q.x >> 4, Y = q.y >> 4; for (let d = 0; d < 5; d++) for (let b = -d; b <= d; b++) for (let a = -d; a <= d; a++) if (Math.max(Math.abs(a), Math.abs(b)) === d && Y + b > 16 && Y + b < 50 && platz(X + a, Y + b)) { q.x = (X + a) * 16 + 8; q.y = (Y + b) * 16 + 8; return true; } return false; });
+    m.fallen = m.fallen.filter(([x, y]) => frei[y * W + x] && !m.o[y * W + x]); return Object.assign(m, { id: 'tempel' + nr, tempel: nr, art: A, name: T.n, lv: T.lv, tier: 0, res: 'kalk', amb: i === 4 || i === 3 ? [104, 112, 132] : i === 5 || i === 6 ? [78, 60, 62] : [104, 82, 74], sx: CX_ * 16 + 8, sy: 57 * 16, wk: 'tempel' + nr, theme: 0 });
   }
-  function hinein(f) { P.tempel = f; const m = gen(f.i); tor(m); enter(m, m.sx, m.sy); st(f.i); UI.toast(tempelVon(f.i).n, 'star'); }
+  function hinein(f) { P.tempel = f; const m = gen(f.i); tor(m); enter(m, m.sx, m.sy); st(f.i); UI.toast(tempelVon(f.i).n, 'star'); if (!offen(f.i)) UI.toast(RTEXT[artVon(f.i).rae], 'scroll'); if (!st(f.i).o) snd('neu'); }
   const tor = m => { const zu = !offen(m.tempel); for (const [x, y] of m.tor) m.o[y * m.w + x] = zu ? { k: 'block', dead: 0 } : null; m.zu = zu; };
   const spitz = q => { const t = (G.time + q[2]) % 3; return t < .35 ? t / .35 : t < 1.1 ? 1 : t < 1.35 ? (1.35 - t) / .25 : 0; };
 
@@ -61,12 +91,37 @@ const Tempel = (() => {
     const i = M.tempel;
     if (f.t === 'tempel') { snd('door'); hinein(f); }
     else if (f.t === 'raus') { snd('door'); const q = P.tempel || EARTH.f.find(q => q.t === 'tempel' && q.i === i); enter(EARTH, q.x, q.y + 12); }
-    else if (f.t === 'siegel') { const s = st(i); s.s[f.n] = 1; const n = s.s.filter(Boolean).length; snd('gate'); burst(f.x, f.y - 20, '#ffd06a', 30); View.fade && 0; UI.toast(n < 3 ? tr('{A} von 3 Feuern brennen').replace('{A}', n) : 'Alle drei Feuer brennen. Im Norden öffnet sich das Tor!', 'star'); }
+    else if (f.t === 'siegel') raetsel(f); else if (f.t === 'glut') { P.glut = 34; snd('fire'); burst(f.x, f.y - 14, '#ffd06a', 20); UI.toast('Du trägst eine Flamme. Schnell zur nächsten Schale!', 'star'); }
+    else if (f.t === 'siegel_') { const s = st(i); s.s[f.n] = 1; const n = s.s.filter(Boolean).length; snd('gate'); burst(f.x, f.y - 20, '#ffd06a', 30); View.fade && 0; UI.toast(n < 3 ? tr('{A} von 3 Feuern brennen').replace('{A}', n) : 'Alle drei Feuer brennen. Im Norden öffnet sich das Tor!', 'star'); }
     else if (f.t === 'hort') { const T = tempelVon(i), nr = tempelArt(i), s = st(i); if (s.o) return true; s.o = 1; const a = Math.max(0, G.age), L = { wissen: amount('wissen', 9 + nr * 2, a) }; for (const r of Object.keys(MATS[a]).filter(r => G.seen[r]).slice(0, 3)) L[r] = amount(r, 5 + nr, a); let n = 0; for (const r in L) { gain(r, L[r]); float(f.x, f.y - 24 - n++ * 9, '+' + fmt(L[r]), r); } recalc(); P.hp = maxHp(); G.st.tempel = (G.st.tempel || 0) + 1; snd('truheauf', 1); burst(f.x, f.y - 16, '#ffd45c', 60); Netz.ev({ a: 'tp', i }); fund(i); save(); }
+    else if (f.t === 'tafel' && f.hin) { snd('click'); UI.toast(tr('„Zuerst {A}, dann {B}, zuletzt {C}.“').replace('{A}', tr(ZEICHEN[ordnung(i)[0]])).replace('{B}', tr(ZEICHEN[ordnung(i)[1]])).replace('{C}', tr(ZEICHEN[ordnung(i)[2]])), 'scroll'); }
     else if (f.t === 'tafel') { snd('click'); tempelVon(i).t.forEach(t => UI.toast('„' + tr(t) + '“', 'scroll')); }
     else if (f.t === 'fund') klein(f);
     else return false; return true;
   }
+  /* ---------- Die Raetsel an den Schalen ---------- */
+  const an = f => { if (M.tempel != null && !sah(M.tempel).s[f.n]) use({ ...f, t: 'siegel_' }); };
+  function raetsel(f) {
+    const nr = M.tempel, R = artVon(nr).rae, s = st(nr); if (s.s[f.n]) return; const spiel = (titel, k, o) => { stop(); Spiel.los({ titel, phasen: [{ k, ...o }], fertig: () => { if (M.tempel === nr) an(f); } }); };
+    if (R === 'lauf') { if (!(P.glut > 0)) return UI.toast('Die Schale ist leer. Hol dir am Eingang eine Flamme.', 'star'); P.glut = 0; return an(f); }
+    if (R === 'reihe') { const n = s.s.filter(Boolean).length; if (ordnung(nr)[n] === f.n) return an(f); s.s = [0, 0, 0]; snd('dumpf'); burst(f.x, f.y - 20, '#8aa8b8', 30); UI.toast('Falsche Reihenfolge! Alle Feuer gehen wieder aus. Irgendwo hier hängt eine Tafel.', 'scroll'); return; }
+    if (R === 'welle') { if (M.mobs.some(m => m.sg != null && m.sgn === f.n)) return UI.toast('Erst müssen die Wächter besiegt sein.', 'star'); if (Netz.wirt()) return welle(f.n); return Netz.ev({ a: 'tw', n: f.n }, { k: M.nk }); }
+    if (R === 'spiegel') return spiel('Der Weg des Lichts', 'spiegel', { n: f.n }); if (R === 'rohre') return spiel('Die alten Leitungen', 'rohre', { n: f.n }); if (R === 'memory') return spiel('Die Paare der Ersten', 'memory'); if (R === 'sternbild') return spiel('Sterne im Stein', 'sternbild', { nur: f.n }); if (R === 'glocken') return spiel('Das Lied der Stille', 'glocken', { kurz: 1 }); an(f);
+  }
+  function welle(n) { const f = M.f && M.f.find(f => f.t === 'siegel' && f.n === n); if (!f || M.tempel == null) return; snd('horn'); UI.toast('Die Wächter der Schale erwachen!', 'star'); M.wl = M.wl || {}; M.wl[n] = 1; const lv = tempelVon(M.tempel).lv; for (let k = 0; k < 3; k++) for (let t = 0; t < 20; t++) { const w = k * 2.1 + t * .7, x = f.x + Math.cos(w) * (34 + t), y = f.y + 14 + Math.sin(w) * (24 + t); if (solid(x >> 4, y >> 4)) continue; burst(x, y, '#ff9a4a', 14); M.mobs.push(Object.assign(mkMob(k ? artVon(M.tempel).viech[k - 1] : 'steinmann', x, y, lv), { feind: 1, sg: 1, sgn: n, angry: 1 })); break; } }
+
+  /* ---------- Hueter: jeder kaempft anders. Kreise am Boden zeigen, wo es gleich gefaehrlich wird ---------- */
+  let krach = [], hT = 3, hN = 0; const kreis = (x, y, r, t, o = {}) => krach.push({ x, y, r, t, T: t, ...o });
+  const FARB = ['#a8c860', '#ffd45c', '#bff0e0', '#7ac8f0', '#d8f4ff', '#c8a0ff', '#ff8a3a', '#e8c0ff', '#f4f0ff'];
+  function hueterTakt(m, dt) {
+    const d = Math.hypot(P.x - m.x, P.y - m.y); if (d > 260 || (hT -= dt) > 0) return; const A = artVon(M.tempel).hue, k = A[hN++ % A.length], wild = m.hp < m.max * .5, lv = m.lv, c = FARB[tempelArt(M.tempel)]; hT = wild ? 3.4 : 4.6;
+    if (k === 'schlag') { for (let i = 0; i < (wild ? 6 : 4); i++) kreis(P.x + (i ? (Math.random() - .5) * 110 : 0), P.y + (i ? (Math.random() - .5) * 80 : 0), 21, 1.15 + i * .16, { lv, c }); snd('heul'); }
+    else if (k === 'ring') { if (m.ow) return; const n = wild ? 12 : 8, a0 = Math.random(); for (let i = 0; i < n; i++) Gate.shot(m.x, m.y - 20, a0 + i / n * 6.283, 88, { m, c }); snd('fire2'); }
+    else if (k === 'sturm') { M.sturm = { t: 1.5, x: (P.x - m.x) / (d || 1), y: (P.y - m.y) / (d || 1) }; snd('wind'); UI.toast('Der Hüter holt tief Luft …', 'star'); }
+    else if (k === 'ruf') { if (Netz.wirt() && M.mobs.filter(q => q.hf).length < 4) for (let i = 0; i < 2; i++) { const x = m.x + (i ? 40 : -40), y = m.y + 14; if (!solid(x >> 4, y >> 4)) { burst(x, y, c, 16); M.mobs.push(Object.assign(mkMob(artVon(M.tempel).viech[i], x, y, lv), { feind: 1, hf: 1 })); } } snd('horn'); }
+    else if (k === 'teilen') { const w = Math.random() * 6.283; for (let i = 0; i < 3; i++) kreis(m.x + Math.cos(w + i * 2.1) * 46, m.y + Math.sin(w + i * 2.1) * 34, 26, 1.3, { lv, c }); if (Netz.wirt() && wild && !m.zwei) { m.zwei = 1; for (const s of [-1, 1]) { const x = m.x + s * 44, y = m.y; if (!solid(x >> 4, y >> 4)) M.mobs.push(Object.assign(mkMob('steinmann', x, y, lv + 1), { feind: 1, hf: 1 })); } UI.toast('Der Hüter zerspringt in Splitter, die weiterkämpfen!', 'star'); } }
+  }
+  function krachTakt(dt) { for (const q of krach) { q.t -= dt; if (q.t <= 0 && !q.w) { q.w = 1; snd(q.stein ? 'mine' : 'dumpf'); burst(q.x, q.y, q.c || '#b8a898', 22); if (Math.hypot(P.x - q.x, (P.y - q.y) * 1.3) < q.r) hurt({ k: 'steinmann', lv: q.lv }); if (q.nach) q.nach(q); } } krach = krach.filter(q => q.t > -.25); }
   const fund = i => { const k = tempelVon(i).k; UI.toast(`${tr(k.n)} ${tr('gefunden')}: ${tr(k.d)}. ${tr('Das wirkt ab jetzt immer.')}`, k.i); };
   function klein(f) {
     const neu = !G.opened[f.id], a = Math.max(0, G.age), gib = (r, k, i) => { const n = amount(r, k, a); gain(r, n); float(f.x, f.y - 14 - i * 9, '+' + fmt(n), r); }; if (neu) { G.opened[f.id] = 1; G.st.fund = (G.st.fund || 0) + 1; burst(f.x, f.y - 12, '#ffd45c', 20); }
@@ -81,24 +136,34 @@ const Tempel = (() => {
   }
   const richtung = (x, y) => ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'][(Math.round(Math.atan2(y, x) / .7854) + 8) % 8];
   const versteckt = f => f.t === 'siegel' ? !!sah(M.tempel).s[f.n] : f.t === 'hort' ? !!sah(M.tempel).o || !sah(M.tempel).b : f.t === 'fund' ? !!G.opened[f.id] && f.k !== 'turm' && f.k !== 'brunnen' && f.k !== 'weiser' : false;
-  const NAME = { turm: 'Aussichtsturm', kreis: 'Steinkreis', brunnen: 'Alter Brunnen', statue: 'Alte Statue', grab: 'Hügelgrab', karren: 'Umgekippter Karren', weiser: 'Wegweiser' }, WAS = { tempel: 'Betreten', raus: 'Hinaus', siegel: 'Entzünden', hort: 'Nehmen', tafel: 'Lesen', fund: 'Ansehen' };
+  const NAME = { turm: 'Aussichtsturm', kreis: 'Steinkreis', brunnen: 'Alter Brunnen', statue: 'Alte Statue', grab: 'Hügelgrab', karren: 'Umgekippter Karren', weiser: 'Wegweiser' }, WAS = { tempel: 'Betreten', raus: 'Hinaus', siegel: 'Entzünden', glut: 'Flamme nehmen', hort: 'Nehmen', tafel: 'Lesen', fund: 'Ansehen' };
   function tot(m, drop) { const s = st(M.tempel); s.b = 1; drop('wissen', amount('wissen', 3, Math.max(0, G.age))); burst(m.x, m.y - 10, '#ffd45c', 50); snd('sieg'); UI.toast('Der Hüter senkt den Kopf und wird wieder zu Stein. Der Weg ist frei.', 'star'); }
   function tick(dt) {
-    if (M.tempel == null) return; const i = M.tempel; if (M.zu && offen(i)) { tor(M); snd('gate'); burst(M.tor[1][0] * 16 + 8, M.tor[1][1] * 16, '#e8c47c', 40); }
+    if (M.tempel == null) { P.glut = 0; return; } const i = M.tempel; if (M.wl) for (const n in M.wl) if (!M.mobs.some(m => m.sg && m.sgn === +n)) { delete M.wl[n]; if (Netz.wirt()) { const f = M.f.find(f => f.t === 'siegel' && f.n === +n); if (f) an(f); } }
+    if (M.zu && offen(i)) { tor(M); snd('gate'); burst(M.tor[1][0] * 16 + 8, M.tor[1][1] * 16, '#e8c47c', 40); }
     if (!M.zu && !sah(i).b && Netz.wirt() && !M.mobs.some(m => m.k === 'hueter')) { const m = Object.assign(mkMob('hueter', 20 * 16 + 8, 8 * 16, tempelVon(i).lv), { feind: 1, boss: 1, name: tr('Hüter') + ' · ' + tr(tempelVon(i).n) }); M.mobs.push(m); }
-    for (const q of M.fallen) if (spitz(q) > .8 && Math.abs(q[0] * 16 + 8 - P.x) < 8 && Math.abs(q[1] * 16 + 9 - P.y) < 8) hurt({ k: 'steinmann', lv: tempelVon(i).lv });
+  }
+
+  // Jedes Bild: Fallen, Flamme in der Hand, Hueter. Laeuft in update(), also nicht in Pausen
+  let krachM = null; function laufend(dt) {
+    if (krachM !== M) { krachM = M; krach = []; } krachTakt(dt); if (M.tempel == null) return; for (const q of M.fallen) if (spitz(q) > .8 && Math.abs(q[0] * 16 + 8 - P.x) < 8 && Math.abs(q[1] * 16 + 9 - P.y) < 8) hurt({ k: 'steinmann', lv: tempelVon(M.tempel).lv });
+    if (P.glut > 0) { if (P.hurt > 0 || (P.glut -= dt) <= 0) { P.glut = 0; snd('dumpf'); burst(P.x, P.y - 16, '#8a7a70', 14); UI.toast('Die Flamme ist ausgegangen. Hol dir eine neue.', 'star'); } }
+    if (M.sturm) { const s = M.sturm; if ((s.t -= dt) <= 0) M.sturm = null; else { const nx = P.x + s.x * 74 * dt, ny = P.y + s.y * 74 * dt; if (!solid(nx >> 4, P.y >> 4)) P.x = nx; if (!solid(P.x >> 4, ny >> 4)) P.y = ny; for (let i = 0; i < 2; i++) parts.push({ x: P.x - s.x * 60 + (Math.random() - .5) * 90, y: P.y - s.y * 50 + (Math.random() - .5) * 60, vx: s.x * 170, vy: s.y * 170, t: .5, c: '#e8f4f0' }); } }
+    const h = M.mobs.find(m => m.k === 'hueter'); if (h) hueterTakt(h, dt); else { hT = 3; hN = 0; }
   }
 
   /* ---------- Zeichnen ---------- */
   const mauern = new Map(); function mauer(i, v, open, top) { i = tempelArt(i); const k = i + '.' + v + open + top; if (!mauern.has(k)) mauern.set(k, WArt.mauer(i, v, open, top)); return mauern.get(k); }
-  function boden(cx, see) { if (!M.fallen) return; for (const q of M.fallen) if (see(q[0] * 32, q[1] * 32, 32, 32)) { const h = spitz(q), im = WArt.deco('stacheln', Math.round(h * 4)); cx.drawImage(im, q[0] * 32, q[1] * 32 + 32 - im.height); } }
+  function kreise(cx, see) { for (const q of krach) { if (!see(q.x * 2 - 70, q.y * 2 - 60, 140, 120)) continue; const k = Math.max(0, Math.min(1, 1 - q.t / q.T)), R = q.r * 2, x = q.x * 2 | 0, y = q.y * 2 | 0; cx.globalAlpha = q.t < 0 ? .7 : .28 + k * .25; cx.fillStyle = q.stein ? '#0c0606' : q.c || '#ff6a3a'; for (let b = -R * .75; b < R * .75; b += 2) { const w = Math.sqrt(1 - (b / (R * .75)) ** 2) * R * (q.t < 0 ? 1 : k) | 0; cx.fillRect(x - w, y + b | 0, w * 2, 2); } cx.globalAlpha = .9; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; cx.fillRect(x + Math.cos(a) * R - 2 | 0, y + Math.sin(a) * R * .75 - 1 | 0, 4, 3); } cx.globalAlpha = 1; } }
+  function oben(cx, tm, light, FEUER) { for (const q of krach) if (q.stein && q.t > 0 && q.t < .5) { const y = q.y * 2 - q.t * 700 | 0, x = q.x * 2 | 0; cx.drawImage(WArt.deco('brocken', 0), x - 24, y - 40); } if (P.glut > 0) { const fl = Sprites.flame((tm * 11 | 0) % 8, true), k = .28 + Math.min(1, P.glut / 34) * .4, w = fl.width * k | 0, h = fl.height * k | 0; cx.drawImage(fl, P.x * 2 - (w >> 1) | 0, P.y * 2 - 40 - h | 0, w, h); light(P.x * 2, P.y * 2 - 50, 230, FEUER, 1, .25); } }
+  function boden(cx, see) { kreise(cx, see); if (!M.fallen) return; for (const q of M.fallen) if (see(q[0] * 32, q[1] * 32, 32, 32)) { const h = spitz(q), im = WArt.deco('stacheln', Math.round(h * 4)); cx.drawImage(im, q[0] * 32, q[1] * 32 + 32 - im.height); } }
   function male(cx, f, tm, light, FEUER, COOL) {
     const bild = (k, a, dy = 0) => { const im = WArt.deco(k, a), x = f.x * 2 - (im.width >> 1) | 0, y = f.y * 2 - im.height + dy | 0; cx.drawImage(im, x, y); for (const l of im.lit || []) light(x + l[0], y + l[1], l[2], l[3], l[4], .1); }, flamme = (dy, s = 1) => { const fl = Sprites.flame((tm * 11 + f.x | 0) % 8, true), w = fl.width * s | 0, h = fl.height * s | 0; cx.drawImage(fl, f.x * 2 - (w >> 1) | 0, f.y * 2 + dy - h | 0, w, h); light(f.x * 2, f.y * 2 + dy - 20, 170 + Math.sin(tm * 9) * 8, FEUER, 1, .25); };
     if (f.t === 'tempel') bild('tempelbau', tempelArt(f.i), -8); else if (f.t === 'fund') bild('fund_' + f.k, G.opened[f.id] ? 1 : 0, -8); else if (f.t === 'raus') { bild('ausgang', 0, 10); light(f.x * 2, f.y * 2, 120, FEUER, .7); }
-    else if (f.t === 'siegel') { bild('schale', tempelArt(M.tempel), -8); if (sah(M.tempel).s[f.n]) flamme(-44, .8); else light(f.x * 2, f.y * 2 - 40, 60, COOL, .6 + Math.sin(tm * 3) * .3, .1); } else if (f.t === 'tafel') { bild('schrifttafel', tempelArt(M.tempel), -8); light(f.x * 2, f.y * 2 - 30, 60, COOL, .5); }
+    else if (f.t === 'siegel') { bild('schale', tempelArt(M.tempel), -8); if (sah(M.tempel).s[f.n]) flamme(-44, .8); else { light(f.x * 2, f.y * 2 - 40, 60, COOL, .6 + Math.sin(tm * 3) * .3, .1); if (artVon(M.tempel).rae === 'reihe') bild('zeichen', f.n, -62); } } else if (f.t === 'glut') { bild('schale', tempelArt(M.tempel), 6); flamme(-30, .9); } else if (f.t === 'tafel') { bild('schrifttafel', tempelArt(M.tempel), -8); light(f.x * 2, f.y * 2 - 30, 60, COOL, .5); }
     else if (f.t === 'hort') { bild('sockel', tempelArt(M.tempel), -8); if (!sah(M.tempel).o) { const im = WArt.deco('kleinod', tempelArt(M.tempel)); cx.drawImage(im, f.x * 2 - (im.width >> 1) | 0, f.y * 2 - 48 - im.height + Math.sin(tm * 2.4) * 3 | 0); light(f.x * 2, f.y * 2 - 60, 130, FEUER, 1, .3); } } else return false; return true;
   }
   const torbild = () => WArt.deco('tempeltor', tempelArt(M.tempel));
-  return { gen, sah, offen, geholt, eff, use, versteckt, tot, tick, mauer, boden, male, torbild, fund, richtung, WAS, NAME, spitz };
+  return { ART, artVon, ordnung, welle, laufend, kreise, oben, kreis, RTEXT, gen, sah, offen, geholt, eff, use, versteckt, tot, tick, mauer, boden, male, torbild, fund, richtung, WAS, NAME, spitz };
 })();
 window.Tempel = Tempel;

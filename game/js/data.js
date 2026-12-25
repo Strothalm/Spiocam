@@ -193,11 +193,15 @@ function matCost(e, weight, key, n = 4) {
   for (let i = 0; i < n; i++) { const [r, w] = pool[(k + i) % pool.length]; out[r] = amount(r, w * weight * timeFactor(e), e); }
   return out;
 }
+/* Alles zu seiner Zeit: Welche Zweige ein Zeitalter braucht, und wie weit die Welt damit ist.
+   Ein Zeitalter beginnt, wenn alle seine Zweige dort angekommen sind. Kein Zweig darf mehr als einen Schritt voraus sein. */
+const zeitZweige = e => Object.keys(LINES).filter(l => LINES[l].start <= e);
+const zeitVon = line => { let e = 0; while (e < 11 && zeitZweige(e + 1).every(l => line[l] >= e + 1)) e++; return e; };
 const lvEra = (u, l) => u + (l - 1) / LV;
 const maxLevel = (t, s) => t === 'zentrum' ? 12 : BUILD[t].maxL ? 1 : Math.max(0, (s - BUILD[t].u + 1) * LV);
 const FIRST = { haus: { holz: 10, fasern: 5 }, werkstatt: { holz: 8, stein: 6 }, wissen: { holz: 12, stein: 8 }, holz: { holz: 10, stein: 8 }, bruch: { holz: 14, stein: 5 }, jagd: { holz: 12, fasern: 8, feuerstein: 2 } };
 // Stufe 1 nutzt Material der vorigen Stufe, sonst braeuchte z. B. der Schmelzofen schon Bronze
-const levelCost = (t, l) => l === 1 ? FIRST[t] ? { ...FIRST[t] } : matCost(BUILD[t].u - .1, BUILD[t].w, t) : matCost(lvEra(BUILD[t].u, l), BUILD[t].w, t + l);
+const levelCost = (t, l) => l === 1 ? FIRST[t] ? { ...FIRST[t] } : matCost(Math.max(0, BUILD[t].u - .1), BUILD[t].w, t) : matCost(lvEra(BUILD[t].u, l), BUILD[t].w, t + l);
 const gearCost = (g, tier) => tier === 1 ? { tool: { holz: 6, stein: 6, feuerstein: 2 }, weapon: { holz: 15, fasern: 6 }, armor: { fell: 4, fasern: 10 } }[g] : { ...matCost(tier - 1, GEAR[g].w * (g === 'tool' && tier === 3 ? .55 : 1), g + tier) };   // die erste Bronzehacke ist ein Ziel der Geschichte und darum guenstiger
 const techCost = t => ({ wissen: amount('wissen', t.m * timeFactor(t.e), t.e) });
 // Kosten, um einen Zweig von Stufe s auf s+1 zu bringen (s = -1: Zweig freischalten)

@@ -51,7 +51,7 @@ const Krieg = (() => {
   }
   const zurueck = (q, warum) => { q.st = 'heim'; q.t = Math.round(G.time + 40); if (warum) UI.toast(warum); };
   const rettung = h => Math.random() < Math.min(.93, .38 + .13 * h + (window.Politik ? Politik.eff('leben') : 0));
-  function stirb(c) { G.cit = G.cit.filter(x => x !== c); H().ehr.unshift(c.n); H().ehr.length = Math.min(24, H().ehr.length); H().tot = (H().tot || 0) + 1; }
+  function stirb(c) { G.cit = G.cit.filter(x => x !== c); Not.gefallen(c); H().ehr.unshift(c.n); H().ehr.length = Math.min(24, H().ehr.length); H().tot = (H().tot || 0) + 1; }
   function bericht(sieg, ort, n, tot, wund) { const s = (sieg ? tr('Sieg bei {S}.') : tr('Niederlage bei {S}.')).replace('{S}', ort) + ' ' + tr('{A} waren dabei, {B} verwundet, {C} gefallen.').replace('{A}', n).replace('{B}', wund).replace('{C}', tot.length); H().log.unshift([Math.round(G.time), sieg ? 1 : 0, ort, n, wund, tot.length]); H().log.length = Math.min(8, H().log.length); if (n) UI.toast(s, sieg ? 'star' : 'home'); snd(sieg ? 'sieg' : 'dumpf'); }
   function gewonnen(z) {
     if (z.k === 'kg') return Koenig.sieg(z.id, 0); if (z.k === 'stadt') return befreit(G.towns.find(t => t.id === +z.id));
@@ -126,7 +126,7 @@ const Krieg = (() => {
     if (!a.da) { const s = Math.max(0, Math.ceil(a.t - G.time)), x = tr('{K} marschiert auf {S}: noch {N}').replace('{K}', tr(I.w)).replace('{S}', T.n).replace('{N}', s); if (!anT) { snd('horn'); UI.toast(tr('Späher melden: {N} Bewaffnete ziehen auf {S} zu!').replace('{N}', a.n).replace('{S}', T.n), 'star'); } anT = x; UI.alarm(x, 0); }
     if (!Netz.leiter() || a.da || G.time < a.t) return;
     if (beiDir(T) && !scene) { a.da = 1; return kommt(a); } if (Netz.an) { const q = [...Netz.leute.values()].find(q => q.id !== Netz.id() && q.x != null && q.k === T.m && Math.hypot(q.x / 16 - T.x, q.y / 16 - T.y) < 46); if (q) { a.da = 1; return Netz.ev({ a: 'hran', d: a }, { an: q.id }); } }
-    h.an = null; const turm = G.b.filter(b => b.t === 'wache' && (b.c || 0) === T.id).length, w = kraft(bereit()) * (T.id ? .75 : 1) + (turm * 3 + 2) * Math.pow(1.5, era()) * .8, g = a.n * Math.pow(1.5, Koenig.kraft(a.id)), sieg = w * (.8 + Math.random() * .4) > g, L = bereit(), tot = []; let wund = 0; for (const c of L) if (Math.random() < Math.min(.4, g / Math.max(1, w) * .22)) { if (rettung(1)) { c.vw = Math.round(G.time + 200); wund++; } else { tot.push(c.n); stirb(c); } }
+    h.an = null; const turm = Math.max(0, Schutz.wert(T).n - 1.5), w = kraft(bereit()) * (T.id ? .75 : 1) + (turm + 2) * Math.pow(1.5, era()) * .8, g = a.n * Math.pow(1.5, Koenig.kraft(a.id)), sieg = w * (.8 + Math.random() * .4) > g, L = bereit(), tot = []; let wund = 0; for (const c of L) if (Math.random() < Math.min(.4, g / Math.max(1, w) * .22)) { if (rettung(1)) { c.vw = Math.round(G.time + 200); wund++; } else { tot.push(c.n); stirb(c); } }
     bericht(sieg, T.n, L.length, tot, wund); if (sieg) beute(a); else verloren(T, a.id); save();
   }
   function kommt(a) { const T = G.towns.find(t => t.id === a.T); if (!T) return; UI.close(); UI.alarm(null); anT = 'x'; Gate.ueberfall(0, T, Math.min(20, a.n), { k: ['soldat', 'soldat', 'schuetz'], lv: Koenig.kraft(a.id), id: a.id, n: Koenig.info(a.id).w }); stelleAuf({ m: M, stadt: T.id, kg: a.id, ort: T.n, x: T.x * 16 + 8, y: T.y * 16 + 56 }); if (S) S.ord = 'angriff'; leiste(); }
