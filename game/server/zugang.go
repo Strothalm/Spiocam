@@ -46,17 +46,24 @@ func passwortAus(q *http.Request) string {
 }
 
 // auskunft beantwortet die Frage der Serverliste: Was bist du, und wie viel ist los? Zahlen gibt es nur mit dem richtigen Passwort.
-func auskunft(w http.ResponseWriter, art, soll, grund string, zahlen func() (int, int)) {
+func auskunft(w http.ResponseWriter, art, soll, grund string, zahlen func() (int, int), liste func() []j) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	m := map[string]any{"demiurge": 1, "art": art, "passwort": soll != "", "fehler": grund}
 	if grund == "" {
 		m["lobbys"], m["online"] = zahlen()
+		if liste != nil {
+			m["liste"] = liste()
+		}
 	}
 	_ = json.NewEncoder(w).Encode(m)
 }
 
 func (r *Raeume) status(w http.ResponseWriter, q *http.Request) {
+	var l func() []j // nur auf Wunsch, aeltere Spiele rechnen mit einer kurzen Antwort
+	if q.URL.Query().Get("lobbys") != "" {
+		l = r.liste
+	}
 	auskunft(w, "runden", r.e.Passwort, r.darf(herkunft(q), passwortAus(q)), func() (l, n int) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -67,7 +74,7 @@ func (r *Raeume) status(w http.ResponseWriter, q *http.Request) {
 			}
 		}
 		return
-	})
+	}, l)
 }
 
 func (s *Server) status(w http.ResponseWriter, q *http.Request) {
@@ -78,5 +85,5 @@ func (s *Server) status(w http.ResponseWriter, q *http.Request) {
 			l = 1
 		}
 		return
-	})
+	}, nil)
 }

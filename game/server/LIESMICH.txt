@@ -2,7 +2,8 @@ DEMIURGE-SERVER
 
 Über diesen Server spielt ihr zusammen. Im Spiel auf "Mehrspieler" klicken, einmal "Server hinzufügen"
 und die Adresse eintragen. Danach "Verbinden". Einer klickt auf "Spiel erstellen" und bekommt einen
-Code. Wer den Code eingibt, landet in der Lobby. Haben alle ihre Figur ausgesucht,
+Code. Wer den Code eingibt, landet in der Lobby. Spiele sind öffentlich (stehen in der Liste, jeder
+auf dem Server kann mitspielen) oder privat (nur mit dem Passwort des Spiels). Haben alle ihre Figur ausgesucht,
 startet der Gastgeber das Spiel. Jeder Code ist eine eigene Welt.
 
 

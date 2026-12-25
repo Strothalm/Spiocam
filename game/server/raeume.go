@@ -93,7 +93,7 @@ func (r *Raeume) ort(code string) (string, bool) {
 	return d, err == nil && i.IsDir()
 }
 
-func (r *Raeume) neueRunde() (string, error) {
+func (r *Raeume) neueRunde(art *lobbyart) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	l, err := os.ReadDir(filepath.Join(r.e.Ordner, "runden"))
@@ -116,12 +116,16 @@ func (r *Raeume) neueRunde() (string, error) {
 		if _, da := r.ort(c); da {
 			continue
 		}
-		return c, os.Mkdir(filepath.Join(r.e.Ordner, "runden", c), 0o700)
+		d := filepath.Join(r.e.Ordner, "runden", c)
+		if err := os.Mkdir(d, 0o700); err != nil || art == nil {
+			return c, err
+		}
+		return c, art.sichere(d)
 	}
 }
 
 // kopie legt eine neue Runde mit der Welt einer anderen an. Der Host der alten merkt davon nichts, Host der neuen wird, wer sie zuerst oeffnet.
-func (r *Raeume) kopie(von string) (string, error) {
+func (r *Raeume) kopie(von, ich string) (string, error) {
 	d, da := r.ort(von)
 	if !da {
 		return "", errKein
@@ -142,11 +146,21 @@ func (r *Raeume) kopie(von string) (string, error) {
 	if err := json.Unmarshal(b, &w); err != nil {
 		return "", err
 	}
+	// Bei Spielen aus der Liste kennt jeder den Code. Kopieren darf sie nur, wer schon mitgespielt hat.
+	if l, err := liesArt(d); err != nil {
+		return "", err
+	} else if l.Art != "" || l.gesperrt(ich) {
+		var m map[string]json.RawMessage
+		_ = json.Unmarshal(w.Leute, &m)
+		if ich == "" || l.gesperrt(ich) || ich != w.Wirt && m[ich] == nil {
+			return "", errKein
+		}
+	}
 	w.Wirt = ""
 	if b, err = json.Marshal(w); err != nil {
 		return "", err
 	}
-	c, err := r.neueRunde()
+	c, err := r.neueRunde(nil)
 	if err != nil {
 		return "", err
 	}
@@ -182,13 +196,21 @@ func (r *Raeume) runde(w http.ResponseWriter, q *http.Request) {
 				sag(http.StatusTooManyRequests, map[string]string{"fehler": "warten"})
 				return
 			}
-			if c, err = r.kopie(glatt(von)); errors.Is(err, errKein) {
+			if c, err = r.kopie(glatt(von), kurz(q.Header.Get("X-Demiurge-Ich"), 64)); errors.Is(err, errKein) {
 				r.fehl.mehr(ip)
 				sag(http.StatusNotFound, map[string]string{"fehler": "falsch"})
 				return
 			}
 		} else {
-			c, err = r.neueRunde()
+			var f struct{ Art, Name, Pass string }
+			var l *lobbyart
+			if json.NewDecoder(http.MaxBytesReader(w, q.Body, 4096)).Decode(&f) == nil && f.Art != "" {
+				if l = new(lobbyart); !l.setze(f.Art, f.Name, f.Pass) {
+					sag(http.StatusBadRequest, map[string]string{"fehler": "lpasswort"})
+					return
+				}
+			}
+			c, err = r.neueRunde(l)
 		}
 		if err != nil {
 			r.e.Log("Neue Runde ging nicht: " + err.Error())
@@ -204,12 +226,17 @@ func (r *Raeume) runde(w http.ResponseWriter, q *http.Request) {
 			sag(http.StatusTooManyRequests, map[string]string{"fehler": "warten"})
 			return
 		}
-		if _, da := r.ort(c); !da {
+		d, da := r.ort(c)
+		if !da {
 			r.fehl.mehr(ip)
 			sag(http.StatusNotFound, map[string]string{"fehler": "falsch"})
 			return
 		}
-		sag(http.StatusOK, map[string]string{"code": c})
+		m := map[string]string{"code": c}
+		if l, _ := liesArt(d); l.Art == "p" {
+			m["privat"] = "1"
+		}
+		sag(http.StatusOK, m)
 	default:
 		sag(http.StatusMethodNotAllowed, map[string]string{"fehler": "falsch"})
 	}
@@ -234,14 +261,14 @@ func (r *Raeume) verbinden(w http.ResponseWriter, q *http.Request) {
 		}
 		r.mu.Unlock()
 	}()
-	empfange(w, q, true, func(ip, pass, spass string) (*Server, func(), string) {
+	empfange(w, q, true, func(ip string, b *botschaft) (*Server, func(), string) {
 		if r.fehl.zu(ip) {
 			return nil, nil, "warten"
 		}
-		if g := r.darf(ip, spass); g != "" {
+		if g := r.darf(ip, b.SPass); g != "" {
 			return nil, nil, g
 		}
-		c := glatt(pass)
+		c := glatt(b.Pass)
 		if c == "" {
 			return nil, nil, "passwort"
 		}
@@ -261,6 +288,14 @@ func (r *Raeume) verbinden(w http.ResponseWriter, q *http.Request) {
 			}
 			a = &raum{s: s}
 			r.offen[c] = a
+		}
+		switch g := a.s.einlass(b.Ich, ip, b.LPass); g {
+		case "":
+		case "lfalsch":
+			r.fehl.mehr(ip)
+			fallthrough
+		default:
+			return nil, nil, g
 		}
 		a.gaste++
 		return a.s, func() {
@@ -306,8 +341,9 @@ func (r *Raeume) raeumAuf(ruhe, unbenutzt time.Duration) {
 		if _, err := os.Stat(filepath.Join(d, "welt.json")); r.offen[e.Name()] != nil || !errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if i, err := e.Info(); err == nil && time.Since(i.ModTime()) > unbenutzt { // nur leere Ordner, Remove loescht nichts mit Inhalt
+		if i, err := e.Info(); err == nil && time.Since(i.ModTime()) > unbenutzt { // nur Ordner ohne Welt, Remove loescht nichts mit Inhalt
 			_ = os.Remove(filepath.Join(d, "sicherung"))
+			_ = os.Remove(filepath.Join(d, rundeDatei))
 			_ = os.Remove(d)
 		}
 	}

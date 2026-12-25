@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -443,4 +444,116 @@ func TestServerPasswort(t *testing.T) {
 	if _, m := ruf("GET", "/status", gut); m["fehler"] != "warten" {
 		t.Fatal("Raten nicht gebremst", m)
 	}
+}
+
+func TestLobbyArt(t *testing.T) {
+	r, err := NeuRaeume(Einstellungen{Dateien: seiten_, Ordner: t.TempDir(), Max: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := httptest.NewServer(r)
+	defer func() { _ = r.Schluss(); h.Close() }()
+	neu := func(inhalt, zusatz, ich string) (int, string) {
+		q, _ := http.NewRequest("POST", h.URL+"/runde"+zusatz, strings.NewReader(inhalt))
+		q.Header.Set("X-Demiurge", "1")
+		q.Header.Set("X-Demiurge-Ich", ich)
+		a, err := http.DefaultClient.Do(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer a.Body.Close()
+		m := map[string]string{}
+		_ = json.NewDecoder(a.Body).Decode(&m)
+		return a.StatusCode, m["code"]
+	}
+	liste := func() []any {
+		a, err := http.Get(h.URL + "/status?lobbys=1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer a.Body.Close()
+		m := map[string]any{}
+		_ = json.NewDecoder(a.Body).Decode(&m)
+		l, _ := m["liste"].([]any)
+		return l
+	}
+	const w, a, b = "wirtwirtwirt1234", "gastgastgast1234", "fremdfremd123456"
+	if c, _ := neu(`{"art":"p","name":"x"}`, "", ""); c != 400 {
+		t.Fatal("privat ohne Passwort", c)
+	}
+	_, still := neu("", "", "")
+	_, priv := neu(`{"art":"p","name":"<b>Burg</b>","pass":"geheim"}`, "", "")
+	if len(still) != 6 || len(priv) != 6 || len(liste()) != 0 {
+		t.Fatal("leere Runden duerfen nicht in der Liste stehen", liste())
+	}
+	rein_(t, h, still, b).hoert("will")
+	wirt := rein_(t, h, priv+`","lpass":"geheim`, w)
+	wirt.hoert("will")
+	l := liste()
+	if len(l) != 1 {
+		t.Fatal("Liste", l)
+	}
+	if e := l[0].(map[string]any); e["p"] != true || e["c"] != priv || strings.Contains(e["n"].(string), "<") || strings.Contains(fmt.Sprint(e), "geheim") {
+		t.Fatal("Eintrag", e)
+	}
+	for p, soll := range map[string]string{"": "lpasswort", "falsch": "lfalsch"} {
+		if s := rein_(t, h, priv+`","lpass":"`+p, a).hoert("nein")["s"]; s != soll {
+			t.Fatal(p, s)
+		}
+	}
+	gast := rein_(t, h, priv+`","lpass":"geheim`, a)
+	id := gast.hoert("will")["id"]
+	gast.sag(`{"t":"art","s":"o","n":"meins"}`) // darf nur der Gastgeber
+	gast.sag(fmt.Sprintf(`{"t":"raus","an":%v}`, 2))
+	gast.sag(`{"t":"ich","d":{"name":"Gast"}}`)
+	wirt.beginnt_(gast)
+	if e := liste()[0].(map[string]any); e["p"] != true || e["z"] != 2.0 {
+		t.Fatal("Gast hat etwas veraendert", e)
+	}
+	_ = r.offen[priv].s.speichern()
+	if c, _ := neu("", "?kopie="+priv, b); c != 404 {
+		t.Fatal("Fremder kopiert privates Spiel", c)
+	}
+	if c, _ := neu("", "?kopie="+priv, a); c != 200 {
+		t.Fatal("Mitspieler darf kopieren", c)
+	}
+	gast.c.CloseNow()
+	gast = rein_(t, h, priv, a) // wer schon dabei war, braucht das Passwort nicht
+	id = gast.hoert("will")["id"]
+	wirt.sag(fmt.Sprintf(`{"t":"raus","an":%v}`, id))
+	if s := gast.hoert("nein")["s"]; s != "raus" {
+		t.Fatal("Rauswurf", s)
+	}
+	if s := rein_(t, h, priv+`","lpass":"geheim`, a).hoert("nein")["s"]; s != "raus" {
+		t.Fatal("kommt wieder herein", s)
+	}
+	if c, _ := neu("", "?kopie="+priv, a); c != 404 {
+		t.Fatal("Hinausgeworfener kopiert", c)
+	}
+	name := ""
+	for name == "" {
+		if x, _ := wirt.hoert("runde")["raus"].([]any); len(x) > 0 {
+			name = x[0].(string)
+		}
+	}
+	wirt.sag(`{"t":"rein","an":0,"s":"` + name + `"}`)
+	time.Sleep(100 * time.Millisecond)
+	rein_(t, h, priv, a).hoert("will")
+	wirt.sag(`{"t":"art","s":"o","n":"Offen"}`)
+	time.Sleep(100 * time.Millisecond)
+	rein_(t, h, priv, b).hoert("will")
+	if l, err := liesArt(filepath.Join(r.e.Ordner, "runden", priv)); err != nil || l.Art != "o" || l.Name != "Offen" || l.Pass != nil {
+		t.Fatal("nicht gespeichert", l, err)
+	}
+}
+
+// beginnt_ macht beide bereit und legt die Welt an.
+func (m *mensch) beginnt_(gast *mensch) {
+	m.sag(`{"t":"bereit","n":"Wirt","h":"0","v":true}`)
+	gast.sag(`{"t":"bereit","n":"Gast","h":"0","v":true}`)
+	time.Sleep(100 * time.Millisecond)
+	m.sag(`{"t":"los"}`)
+	m.hoert("los")
+	m.sag(`{"t":"neu","welt":{"b":[],"cit":[]}}`)
+	m.hoert("angelegt")
 }

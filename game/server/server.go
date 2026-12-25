@@ -38,6 +38,7 @@ type Einstellungen struct {
 type spieler struct {
 	id, eintritt      int
 	n, h, karte, ich  string
+	ip                string
 	sicht, da         bool
 	fertig            bool // hat in der Lobby Name und Aussehen abgegeben
 	lahm              bool // schwacher Rechner, soll nicht auch noch fuer die anderen rechnen
@@ -45,6 +46,7 @@ type spieler struct {
 	schluss           context.CancelFunc
 	konto             float64
 	zuletzt, gemeldet time.Time
+	tat               time.Time // letzte Aenderung an der Lobby
 }
 
 // Server ist ein http.Handler.
@@ -61,9 +63,11 @@ type Server struct {
 	leiter  int
 	wirt    string    // Kennung des Hosts, nur in Runden mit Code: Ohne ihn spielt hier niemand
 	wirtWeg time.Time // seit wann er fehlt, solange die anderen auf ihn warten
-	start   int       // dieser Mitspieler legt gerade die Welt an
-	seit    time.Time // seit wann
-	neu     bool      // ungespeicherte Aenderungen
+	art     lobbyart
+	ausIP   map[string]bool // Adressen der Hinausgeworfenen, bis die Runde zugeht
+	start   int             // dieser Mitspieler legt gerade die Welt an
+	seit    time.Time       // seit wann
+	neu     bool            // ungespeicherte Aenderungen
 	fehl    bremse
 	dick    bool // zu gross geworden, nimmt nichts mehr an
 	stopp   chan struct{}
@@ -96,6 +100,12 @@ func Neu(e Einstellungen) (*Server, error) {
 	s := &Server{e: e, mux: http.NewServeMux(), leute: map[string]any{}, da: map[int]*spieler{}, fehl: bremse{max: 8, dauer: 10 * time.Minute}, stopp: make(chan struct{})}
 	if err := s.laden(); err != nil {
 		return nil, err
+	}
+	if e.Code != "" {
+		var err error
+		if s.art, err = liesArt(e.Ordner); err != nil {
+			return nil, err
+		}
 	}
 	seite, err := seiten(e.Dateien)
 	if err != nil {
@@ -273,6 +283,7 @@ type botschaft struct {
 	T     string          `json:"t"`
 	Pass  string          `json:"pass"`
 	SPass string          `json:"spass"` // Server-Passwort, wenn es Runden mit Code gibt
+	LPass string          `json:"lpass"` // Passwort einer privaten Runde
 	Ich   string          `json:"ich"`
 	N     json.RawMessage `json:"n"`
 	H     string          `json:"h"`
@@ -345,7 +356,8 @@ func (b *bremse) putze() {
 }
 
 func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
-	empfange(w, r, false, func(ip, pass, _ string) (*Server, func(), string) {
+	empfange(w, r, false, func(ip string, b *botschaft) (*Server, func(), string) {
+		pass := b.Pass
 		if s.fehl.zu(ip) {
 			return nil, nil, "warten"
 		}
@@ -362,7 +374,7 @@ func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
 }
 
 // empfange nimmt eine Verbindung an, liest die Begruessung und laesst waehle entscheiden, in welche Welt sie gehoert.
-func empfange(w http.ResponseWriter, r *http.Request, raum bool, waehle func(ip, pass, spass string) (*Server, func(), string)) {
+func empfange(w http.ResponseWriter, r *http.Request, raum bool, waehle func(ip string, b *botschaft) (*Server, func(), string)) {
 	ip := herkunft(r)
 	var adr []string // wer am Rechner des Servers selbst spielt, bekommt die Adressen fuer seine Freunde genannt
 	if h, port, err := net.SplitHostPort(r.Host); !raum && err == nil && (h == "localhost" || h == "127.0.0.1") {
@@ -388,20 +400,20 @@ func empfange(w http.ResponseWriter, r *http.Request, raum bool, waehle func(ip,
 		_ = c.Write(k, websocket.MessageText, m)
 		_ = c.Close(websocket.StatusPolicyViolation, "")
 	}
-	s, fertig, grund := waehle(ip, b.Pass, b.SPass)
+	s, fertig, grund := waehle(ip, &b)
 	if grund != "" {
-		if grund == "falsch" || grund == "sfalsch" {
+		if grund == "falsch" || grund == "sfalsch" || grund == "lfalsch" {
 			time.Sleep(700 * time.Millisecond)
 		}
 		nein(grund)
 		return
 	}
 	defer fertig()
-	s.spiele(ctx, schluss, c, &b, nein, adr)
+	s.spiele(ctx, schluss, c, &b, nein, adr, ip)
 }
 
 // spiele laeuft, solange ein Mitspieler da ist.
-func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *websocket.Conn, b *botschaft, nein func(string), adr []string) {
+func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *websocket.Conn, b *botschaft, nein func(string), adr []string, ip string) {
 	s.mu.Lock()
 	if len(s.da) >= s.e.Max {
 		s.mu.Unlock()
@@ -424,7 +436,7 @@ func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *webs
 		}
 	}
 	s.nr++
-	p := &spieler{id: s.nr, ich: b.Ich, sicht: true, aus: make(chan []byte, 1024), schluss: schluss, konto: 400, zuletzt: time.Now(), n: "?"}
+	p := &spieler{id: s.nr, ich: b.Ich, ip: ip, sicht: true, aus: make(chan []byte, 1024), schluss: schluss, konto: 400, zuletzt: time.Now(), n: "?"}
 	weg := 0.0
 	if len(s.da) == 0 && !s.ende.IsZero() {
 		weg = time.Since(s.ende).Seconds()
@@ -449,6 +461,7 @@ func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *webs
 	}
 	p.sende(j{"t": "will", "id": p.id, "welt": welt, "ich": s.leute[p.ich], "leute": s.liste(), "lobby": s.lobby(), "leiter": s.leiter, "weg": int(weg), "max": s.e.Max, "adr": adr, "code": s.e.Code})
 	s.melde()
+	s.zeigeArt()
 	if !s.wirtWeg.IsZero() {
 		p.sende(j{"t": "pause", "s": int((frist - time.Since(s.wirtWeg)).Seconds())})
 	}
@@ -521,6 +534,7 @@ func (s *Server) spiele(ctx context.Context, schluss context.CancelFunc, c *webs
 	s.neu = true
 	s.waehle()
 	s.alle(j{"t": "leute", "l": s.liste(), "lobby": s.lobby(), "leiter": s.leiter}, 0)
+	s.zeigeArt()
 	leer := len(s.da) == 0
 	select {
 	case <-s.stopp: // Schluss speichert selbst
@@ -815,6 +829,8 @@ func (s *Server) nimm(p *spieler, b *botschaft) {
 		if w, ok := rein(v, 0); ok && (s.leute[p.ich] != nil || len(s.leute) < 200) {
 			s.leute[p.ich], s.neu = packe(w), true
 		}
+	case "art", "raus", "rein":
+		s.gastgeberTat(p, b)
 	case "chat":
 		if t := kurz(b.S, 200); t != "" && p.da && time.Since(p.gemeldet) > 300*time.Millisecond {
 			p.gemeldet = time.Now()

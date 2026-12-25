@@ -184,11 +184,11 @@ func nachricht(_ objc.ID, _ objc.SEL, _ objc.ID, n objc.ID) {
 		}
 	case "server":
 		if eigen {
-			go schau(wert(1), wert(2), wert(3))
+			go schau(wert(1), wert(2), wert(3), wert(4))
 		}
 	case "runde":
 		if eigen {
-			go runde(wert(1), wert(2), wert(3))
+			go runde(wert(1), wert(2), wert(3), wert(4))
 		}
 	}
 	nr, _ := json.Marshal(a[1])

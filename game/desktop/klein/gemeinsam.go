@@ -189,7 +189,7 @@ func anSpiel(f string, v ...any) {
 
 // serverZugang steht in window.demiurge der eigenen Seite. Fremde Server bekommen diese Funktionen nicht.
 func serverZugang() string {
-	return fmt.Sprintf(`global:%t,server:(i,l,p)=>_server("%s",i,JSON.stringify(l||[]),p||""),runde:(c,u,p)=>_runde("%s",c||"",u||"",p||"")`, vermittlung != "", marke, marke)
+	return fmt.Sprintf(`global:%t,server:(i,l,p,v)=>_server("%s",i,JSON.stringify(l||[]),p||"",v?"1":""),runde:(c,u,p,w)=>_runde("%s",c||"",u||"",p||"",w?JSON.stringify(w):"")`, vermittlung != "", marke, marke)
 }
 
 // kunde fragt Spielserver. Umleitungen folgt er nicht, sonst koennte das Server-Passwort woanders landen.
@@ -198,8 +198,8 @@ func kunde(frist time.Duration) *http.Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-func frage(c *http.Client, art, u, pass string) (*http.Response, error) {
-	q, err := http.NewRequest(art, u, nil)
+func frage(c *http.Client, art, u, pass, inhalt string) (*http.Response, error) {
+	q, err := http.NewRequest(art, u, strings.NewReader(inhalt))
 	if err != nil {
 		return nil, err
 	}
@@ -221,19 +221,19 @@ func frage(c *http.Client, art, u, pass string) (*http.Response, error) {
 }
 
 // erkunde fragt eine Adresse, ob dort ein Demiurge-Server laeuft. Das Passwort geht erst hin, wenn das feststeht.
-func erkunde(u, pass string) map[string]any {
+func erkunde(u, pass, zusatz string) map[string]any {
 	c := kunde(6 * time.Second)
 	defer c.CloseIdleConnections()
 	hol := func(p string) (map[string]any, int64) {
 		t := time.Now()
-		r, err := frage(c, http.MethodGet, u+"/status", p)
+		r, err := frage(c, http.MethodGet, u+"/status"+zusatz, p, "")
 		if err != nil {
 			notiz("Server:", err)
 			return nil, 0
 		}
 		ms := time.Since(t).Milliseconds()
 		defer r.Body.Close()
-		b, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 128<<10))
 		var m map[string]any
 		if r.StatusCode != http.StatusOK || json.Unmarshal(b, &m) != nil || m["demiurge"] == nil {
 			return map[string]any{}, 0
@@ -268,17 +268,21 @@ func erkunde(u, pass string) map[string]any {
 }
 
 // schau sucht fuer die Serverliste die erste Adresse, unter der ein Server antwortet. Ohne Adresse ist der globale Server gemeint.
-func schau(id, liste, pass string) {
+func schau(id, liste, pass, voll string) {
 	var l []string
 	if json.Unmarshal([]byte(liste), &l) != nil || len(l) == 0 {
 		l = []string{vermittlung}
 	}
 	l = l[:min(len(l), 3)]
+	zusatz := ""
+	if voll != "" { // mit den Lobbys, die gerade offen sind
+		zusatz = "?lobbys=1"
+	}
 	aus := make([]map[string]any, len(l))
 	var w sync.WaitGroup
 	for i, u := range l {
 		if webadresse(u) {
-			w.Go(func() { aus[i] = erkunde(strings.TrimRight(u, "/"), pass) })
+			w.Go(func() { aus[i] = erkunde(strings.TrimRight(u, "/"), pass, zusatz) })
 		}
 	}
 	w.Wait()
@@ -296,8 +300,8 @@ func webadresse(u string) bool {
 	return err == nil && (p.Scheme == "http" || p.Scheme == "https") && p.Host != ""
 }
 
-// runde legt beim Server ein neues Spiel an (ohne Code) oder fragt, ob es den Code gibt. Die Antwort geht an Menu.runde.
-func runde(code, u, pass string) {
+// runde legt beim Server ein neues Spiel an (ohne Code, wunsch nennt Art, Name und Passwort) oder fragt, ob es den Code gibt. Die Antwort geht an Menu.runde.
+func runde(code, u, pass, wunsch string) {
 	if u == "" {
 		u = vermittlung
 	}
@@ -307,13 +311,13 @@ func runde(code, u, pass string) {
 		defer c.CloseIdleConnections()
 		art, ziel := http.MethodPost, u+"/runde"
 		if code != "" {
-			art, ziel = http.MethodGet, ziel+"?code="+url.QueryEscape(code)
+			art, ziel, wunsch = http.MethodGet, ziel+"?code="+url.QueryEscape(code), ""
 		}
-		r, err := frage(c, art, ziel, pass)
+		r, err := frage(c, art, ziel, pass, wunsch)
 		if err == nil {
 			var m map[string]string
 			if err = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&m); err == nil {
-				aus = map[string]string{"code": m["code"], "fehler": m["fehler"], "url": u + "/"}
+				aus = map[string]string{"code": m["code"], "fehler": m["fehler"], "privat": m["privat"], "url": u + "/"}
 			}
 			r.Body.Close()
 		}

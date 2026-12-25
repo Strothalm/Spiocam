@@ -299,14 +299,14 @@ func main() {
 		}
 		return gastgeber()
 	})
-	_ = ansicht.Bind("_server", func(m, id, l, p string) {
+	_ = ansicht.Bind("_server", func(m, id, l, p, v string) {
 		if m == marke {
-			go schau(id, l, p)
+			go schau(id, l, p, v)
 		}
 	})
-	_ = ansicht.Bind("_runde", func(m, c, u, p string) {
+	_ = ansicht.Bind("_runde", func(m, c, u, p, w string) {
 		if m == marke {
-			go runde(c, u, p)
+			go runde(c, u, p, w)
 		}
 	})
 	heim := "https://" + host + "/" + seite + "?v=" + filepath.Base(ordner)
