@@ -29,7 +29,7 @@ import (
 type Einstellungen struct {
 	Dateien  fs.FS        // das Spiel (index.html, js, ...)
 	Ordner   string       // hier liegen Welt und Sicherungen
-	Passwort string       // leer: jeder darf rein
+	Passwort string       // leer: jeder darf rein. Bei Raeume gilt es fuer den ganzen Server, zusaetzlich zum Code der Runde
 	Max      int          // hoechstens so viele Mitspieler
 	Log      func(string) // Meldungen fuer den Betreiber
 	Code     string       // so heisst die Runde, wenn es mehrere gibt (siehe Raeume)
@@ -102,6 +102,7 @@ func Neu(e Einstellungen) (*Server, error) {
 		return nil, err
 	}
 	s.mux.HandleFunc("/ws", s.verbinden)
+	s.mux.HandleFunc("/status", s.status)
 	s.mux.Handle("/", seite)
 	go s.takt()
 	return s, nil
@@ -271,6 +272,7 @@ func (s *Server) takt() {
 type botschaft struct {
 	T     string          `json:"t"`
 	Pass  string          `json:"pass"`
+	SPass string          `json:"spass"` // Server-Passwort, wenn es Runden mit Code gibt
 	Ich   string          `json:"ich"`
 	N     json.RawMessage `json:"n"`
 	H     string          `json:"h"`
@@ -343,7 +345,7 @@ func (b *bremse) putze() {
 }
 
 func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
-	empfange(w, r, false, func(ip, pass string) (*Server, func(), string) {
+	empfange(w, r, false, func(ip, pass, _ string) (*Server, func(), string) {
 		if s.fehl.zu(ip) {
 			return nil, nil, "warten"
 		}
@@ -360,7 +362,7 @@ func (s *Server) verbinden(w http.ResponseWriter, r *http.Request) {
 }
 
 // empfange nimmt eine Verbindung an, liest die Begruessung und laesst waehle entscheiden, in welche Welt sie gehoert.
-func empfange(w http.ResponseWriter, r *http.Request, raum bool, waehle func(ip, pass string) (*Server, func(), string)) {
+func empfange(w http.ResponseWriter, r *http.Request, raum bool, waehle func(ip, pass, spass string) (*Server, func(), string)) {
 	ip := herkunft(r)
 	var adr []string // wer am Rechner des Servers selbst spielt, bekommt die Adressen fuer seine Freunde genannt
 	if h, port, err := net.SplitHostPort(r.Host); !raum && err == nil && (h == "localhost" || h == "127.0.0.1") {
@@ -386,9 +388,9 @@ func empfange(w http.ResponseWriter, r *http.Request, raum bool, waehle func(ip,
 		_ = c.Write(k, websocket.MessageText, m)
 		_ = c.Close(websocket.StatusPolicyViolation, "")
 	}
-	s, fertig, grund := waehle(ip, b.Pass)
+	s, fertig, grund := waehle(ip, b.Pass, b.SPass)
 	if grund != "" {
-		if grund == "falsch" {
+		if grund == "falsch" || grund == "sfalsch" {
 			time.Sleep(700 * time.Millisecond)
 		}
 		nein(grund)

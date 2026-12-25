@@ -299,14 +299,14 @@ func main() {
 		}
 		return gastgeber()
 	})
-	_ = ansicht.Bind("_besuch", func(m, u string) {
-		if p, err := url.Parse(u); m == marke && err == nil && (p.Scheme == "http" || p.Scheme == "https") {
-			go besuche(u)
+	_ = ansicht.Bind("_server", func(m, id, l, p string) {
+		if m == marke {
+			go schau(id, l, p)
 		}
 	})
-	_ = ansicht.Bind("_runde", func(m, c string) {
-		if m == marke && vermittlung != "" {
-			go runde(c)
+	_ = ansicht.Bind("_runde", func(m, c, u, p string) {
+		if m == marke {
+			go runde(c, u, p)
 		}
 	})
 	heim := "https://" + host + "/" + seite + "?v=" + filepath.Base(ordner)
@@ -315,11 +315,7 @@ func main() {
 		vermittlung = v
 	}
 	vermittlung = strings.TrimRight(vermittlung, "/")
-	mitRunde := ""
-	if vermittlung != "" {
-		mitRunde = `,runde:c=>_runde("` + marke + `",c)`
-	}
-	ansicht.Init(`if(location.host==="` + host + `"){window.demiurge={get addons(){return[...(window.ADDON_LIST||[]),...` + string(j) + `]},quit:()=>_ende(),ready:()=>_bereit(),netz:()=>_netz("` + marke + `"),besuch:u=>_besuch("` + marke + `",u)` + mitRunde + `}}else if(/^https?:$/.test(location.protocol))window.demiurge={quit:()=>_ende(),ready:()=>_bereit(),heim:()=>{location.href="` + heim + `"}};if(/^https?:$/.test(location.protocol)){addEventListener("keydown",e=>{if(e.key==="F11"||(e.altKey&&e.key==="Enter")){e.preventDefault();e.stopPropagation();_voll()}else if(e.key==="F5"||(e.ctrlKey&&/^[rpfgjuso+\-0]$/i.test(e.key)))e.preventDefault()},true);addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})}`)
+	ansicht.Init(`if(location.host==="` + host + `"){window.demiurge={get addons(){return[...(window.ADDON_LIST||[]),...` + string(j) + `]},quit:()=>_ende(),ready:()=>_bereit(),netz:()=>_netz("` + marke + `"),` + serverZugang() + `}}else if(/^https?:$/.test(location.protocol))window.demiurge={quit:()=>_ende(),ready:()=>_bereit(),heim:()=>{location.href="` + heim + `"}};if(/^https?:$/.test(location.protocol)){addEventListener("keydown",e=>{if(e.key==="F11"||(e.altKey&&e.key==="Enter")){e.preventDefault();e.stopPropagation();_voll()}else if(e.key==="F5"||(e.ctrlKey&&/^[rpfgjuso+\-0]$/i.test(e.key)))e.preventDefault()},true);addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})}`)
 	// Fester Name statt Dateipfad: So bleiben Spielstaende auch nach einem Update erhalten.
 	feld := reflect.ValueOf(ansicht).Elem().FieldByName("browser")
 	kern, ok := reflect.NewAt(feld.Type(), unsafe.Pointer(feld.UnsafeAddr())).Elem().Interface().(*edge.Chromium)

@@ -6,7 +6,6 @@ package main
 
 import (
 	"encoding/json"
-	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -183,13 +182,13 @@ func nachricht(_ objc.ID, _ objc.SEL, _ objc.ID, n objc.ID) {
 				ruf(ruf(ruf(klasse("NSProcessInfo"), "processInfo"), "beginActivityWithOptions:reason:", uint64(0x00EFFFFF), ns("Mehrspieler")), "retain")
 			}
 		}
-	case "besuch":
-		if p, err := url.Parse(wert(1)); eigen && err == nil && (p.Scheme == "http" || p.Scheme == "https") {
-			go besuche(wert(1))
+	case "server":
+		if eigen {
+			go schau(wert(1), wert(2), wert(3))
 		}
 	case "runde":
-		if eigen && vermittlung != "" {
-			go runde(wert(1))
+		if eigen {
+			go runde(wert(1), wert(2), wert(3))
 		}
 	}
 	nr, _ := json.Marshal(a[1])
@@ -264,12 +263,8 @@ func menue() {
 // bruecke steht in jeder Seite, bevor das Spiel laedt.
 func bruecke(liste []string) string {
 	j, _ := json.Marshal(liste)
-	mitRunde := ""
-	if vermittlung != "" {
-		mitRunde = `,runde:c=>_runde("` + marke + `",c)`
-	}
-	return `(()=>{let z=0;const W={};window._antwort=(i,x)=>{if(W[i]){W[i](x);delete W[i]}};for(const n of["bereit","notiz","ende","voll","heim","kopiere","netz","besuch","runde"])window["_"+n]=(...a)=>new Promise(r=>{const i=++z;W[i]=r;webkit.messageHandlers.demiurge.postMessage(JSON.stringify([n,i,...a]))});
-if(location.protocol==="` + schema + `:"&&location.host==="` + host + `")window.demiurge={get addons(){return[...(window.ADDON_LIST||[]),...` + string(j) + `]},quit:()=>_ende(),ready:()=>_bereit(),netz:()=>_netz("` + marke + `"),besuch:u=>_besuch("` + marke + `",u)` + mitRunde + `};
+	return `(()=>{let z=0;const W={};window._antwort=(i,x)=>{if(W[i]){W[i](x);delete W[i]}};for(const n of["bereit","notiz","ende","voll","heim","kopiere","netz","server","runde"])window["_"+n]=(...a)=>new Promise(r=>{const i=++z;W[i]=r;webkit.messageHandlers.demiurge.postMessage(JSON.stringify([n,i,...a]))});
+if(location.protocol==="` + schema + `:"&&location.host==="` + host + `")window.demiurge={get addons(){return[...(window.ADDON_LIST||[]),...` + string(j) + `]},quit:()=>_ende(),ready:()=>_bereit(),netz:()=>_netz("` + marke + `"),` + serverZugang() + `};
 else if(/^https?:$/.test(location.protocol))window.demiurge={quit:()=>_ende(),ready:()=>_bereit(),heim:()=>_heim()};else return;
 Element.prototype.requestFullscreen=()=>_voll().then(()=>{});
 try{Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:t=>_kopiere(String(t)).then(()=>{})}})}catch(e){}

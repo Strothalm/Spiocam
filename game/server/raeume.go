@@ -34,7 +34,8 @@ type raum struct {
 
 const (
 	zeichen   = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // ohne 0, O, 1, I und L
-	maxRunden = 500
+	maxRunden = 3000
+	reserve   = 3 << 30 // so viel Platz bleibt auf der Platte frei, damit bestehende Welten weiter speichern koennen
 )
 
 // NeuRaeume oeffnet einen Server fuer viele Runden.
@@ -61,6 +62,7 @@ func NeuRaeume(e Einstellungen) (*Raeume, error) {
 	}
 	r.mux.HandleFunc("/ws", r.verbinden)
 	r.mux.HandleFunc("/runde", r.runde)
+	r.mux.HandleFunc("/status", r.status)
 	r.mux.Handle("/", seite)
 	go r.takt()
 	return r, nil
@@ -100,6 +102,9 @@ func (r *Raeume) neueRunde() (string, error) {
 	}
 	if len(l) >= maxRunden {
 		return "", errors.New("voll")
+	}
+	if p := frei(r.e.Ordner); p >= 0 && p < reserve {
+		return "", errors.New("zu wenig Platz auf der Platte")
 	}
 	for {
 		b := make([]byte, 6)
@@ -156,6 +161,10 @@ func (r *Raeume) runde(w http.ResponseWriter, q *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	sag := func(n int, m map[string]string) { w.WriteHeader(n); _ = json.NewEncoder(w).Encode(m) }
+	if g := r.darf(ip, passwortAus(q)); g != "" {
+		sag(http.StatusForbidden, map[string]string{"fehler": g})
+		return
+	}
 	switch q.Method {
 	case http.MethodPost:
 		if q.Header.Get("X-Demiurge") == "" { // fremde Webseiten koennen diese Zeile nicht mitschicken
@@ -225,9 +234,12 @@ func (r *Raeume) verbinden(w http.ResponseWriter, q *http.Request) {
 		}
 		r.mu.Unlock()
 	}()
-	empfange(w, q, true, func(ip, pass string) (*Server, func(), string) {
+	empfange(w, q, true, func(ip, pass, spass string) (*Server, func(), string) {
 		if r.fehl.zu(ip) {
 			return nil, nil, "warten"
+		}
+		if g := r.darf(ip, spass); g != "" {
+			return nil, nil, g
 		}
 		c := glatt(pass)
 		if c == "" {

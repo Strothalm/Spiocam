@@ -22,6 +22,12 @@ jobs:
           C=$(curl -sf -X POST -H 'X-Demiurge: 1' http://localhost:7777/runde | jq -r .code); echo "Code hat ${#C} Zeichen"; [ ${#C} = 6 ]
           sudo bash p/demiurge/installieren.sh
           curl -sf "http://localhost:7777/runde?code=$C" | jq -e .code >/dev/null; systemctl is-active demiurge
+      - name: Server-Passwort setzen, behalten und entfernen
+        run: |
+          st() { curl -sf http://localhost:7777/status "$@" | jq -r .fehler; }
+          sudo bash p/demiurge/installieren.sh 'geheim 7'; [ "$(st)" = spasswort ]; [ "$(st -H 'X-Demiurge-Passwort: "geheim 7"')" = '' ]; [ "$(curl -s -X POST -H 'X-Demiurge: 1' http://localhost:7777/runde | jq -r .fehler)" = spasswort ]
+          sudo bash p/demiurge/installieren.sh; [ "$(st)" = spasswort ]; sudo stat -c '%a %U' /var/lib/demiurge/serverpasswort.txt | grep '600 demiurge'
+          sudo bash p/demiurge/installieren.sh --offen; [ "$(st)" = '' ]; echo "Passwort ok"
       - name: Webseiten daneben
         run: |
           sudo seite spiel spiel.localhost; sudo seite neu blog.localhost; mkdir -p x; echo hallo > x/index.html; (cd x && nohup python3 -m http.server 3000 >/dev/null 2>&1 &); sudo seite port app.localhost 3000; seite liste; sleep 4

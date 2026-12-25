@@ -18,7 +18,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
+	"unicode/utf16"
 
 	"demiurge/server"
 )
@@ -171,57 +173,153 @@ func gastgeber() string {
 	return auskunft
 }
 
-// besuche schaut erst nach, ob unter der Adresse ein Demiurge-Server antwortet. Sonst staende man vor einer Fehlerseite.
-func besuche(u string) {
-	da := func() bool {
-		c := http.Client{Timeout: 6 * time.Second}
-		r, err := c.Get(u)
-		if err != nil {
-			notiz("Besuch:", err)
-			return false
-		}
-		defer r.Body.Close()
-		b, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-		return bytes.Contains(b, []byte("window.MEHRSPIELER=1"))
-	}()
+// anSpiel ruft eine Funktion des Menues auf, aber nur auf der eigenen Seite.
+func anSpiel(f string, v ...any) {
+	t := make([]string, len(v))
+	for i, x := range v {
+		b, _ := json.Marshal(x)
+		t[i] = string(b)
+	}
 	amFenster(func() {
-		if zu {
-			return
-		}
-		if da {
-			gehe(u)
-		} else {
-			js(`if(location.host==="` + host + `")Menu.unerreichbar()`)
+		if !zu {
+			js(`if(location.host==="` + host + `")Menu.` + f + `(` + strings.Join(t, ",") + `)`)
 		}
 	})
 }
 
-// runde legt beim Server ein neues Spiel an (ohne Code) oder fragt, ob es den Code gibt. Die Antwort geht an Menu.runde.
-func runde(code string) {
-	aus := map[string]string{"fehler": "weg"}
-	c := http.Client{Timeout: 8 * time.Second}
-	q, err := http.NewRequest(http.MethodPost, vermittlung+"/runde", nil)
-	if code != "" {
-		q, err = http.NewRequest(http.MethodGet, vermittlung+"/runde?code="+url.QueryEscape(code), nil)
+// serverZugang steht in window.demiurge der eigenen Seite. Fremde Server bekommen diese Funktionen nicht.
+func serverZugang() string {
+	return fmt.Sprintf(`global:%t,server:(i,l,p)=>_server("%s",i,JSON.stringify(l||[]),p||""),runde:(c,u,p)=>_runde("%s",c||"",u||"",p||"")`, vermittlung != "", marke, marke)
+}
+
+// kunde fragt Spielserver. Umleitungen folgt er nicht, sonst koennte das Server-Passwort woanders landen.
+func kunde(frist time.Duration) *http.Client {
+	return &http.Client{Timeout: frist, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ForceAttemptHTTP2: true},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+func frage(c *http.Client, art, u, pass string) (*http.Response, error) {
+	q, err := http.NewRequest(art, u, nil)
+	if err != nil {
+		return nil, err
 	}
-	if err == nil {
-		q.Header.Set("X-Demiurge", "1")
-		var r *http.Response
-		if r, err = c.Do(q); err == nil {
+	q.Header.Set("X-Demiurge", "1")
+	if pass != "" {
+		var b bytes.Buffer
+		for _, z := range pass { // nur ASCII, sonst nimmt HTTP die Zeile nicht an
+			if z < 32 || z > 126 || z == '"' || z == '\\' {
+				for _, h := range utf16.Encode([]rune{z}) {
+					fmt.Fprintf(&b, `\u%04x`, h)
+				}
+			} else {
+				b.WriteRune(z)
+			}
+		}
+		q.Header.Set("X-Demiurge-Passwort", `"`+b.String()+`"`)
+	}
+	return c.Do(q)
+}
+
+// erkunde fragt eine Adresse, ob dort ein Demiurge-Server laeuft. Das Passwort geht erst hin, wenn das feststeht.
+func erkunde(u, pass string) map[string]any {
+	c := kunde(6 * time.Second)
+	defer c.CloseIdleConnections()
+	hol := func(p string) (map[string]any, int64) {
+		t := time.Now()
+		r, err := frage(c, http.MethodGet, u+"/status", p)
+		if err != nil {
+			notiz("Server:", err)
+			return nil, 0
+		}
+		ms := time.Since(t).Milliseconds()
+		defer r.Body.Close()
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		var m map[string]any
+		if r.StatusCode != http.StatusOK || json.Unmarshal(b, &m) != nil || m["demiurge"] == nil {
+			return map[string]any{}, 0
+		}
+		return m, ms
+	}
+	m, _ := hol("")
+	if m == nil {
+		return nil
+	}
+	if len(m) == 0 { // aeltere Server kennen die Frage noch nicht
+		r, err := c.Get(u + "/")
+		if err != nil {
+			return nil
+		}
+		defer r.Body.Close()
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		if !bytes.Contains(b, []byte("window.MEHRSPIELER=1")) {
+			return nil
+		}
+		return map[string]any{"da": true, "alt": true, "url": u}
+	}
+	if m["passwort"] != true {
+		pass = ""
+	}
+	n, ms := hol(pass) // die Verbindung steht schon, jetzt stimmt die gemessene Zeit
+	if len(n) == 0 {
+		return nil
+	}
+	n["da"], n["url"], n["ms"] = true, u, ms
+	return n
+}
+
+// schau sucht fuer die Serverliste die erste Adresse, unter der ein Server antwortet. Ohne Adresse ist der globale Server gemeint.
+func schau(id, liste, pass string) {
+	var l []string
+	if json.Unmarshal([]byte(liste), &l) != nil || len(l) == 0 {
+		l = []string{vermittlung}
+	}
+	l = l[:min(len(l), 3)]
+	aus := make([]map[string]any, len(l))
+	var w sync.WaitGroup
+	for i, u := range l {
+		if webadresse(u) {
+			w.Go(func() { aus[i] = erkunde(strings.TrimRight(u, "/"), pass) })
+		}
+	}
+	w.Wait()
+	for _, m := range aus {
+		if m != nil {
+			anSpiel("server", id, m)
+			return
+		}
+	}
+	anSpiel("server", id, map[string]any{"da": false})
+}
+
+func webadresse(u string) bool {
+	p, err := url.Parse(u)
+	return err == nil && (p.Scheme == "http" || p.Scheme == "https") && p.Host != ""
+}
+
+// runde legt beim Server ein neues Spiel an (ohne Code) oder fragt, ob es den Code gibt. Die Antwort geht an Menu.runde.
+func runde(code, u, pass string) {
+	if u == "" {
+		u = vermittlung
+	}
+	aus := map[string]string{"fehler": "weg"}
+	if u = strings.TrimRight(u, "/"); webadresse(u) {
+		c := kunde(8 * time.Second)
+		defer c.CloseIdleConnections()
+		art, ziel := http.MethodPost, u+"/runde"
+		if code != "" {
+			art, ziel = http.MethodGet, ziel+"?code="+url.QueryEscape(code)
+		}
+		r, err := frage(c, art, ziel, pass)
+		if err == nil {
 			var m map[string]string
 			if err = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&m); err == nil {
-				aus = map[string]string{"code": m["code"], "fehler": m["fehler"], "url": vermittlung + "/"}
+				aus = map[string]string{"code": m["code"], "fehler": m["fehler"], "url": u + "/"}
 			}
 			r.Body.Close()
 		}
-	}
-	if err != nil {
-		notiz("Runde:", err)
-	}
-	b, _ := json.Marshal(aus)
-	amFenster(func() {
-		if !zu {
-			js(`if(location.host==="` + host + `")Menu.runde(` + string(b) + `)`)
+		if err != nil {
+			notiz("Runde:", err)
 		}
-	})
+	}
+	anSpiel("runde", aus)
 }

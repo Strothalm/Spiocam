@@ -48,6 +48,7 @@ func main() {
 	offen := flag.Bool("offen", false, "ohne Passwort, jeder mit der Adresse darf rein")
 	viele := flag.Int("max", 8, "höchstens so viele Mitspieler")
 	eine := flag.Bool("eine-welt", false, "nur eine Welt mit Adresse und Passwort, ohne Runden und Codes")
+	spass := flag.String("serverpasswort", os.Getenv("DEMIURGE_SERVERPASSWORT"), "Passwort für den ganzen Server, ohne das niemand hineinkommt (leer: steht in serverpasswort.txt im Ordner, sonst keins)")
 	flag.Parse()
 	einzeln := *eine || *offen || *pass != ""
 	if err := os.MkdirAll(*ordner, 0o700); err != nil {
@@ -66,6 +67,11 @@ func main() {
 		halt("Die Spieldateien sind beschädigt:", err)
 	}
 	log := func(t string) { fmt.Println(time.Now().Format("02.01. 15:04"), t) }
+	if !einzeln {
+		if *pass = *spass; *pass == "" {
+			*pass = server.GemerktesServerPasswort(*ordner)
+		}
+	}
 	e := server.Einstellungen{Dateien: z, Ordner: *ordner, Passwort: *pass, Max: *viele, Log: log}
 	var s interface {
 		http.Handler
@@ -93,6 +99,11 @@ func main() {
 	}
 	if !einzeln {
 		fmt.Println("  Runden:               jeder legt im Spiel eine an und gibt den Code weiter")
+		if *pass != "" {
+			fmt.Println("  Server-Passwort:      ist gesetzt")
+		} else {
+			fmt.Println("  Server-Passwort:      keins, jeder mit der Adresse kann hier spielen")
+		}
 	} else if *pass == "" {
 		fmt.Println("  Passwort:             keins")
 	} else {

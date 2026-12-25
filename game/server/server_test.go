@@ -385,3 +385,62 @@ func TestHost(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestServerPasswort(t *testing.T) {
+	d := t.TempDir()
+	if err := os.WriteFile(filepath.Join(d, "serverpasswort.txt"), []byte("Gehäim & 7\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := NeuRaeume(Einstellungen{Dateien: seiten_, Ordner: d, Passwort: GemerktesServerPasswort(d)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := httptest.NewServer(r)
+	defer func() { _ = r.Schluss(); h.Close() }()
+	ruf := func(art, pfad, pass string) (int, map[string]any) {
+		q, _ := http.NewRequest(art, h.URL+pfad, nil)
+		q.Header.Set("X-Demiurge", "1")
+		if pass != "" {
+			q.Header.Set(kopfPass, pass)
+		}
+		a, err := http.DefaultClient.Do(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer a.Body.Close()
+		m := map[string]any{}
+		_ = json.NewDecoder(a.Body).Decode(&m)
+		return a.StatusCode, m
+	}
+	const gut = `"Geh\u00e4im & 7"`
+	if _, m := ruf("GET", "/status", ""); m["fehler"] != "spasswort" || m["online"] != nil {
+		t.Fatal("ohne Passwort", m)
+	}
+	if c, m := ruf("POST", "/runde", ""); c != 403 || m["code"] != nil {
+		t.Fatal("Runde ohne Passwort", c, m)
+	}
+	if _, m := ruf("GET", "/status", gut); m["fehler"] != "" || m["online"] != 0.0 {
+		t.Fatal("mit Passwort", m)
+	}
+	_, m := ruf("POST", "/runde", gut)
+	code, _ := m["code"].(string)
+	if len(code) != 6 {
+		t.Fatal("keine Runde", m)
+	}
+	const ich = "abcdefabcdef1234"
+	if s := rein_(t, h, code, ich).hoert("nein")["s"]; s != "spasswort" {
+		t.Fatal("mit Code, ohne Passwort:", s)
+	}
+	if s := rein_(t, h, code+`","spass":"Gehäim & 7`, ich).hoert("will")["code"]; s != code {
+		t.Fatal("mit beidem:", s)
+	}
+	if _, m := ruf("GET", "/status", gut); m["lobbys"] != 1.0 || m["online"] != 1.0 {
+		t.Fatal("Zahlen", m)
+	}
+	for range 15 { // raten wird gebremst
+		ruf("GET", "/status", `"x"`)
+	}
+	if _, m := ruf("GET", "/status", gut); m["fehler"] != "warten" {
+		t.Fatal("Raten nicht gebremst", m)
+	}
+}

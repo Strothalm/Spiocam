@@ -29,6 +29,7 @@
 | `js/stimme.js`, `stimmen/`, `werkzeug/` | Aufgenommene Stimmen für Deutsch und Englisch, erzeugt mit Supertonic 3 (Supertone Inc., Modell unter OpenRAIL-M). `werkzeug/zeilen.js` sammelt die Sätze, `werkzeug/stimmen.py` nimmt sie auf. Nach Änderungen an gesprochenen Texten neu aufnehmen |
 | `js/netz.js`, `server/` | Mehrspieler: Abgleich im Spiel und der Server dazu. Ohne Server ist `netz.js` untätig |
 | `js/art.js`, `js/nature.js`, `js/forms.js`, `js/build.js`, `js/worldart.js`, `js/cities.js`, `js/figures.js`, `js/portrait.js` | Grafik, alles im Code gezeichnet |
+| `js/mehrspieler.js` | Serverliste und gemeinsame Spiele im Startbildschirm |
 | `js/render.js`, `js/ui.js`, `js/menu.js`, `js/films.js` | Darstellung, Oberfläche, Startbild, Filme |
 | `js/fanfaren.js` | Fanfaren für die großen Momente: Truhe, neues Material, Werkzeug, Zeitalter, Sieg, Aufgabe, Republik |
 | `js/zeiten.js` | Zwölf Stücke für die zwölf Zeitalter |
