@@ -39,4 +39,4 @@ footer button,footer a{font:inherit;color:inherit;background:none;border:0;paddi
 
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 /* Das Logo zeichnet sich beim Oeffnen einmal selbst */
-@media(prefers-reduced-motion:no-preference){.st path{stroke-dasharray:1 1;animation:ziehen 1.5s cubic-bezier(.65,0,.25,1) backwards}.st path+path{animation-duration:.55s;animation-delay:.95s}.wort,.vor{animation:da .9s 1.25s ease-out backwards}.vor{animation-delay:1.6s}@keyframes ziehen{from{stroke-dashoffset:1}}@keyframes da{from{opacity:0;transform:translateX(-14px)}}}
+@media(prefers-reduced-motion:no-preference){.st path{stroke-dasharray:1 1;animation:ziehen 1.5s cubic-bezier(.65,0,.25,1) backwards}.st path+path{animation-duration:.55s;animation-delay:.95s}.wort,.vor{animation:da .9s 1.25s ease-out backwards}.vor{animation-delay:1.6s}header.aus :is(.st path,.wort,.vor){animation:none}header.aus .st path{stroke-dashoffset:1}header.aus :is(.st,.wort,.vor){opacity:0}@keyframes ziehen{from{stroke-dashoffset:1}}@keyframes da{from{opacity:0;transform:translateX(-14px)}}}

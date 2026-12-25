@@ -4,6 +4,9 @@
   addEventListener('pointermove', e => {
     const g = e.pointerType === 'mouse' && e.target.closest?.('.glas'); if (g) { const r = g.getBoundingClientRect(); g.style.setProperty('--x', e.clientX - r.left + 'px'); g.style.setProperty('--y', e.clientY - r.top + 'px'); }
   }, { passive: true });
+  /* Verschwindet das Logo oben aus dem Bild, zeichnet es sich beim Hochscrollen jedes Mal neu */
+  const kopf = $('header'), sieh = () => { const r = $('h1').getBoundingClientRect(); if (r.top < -r.height * .3) kopf.classList.add('aus'); else if (r.top > -r.height * .1) kopf.classList.remove('aus'); };
+  addEventListener('scroll', sieh, { passive: true }); sieh();
   /* Bild und Karten kommen beim ersten Mal sanft herein, danach bleibt alles stehen */
   const einmal = new IntersectionObserver(L => { for (const e of L) if (e.isIntersecting) { einmal.unobserve(e.target); e.target.classList.add('da'); } }); for (const e of document.querySelectorAll('.schau,.karte')) einmal.observe(e);
   /* Links aus dem Panel. Texte kommen nur als Text auf die Seite, Adressen nur mit https. */
