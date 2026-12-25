@@ -5,6 +5,8 @@
    Karten ohne .weit (Hoehlen, Bunker, Tempel) sind weiter einfache Felder. Deshalb geht jeder Zugriff ueber gB (Boden) und oB (Knoten). */
 const WEIT = 65536, SEITE = 64, GEBIET = 256;
 const gB = (m, i) => m.weit ? m.weit.g(i) : m.g[i], oB = (m, i) => m.weit ? m.weit.o(i) : m.o[i];
+// Was man sieht: Altes Pflaster ist in Stein- und Jungsteinzeit noch ganz von Gras ueberwachsen
+const gS = (m, i) => { const g = gB(m, i); return g === 26 && G && G.age < 2 && m === EARTH ? 3 : g; };
 // Ein Knoten ist weg bis t: merken, auch wenn seine Seite spaeter aus dem Speicher faellt
 const stirbt = (m, i, t) => { if (m.weit) m.weit.tote.set(i, t); };
 
@@ -182,6 +184,6 @@ function hoehleVon(id) {
 
 /* Wer einen Landstrich zum ersten Mal betritt, erfaehrt seinen Namen und lernt etwas dazu. G.ls = { Nummer: 1 } */
 function landstrichHier() {
-  if (M !== EARTH || !M.weit || !M.weit.strich || P.in) return; const x = P.x >> 4, y = P.y >> 4, i = M.weit.strich.art(x, y); if (i < 0 || (G.ls || {})[i] || M.weit.strich.boden(x, y, 3) === 3) return;
+  if (M !== EARTH || !M.weit || !M.weit.strich || P.in) return; const x = P.x >> 4, y = P.y >> 4, i = M.weit.strich.art(x, y); if (i < 0 || i === 3 && G.age < 2 || (G.ls || {})[i] || M.weit.strich.boden(x, y, 3) === 3) return;
   G.ls = G.ls || {}; G.ls[i] = 1; const n = amount('wissen', 2.5, Math.max(0, G.age)); gain('wissen', n, true); snd('neu'); UI.toast(`${tr('Neues Land entdeckt:')} ${tr(STRICHE[i][0])}. ${tr(STRICHE[i][4])} +${fmt(n)} ${tr('Wissen')}`, 'map'); save();
 }

@@ -12,7 +12,7 @@ const Netz = (() => {
 
   /* ---------- Was wie abgeglichen wird (Pfade mit / getrennt, #12 ist das Element mit der Kennung 12) ---------- */
   const EIGEN = new Set(['name', 'hair', 'px', 'py', 'tu', 'last', 'mute', 'lk', 'slot', 'play', 'addons', 'nid', 'quiet', 'lost', 'gt/sqN', 'gt/films', 'gt/told', 'sea/told', 'sea/warn', 'trag']);
-  const KEYED = /^(ti|nf\/an|nf\/tot|b|cit|towns|req|nb\/l|gt\/sq|hr\/zug|vs\/w|ml\/(log|so|sm|gf)|wd\/L|wd\/L\/#[^/]+\/p)$/, PLATZ = /^(sea\/d(\/\d)?|b\/#[^/]+\/ga)$/, PLUS = /^(res\/.+|st\/(rune|chest|kill|camp)|sea\/(d\/\d\/\d|ok)|gt\/(w\/[^/]+\/kill|rel\/.+|rndFree)|kg\/[^/]+\/[rn]|st\/kg|an\/f\/.+|st\/(fisch|nb|auto)|fz\/pl\/.+|nb\/z|nb\/l\/#[^/]+\/p|wd\/[jz]|reqs|sats|towns\/#[^/]+\/(lg\/.+|vr|sw))$/;
+  const KEYED = /^(ti|nf\/an|nf\/tot|b|cit|towns|req|nb\/l|gt\/sq|hr\/zug|vs\/w|vbd|ml\/(log|so|sm|gf|fs)|wd\/L|wd\/L\/#[^/]+\/p)$/, PLATZ = /^(sea\/d(\/\d)?|b\/#[^/]+\/ga)$/, PLUS = /^(res\/.+|st\/(rune|chest|kill|camp)|sea\/(d\/\d\/\d|ok)|gt\/(w\/[^/]+\/kill|rel\/.+|rndFree)|kg\/[^/]+\/[rn]|st\/kg|an\/f\/.+|st\/(fisch|nb|auto)|fz\/pl\/.+|nb\/z|nb\/l\/#[^/]+\/p|wd\/[jz]|reqs|sats|towns\/#[^/]+\/(lg\/.+|vr|sw))$/;
   const FLUECHTIG = /^wd\/L\/#[^/]+\/p\/#[^/]+\/(x|y|d|fr|mv)$/, LEITER = /^(towns\/#[^/]+\/(lg\/.+|vr|hu)|vs\/w\/#[^/]+\/ue\/da|ml\/dz\/[^/]+\/da|hr\/zug\/#[^/]+\/f|nf\/t|nf\/alt|citT|reqT|nb\/t|gt\/raidT|wd\/t|gt\/sq\/#[^/]+\/(p|trav)|cit\/#[^/]+\/xp)$/;
   const KT = /^kt\/[^/]+\/[^/]+$/, oder = (a, b) => { if (!a || a.length !== b.length) return b; let r = ''; for (let i = 0; i < b.length; i++) r += a[i] === '1' || b[i] === '1' ? '1' : '0'; return r; };
   const nicht = p => EIGEN.has(p) || p.length > 8 && p[0] === 'w' && FLUECHTIG.test(p) || (p === 'time' ? !ichLeiter() || !langsam : ichLeiter() && !langsam && LEITER.test(p));
@@ -58,9 +58,10 @@ const Netz = (() => {
   // Nach fremden Aenderungen: Karte, Werte und Geschichte nachziehen
   function nachher() {
     if (!neu.size || !spielt) return; const L = [...neu]; neu = new Set(); const hat = r => L.some(p => r.test(p)); window.WORKSHOP_STYLE = G.line.hand;
-    if (hat(/^towns|^kg(\/[^/]+\/st)?$|^b\/#[^/]+(\/(x|y|t|c|m))?$/)) { if (P.haus && !G.b.includes(P.haus)) stop(); rebuild(); if (build) { build.T = G.towns.find(t => t.id === build.T.id) || G.towns[0]; if (build.move && !G.b.includes(build.move)) { build = null; UI.buildBar(); } } if (hits(P.x, P.y)) unstick(); if (P.in && !G.b.includes(P.in)) P.in = null; }
+    if (hat(/^towns|^vbd|^kg(\/[^/]+\/st)?$|^b\/#[^/]+(\/(x|y|t|c|m))?$/)) { if (P.haus && !G.b.includes(P.haus)) stop(); rebuild(); if (build) { build.T = G.towns.find(t => t.id === build.T.id) || G.towns[0]; if (build.move && !G.b.includes(build.move)) { build = null; UI.buildBar(); } } if (hits(P.x, P.y)) unstick(); if (P.in && !G.b.includes(P.in)) P.in = null; }
     if (hat(/^(b|line|tech|gt\/(rooms|relics|rel)|sats|wd\/z)/)) recalc();
     if (ichLeiter() && hat(/^b\/#/)) doppelt();
+    if (G.ml && G.ml.log && hat(/^ml\/log/)) G.ml.log.sort((x, y) => y.t - x.t || y.id - x.id);   // neueste Meldung oben, bei allen gleich
     for (const l in G.line) if (L.includes('line/' + l)) UI.toast(LINES[l].n + ': ' + LINES[l].st[Math.max(0, G.line[l])], LINES[l].i);
     if (L.includes('age')) { recalc(); rebuild(); Films.era(G.age); snd('era', G.age); } if (L.includes('q')) { for (let i = alteQ; i < G.q; i++) if (STORY[i]) UI.toast(tr('Geschafft: ') + UI.kit.fill(STORY[i].g).replace(/&quot;/g, '"').replace(/&amp;/g, '&'), 'star'); for (let i = alteQ + 1; i <= G.q; i++) if (STORY[i]) UI.story(i === G.q ? Anfang.jetzt() : STORY[i]); } else if (L.some(p => /^zw(\/|$)/.test(p) && G.zw && G.zw[p.slice(3)] === 2)) { const id = L.find(p => /^zw\//.test(p) && G.zw[p.slice(3)] === 2).slice(3); UI.toast(tr('Geschafft: ') + tr(Anfang.ZZ[id].g), 'star'); if (Anfang.jetzt()) UI.story(Anfang.jetzt()); } alteQ = G.q;
     if (L.includes('sea/i')) UI.season(G.sea.i & 3); if (hat(/^gt\//)) Gate.abgleich(); if (hat(/^wd\/L/)) Wander.abgleich(); if (L.includes('won') && G.won && !scene) { scene = { k: 'end', t: 0 }; UI.close(); }

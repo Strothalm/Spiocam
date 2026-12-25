@@ -103,6 +103,19 @@ const LINES = {
   raum: { n: 'Raumfahrt', start: 7, i: 'rocket', need: { hand: 7, ener: 6, wiss: 6 }, d: 'Raketen, Außenposten und Ferntore', st: [, , , , , , , 'Raketen', 'Marsflüge', 'Asteroidenflüge', 'Ferntore', 'Galaktisches Netz'] },
 };
 
+/* Drei kleine Schritte je Zweig und Zeitalter. STEP[Zweig][Zeitalter] fuehrt in das naechste Zeitalter; der dritte Schritt hebt den Zweig an. */
+const STEP = {
+  sied: ['Windschutz|Feste Feuerstelle|Lehm stampfen', 'Flechtwände|Dichte Dächer|Pfosten setzen', 'Steinfundamente|Gepflasterte Wege|Behauene Quader', 'Säulen und Bögen|Wasserleitungen|Balkenwerk', 'Kamine|Glasfenster|Ziegel brennen', 'Gaslaternen|Kanalisation|Stahlträger', 'Stahlbeton|Aufzüge|Fertigteile', 'Frische Luft im Kreislauf|Dichte Schleusen|Druckkuppeln', 'Dachgärten|Eigener Strom|Stadt in einem Haus', 'Schwebende Etagen|Magnetgerüste|Orbitalseile', 'Lichtwände|Formenergie|Häuser aus Licht'],
+  natur: ['Beeren trocknen|Fährten lesen|Samen aufheben', 'Zäune|Vorratsgruben|Zugtiere', 'Bronzesicheln|Dünger|Gräben ziehen', 'Obstgärten|Wassermühlen|Fruchtfolge', 'Schwerer Pflug|Windmühlen|Sämaschine', 'Dampfpflug|Kunstdünger|Traktoren', 'Kühlhäuser|Neue Sorten züchten|Glasdächer', 'Pflanzenlampen|Nährlösung|Wachsen ohne Erde', 'Geschlossener Kreislauf|Künstlicher Regen|Eigenes Klima', 'Eis schmelzen|Luft erschaffen|Erste Wälder', 'Wandernde Gärten|Samenschiffe|Blühende Monde'],
+  berg: ['Grabstock|Feuerstein suchen|Erste Schächte', 'Geweihhacken|Holzleitern|Erz erkennen', 'Feuer am Fels|Tragkörbe|Stützbalken', 'Öllampen|Schöpfräder|Eisenkeile', 'Förderkorb|Schienen aus Holz|Pumpwerk', 'Grubenlampen|Sprengmeister|Bagger', 'Förderbänder|Bodenradar|Bohrkronen', 'Fernsteuerung|Grubensensoren|Selbstfahrende Lader', 'Magnetfelder|Hitzeschilde|Plasmabrenner', 'Kernsonden|Druckpanzer|Gebündelte Strahlen', 'Atome sortieren|Stoffe umbauen|Materiestrahl'],
+  hand: ['Scharfe Abschläge|Knochennadeln|Brenngrube', 'Steinschliff|Garn spinnen|Kupfer hämmern', 'Gussformen|Blasebalg|Rennofen', 'Hammerwerk|Glasblasen|Meister und Lehrling', 'Uhrwerke|Buchdruck|Mechanischer Webstuhl', 'Fließband|Glühlampen|Telegraf', 'Transistoren|Platinen|Roboterarme', 'Reinräume|Feinste Fasern|Winzige Motoren', 'Kältekammern|Verschränkung|Quantenschalter', 'Teilchenfalle|Magnetflasche|Antiwasserstoff', 'Gekrümmter Raum|Zeitkristalle|Raumfalten'],
+  wiss: ['Geschichten am Feuer|Höhlenbilder|Mondphasen', 'Zählsteine|Sternbilder|Bildzeichen', 'Tontafeln|Land vermessen|Lehrer und Schüler', 'Geometrie|Bibliotheken|Abschriften', 'Kräuterbücher|Brillengläser|Gelehrte', 'Mikroskop|Ordnung der Elemente|Rechenmaschine', 'Programmiersprachen|Datenbanken|Weltraumteleskop', 'Große Rechner|Muster erkennen|Lernende Programme', 'Quantenbits|Teilchen zerlegen|Unschärfe messen', 'Neutrinos fangen|Sternbeben|Sonnenmodelle', 'Schwerkraftwellen|Dunkle Materie|Anfang der Zeit'],
+  ener: [, , , , 'Wasserräder|Kohlemeiler|Dampfkessel', 'Generatoren|Stromnetz|Uran entdecken', 'Sichere Reaktoren|Stromspeicher|Solarzellen', 'Supraleiter|Plasma zünden|Magnetkäfig', 'Sonnensegel|Spiegelschwarm|Strahlempfänger', 'Sonnenwind ernten|Sternenheber|Koronafänger', 'Schwarzes Loch anzapfen|Pulsaruhr|Sternennetz'],
+  raum: [, , , , , , 'Höhenraketen|Funk ins All|Startplatz', 'Raumanzüge|Andocken|Lange Reisen', 'Ionenantrieb|Schürfroboter|Bahnen berechnen', 'Faltantrieb|Zielkoordinaten|Torringe', 'Torknoten|Sternenkarten|Rufzeichen der Völker'],
+};
+for (const l in STEP) STEP[l] = STEP[l].map(s => s.split('|'));
+const STEPS = 3, STEPW = [.2, .3, .5], STEPP = .003;   // Anteil an den Kosten, Bonus auf die Produktion fuer jeden kleinen Schritt
+
 /* line = Zweig, u = Stufe ab der es das Gebaeude gibt, s = Groesse, w = Kostenfaktor, max = Anzahl,
    pick = waehlbare Produkte, f = Produktionsfaktor, boost = Bonus je Stufe */
 const BUILD = {
@@ -212,6 +225,8 @@ const ZWEITE = .2;                                  // so viel schafft jeder wei
 const prodPerMin = (t, l, res) => BUILD[t].f * rate(lvEra(BUILD[t].u, l)) * RES[res].r;
 const partCost = (d, i) => matCost(DEST[d].e, 1.6, d + i);
 const fuelCost = d => d === 'exo' ? { anti: amount('anti', .3, 10) } : { oel: amount('oel', .5, DEST[d].e) };
+// Wie weit ein Aussenposten im Zeitalter z wachsen darf: Seine Kosten bleiben im Material dieser Zeit
+const postMax = (d, z) => Math.max(0, Math.min(11, z) - DEST[d].e + 1) * LV;
 const postCost = (d, l) => matCost(lvEra(DEST[d].e, l), .6, d + l);
 const postProd = (d, l, i) => l ? .35 * rate(lvEra(DEST[d].e, l)) * RES[DEST[d].res[i]].r : 0;
 const satCost = n => matCost(7 + n / 10, .7, 'sat' + n);

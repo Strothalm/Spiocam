@@ -96,7 +96,7 @@ const ROOMS = {
   halle: { n: 'Halle der Völker', x: 46, y: 21, w: 8, h: 8, w2: 1, d: 'Hier empfangt ihr Gesandte. Geschenke wirken stärker, und Bündnisse werden möglich.', eff: l => `Vertrauen +${l * 15} %` },
   werft: { n: 'Unterirdische Werft', x: 57, y: 21, w: 12, h: 10, w2: 1.5, d: 'Baut Sternenschiffe. Das Dach öffnet sich zum Himmel.', eff: l => `Schiffsklassen bis ${l}` },
 };
-const roomCost = (id, l) => ({ ...matCost(Math.min(11.5, 5.7 + l * .95), ROOMS[id].w2 * 1.1, id + l), ...(l > 1 ? { sonnenerz: amount('sonnenerz', 1.2 * l, 5 + l) } : {}) });
+const roomCost = (id, l) => ({ ...matCost(Math.min(11.5, 4.7 + l * .95), ROOMS[id].w2 * 1.1, id + l), ...(l > 1 ? { sonnenerz: amount('sonnenerz', 1.2 * l, 5 + l) } : {}) });
 
 /* Erfindungen der Ersten: kosten Relikte */
 const RTECH = [
@@ -126,7 +126,7 @@ const SHIPS = {
   galeone: { n: 'Uhrwerk-Galeone', ally: 'uhr', pw: 11, hp: 4.2, sp: .8, dmg: 2, d: 'Tausend Zahnräder und eine sehr höfliche Bordkanone.' },
   klinge: { n: 'Klingenboot', ally: 'klan', pw: 9, hp: 2.6, sp: 1.4, dmg: 2.2, d: 'Erbeutet, umgebaut und rot bemalt. Die Klans lieben es.' },
 };
-const shipCost = id => ({ ...matCost(Math.min(11.5, 6 + SHIPS[id].k * .95), SHIPS[id].w, id, 5), sonnenerz: amount('sonnenerz', SHIPS[id].w * .8, 5 + SHIPS[id].k) });
+const shipCost = id => ({ ...matCost(Math.min(11.5, 4.9 + SHIPS[id].k * .98), SHIPS[id].w, id, 5), sonnenerz: amount('sonnenerz', SHIPS[id].w * .8, 5 + SHIPS[id].k) });
 const SECTORS = [
   { id: 'patrouille', n: 'Patrouille im Heimatsystem', lv: 6, pw: 1, w: ['splitter', 5], d: 'Splitterjäger spähen eure Welt aus. Vertreibt sie.' },
   { id: 'konvoi', n: 'Konvoi der Dunari', lv: 7, pw: 4, w: ['splitter', 9], race: 'dunari', d: 'Beschützt die Handelsschiffe der Dunari.' },

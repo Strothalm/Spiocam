@@ -1,28 +1,48 @@
 'use strict';
 /* Militaer: Wachen, Leibwache, Soeldner, Spione, Gefangene, Belagerungen und die Regie der Angriffe.
-   G.ml = { s Stufe -1..11, log: [{ id, t, k Art, p Werte, o Ort }], nt naechstes Ereignis, nb fruehester Grossangriff, lw Leibwachen, so: [{ id, n, bis }] Soeldner, sn Spione,
+   G.ml = { s hoechstes Zeitalter der Technik, t: { Technik: 1 }, log: [{ id, t, k Art, p Werte, o Ort }], nt naechstes Ereignis, nb fruehester Grossangriff, lw Leibwachen, so: [{ id, n, bis }] Soeldner, sn Spione,
             sm: [{ id, z Koenig, a Auftrag, t0, t }], sg: { Koenig: gefangene eigene Spione }, gf: [{ id, n, h, kg, t }] Gefangene, dz: { Dorf: { id, n, t0, t, zu } }, sw: { Koenig: geschwaecht bis }, gr Grossangriff, ls Luftschlag ab, wn Warnung bis }
    T.sw Stadtwache, T.bl = { id, n, t0, t, da } Belagerung. Entschieden wird nur beim Leiter, gekaempft bei dem, der vor Ort ist. Dabei sein muss niemand. */
 const Militaer = (() => {
   const era = () => Math.max(0, G.age), ml = () => G.ml, rnd = n => Math.random() * n | 0, eins = L => L[rnd(L.length)], stadt = id => G.towns.find(t => t.id === +id);
-  const ST = [
-    { n: 'Wachfeuer', d: 'Du kannst in jeder Stadt eine Stadtwache aufstellen. Sie dreht ihre Runden und kämpft von selbst.' },
-    { n: 'Miliz', d: 'Soldaten können Städte, Dörfer und sogar einen fremden König bewachen, mit dem du verhandelst.' },
-    { n: 'Leibwache', d: 'Eigene Leute begleiten dich überallhin und stellen sich zwischen dich und Attentäter.' },
-    { n: 'Belagerungskunst', d: 'Dein Heer kann feindliche Städte einschließen. Außerdem ziehen Söldner für dich los.' },
-    { n: 'Spione und Kerker', d: 'Spione kundschaften aus, stiften Unruhe und fangen fremde Spione. Im Kerker sitzen Gefangene.' },
-    { n: 'Geleitzüge', d: 'Transporte fahren mit Begleitung und werden halb so oft überfallen. Die ersten Luftschiffe steigen auf.' },
-    { n: 'Luftwaffe', d: 'Hubschrauber und Flugabwehr. Luftangriffe treffen deine Städte viel seltener.' },
-    { n: 'Kampfjets', d: 'Luftschläge: Alle paar Minuten triffst du Belagerer, Räuber oder ein Heer schon aus der Ferne.' },
-    { n: 'Drohnenwächter', d: 'Stadtwachen und Leibwachen kämpfen um die Hälfte stärker.' },
-    { n: 'Schutzkuppel', d: 'Alle Städte halten ein Viertel mehr aus, und es sterben weniger Bürger.' },
-    { n: 'Plasmageschütze', d: 'Dein ganzes Heer kämpft noch einmal 10 % stärker.' },
-    { n: 'Sternengarde', d: 'Zwei Leibwachen mehr und 10 % mehr Stärke. Kein König legt sich gern mit dir an.' },
+  /* Militaertechnik, geordnet nach Zeitalter und Aufgabe. f: 0 Heer, 1 Schutz, 2 Spione. alt = Stufe der frueheren Leiter, aus der sie in alten Spielstaenden wird. */
+  const BER = ['Heer', 'Schutz', 'Spione'], ZT = [
+    { id: 'miliz', e: 2, f: 0, alt: 1, n: 'Miliz', d: 'Soldaten können Städte, Dörfer und sogar einen fremden König bewachen, mit dem du verhandelst.' },
+    { id: 'wache', e: 2, f: 1, alt: 0, n: 'Wachfeuer', d: 'Du kannst in jeder Stadt eine Stadtwache aufstellen. Sie dreht ihre Runden und kämpft von selbst.' },
+    { id: 'spaeher', e: 2, f: 2, n: 'Späher', d: 'Fremde Spione in deinen Städten fallen auf: Über ihnen erscheint ein Auge, und ein Pfeil zeigt dir den Weg.' },
+    { id: 'reihe', e: 3, f: 0, n: 'Schlachtreihe', d: 'Schild an Schild: Dein Heer kämpft 5 % stärker.', kr: .05 },
+    { id: 'belag', e: 3, f: 0, alt: 3, n: 'Belagerungskunst', d: 'Dein Heer kann feindliche Städte einschließen, bis sie aufgeben.' },
+    { id: 'leib', e: 3, f: 1, alt: 2, n: 'Leibwache', d: 'Eigene Leute begleiten dich überallhin und stellen sich zwischen dich und Attentäter.' },
+    { id: 'spion', e: 3, f: 2, alt: 4, n: 'Eigene Spione', d: 'Deine Spione kundschaften fremde Städte aus und stiften dort Unruhe. Wer gerade frei ist, sucht zu Hause nach fremden Spionen.' },
+    { id: 'sold', e: 4, f: 0, alt: 3, n: 'Söldner', d: 'Zwei Söldner ziehen für zwölf Minuten mit dir los.' },
+    { id: 'geleit', e: 4, f: 0, alt: 5, n: 'Geleitzüge', d: 'Frachten werden halb so oft überfallen, und Begleitsoldaten kämpfen doppelt so stark.' },
+    { id: 'burg', e: 4, f: 1, n: 'Burgen und Zinnen', d: 'Alle Städte halten 10 % mehr aus.' },
+    { id: 'verhoer', e: 4, f: 2, alt: 4, n: 'Gefangene nehmen', d: 'Gefasste Angreifer und Spione kommen in den Kerker. Dort kannst du sie befragen oder austauschen.' },
+    { id: 'kanone', e: 5, f: 0, n: 'Kanonen', d: 'Dein Heer kämpft 5 % stärker.', kr: .05 },
+    { id: 'schiff', e: 5, f: 0, alt: 5, n: 'Luftschiffe', d: 'Du kannst Flieger ausbilden. Die ersten Luftschiffe steigen auf.' },
+    { id: 'polizei', e: 5, f: 1, n: 'Polizei', d: 'Jede Stadt bekommt Platz für zwei Stadtwachen mehr.' },
+    { id: 'dienst', e: 5, f: 2, n: 'Geheimdienst', d: 'Ein Spion mehr, und deine Leute werden seltener erwischt.' },
+    { id: 'jet', e: 6, f: 0, alt: 7, n: 'Kampfjets', d: 'Luftschläge: Alle paar Minuten triffst du Belagerer, Räuber oder ein Heer schon aus der Ferne.' },
+    { id: 'abwehr', e: 6, f: 1, alt: 6, n: 'Flugabwehr', d: 'Luftangriffe treffen deine Städte viel seltener.' },
+    { id: 'abhoer', e: 6, f: 2, n: 'Abhörtechnik', d: 'Du hörst früher von Angriffen, und fremde Spione brauchen länger für ihre Arbeit.' },
+    { id: 'rakete', e: 7, f: 0, n: 'Lenkraketen', d: 'Luftschläge sind doppelt so schnell wieder bereit.' },
+    { id: 'drohne', e: 7, f: 1, alt: 8, n: 'Drohnenwächter', d: 'Stadtwachen und Leibwachen kämpfen um die Hälfte stärker.' },
+    { id: 'sat', e: 7, f: 2, n: 'Spähsatelliten', d: 'Deine Spione sind doppelt so schnell zurück.' },
+    { id: 'kuppel', e: 8, f: 1, alt: 9, n: 'Schutzkuppel', d: 'Alle Städte halten ein Viertel mehr aus, und es sterben weniger Bürger.' },
+    { id: 'wachki', e: 8, f: 2, n: 'Wachsame KI', d: 'Fremde Spione werden fast immer von selbst gefasst.' },
+    { id: 'exo', e: 9, f: 0, n: 'Kraftanzüge', d: 'Dein Heer kämpft 10 % stärker.', kr: .1 },
+    { id: 'plasma', e: 10, f: 0, alt: 10, n: 'Plasmageschütze', d: 'Dein ganzes Heer kämpft noch einmal 10 % stärker.', kr: .1 },
+    { id: 'tarn', e: 10, f: 2, n: 'Tarnfelder', d: 'Deine Spione werden nie mehr erwischt.' },
+    { id: 'garde', e: 11, f: 1, alt: 11, n: 'Sternengarde', d: 'Zwei Leibwachen mehr und 10 % mehr Stärke. Kein König legt sich gern mit dir an.', kr: .1 },
   ];
-  const hat = s => !!(G && G.ml && G.ml.s >= s), bonus = () => G && G.ml ? .04 * (G.ml.s + 1) + (hat(10) ? .1 : 0) + (hat(11) ? .1 : 0) : 0, stPreis = s => ({ wissen: amount('wissen', 5 * timeFactor(s), s), ...matCost(s, 1.3, 'ml' + s, 4) }), stGeht = () => unruhig() && ml().s < 11 && ml().s + 1 <= era();
-  function forsche() { const s = ml().s + 1; if (!stGeht()) return; if (!pay(disc(stPreis(s)))) return UI.toast('Dafür fehlt noch Material.'); ml().s = s; snd('level'); burst(P.x, P.y - 10, '#ffd45c', 30); UI.toast(tr('Militär: {N}').replace('{N}', tr(ST[s].n)), 'star'); recalc(); save(); }
+  const ztV = id => ZT.find(t => t.id === id), hat = id => !!(G && G.ml && G.ml.t && G.ml.t[id]), zahl = () => G.ml && G.ml.t ? Object.keys(G.ml.t).length : 0;
+  // G.ml.s = hoechstes Zeitalter, aus dem es schon Militaertechnik gibt
+  const bonus = () => G && G.ml ? (best('waffen') ? .02 + best('waffen') * .001 : 0) + .02 * (G.ml.s + 1) + .02 * zahl() + ZT.reduce((n, t) => n + (t.kr && hat(t.id) ? t.kr : 0), 0) : 0, ztPreis = id => { const t = ztV(id); return { wissen: amount('wissen', 2.4 * timeFactor(t.e), t.e), ...matCost(t.e, .6, 'ml' + id, 3) }; }, ztOffen = (e = era()) => ZT.filter(t => t.e <= e && !hat(t.id)), ztGeht = () => unruhig() && ztOffen().some(t => can(disc(ztPreis(t.id))));
+  function forsche(id) { const t = ztV(id); if (!t || hat(id) || !unruhig() || t.e > era()) return; if (!pay(disc(ztPreis(id)))) return UI.toast('Dafür fehlt noch Material.'); ml().t[id] = 1; ml().s = Math.max(ml().s, t.e); snd('level'); burst(P.x, P.y - 10, '#ffd45c', 30); UI.toast(tr('Militär: {N}').replace('{N}', tr(t.n)), 'star'); recalc(); save(); }
+  // Alte Spielstaende: aus der Leiter werden alle Techniken, die bis dahin moeglich waren
+  function wandle() { const m = G.ml; if (m.t) return; m.t = {}; if (m.s >= 0) for (const t of ZT) if (t.alt != null ? t.alt <= m.s : t.e <= m.s) m.t[t.id] = 1; }
   function init() {
-    const neu = !G.ml; G.ml = Object.assign({ s: -1, log: [], nt: 0, nb: 0, lw: 0, so: [], sn: 0, sm: [], sg: {}, gf: [], dz: {}, sw: {}, gr: null, ls: 0, wn: 0 }, G.ml); if (neu && (G.time > 5 || G.age > 0)) G.hart = 1; if (G.ml.gr && !G.hr.an) G.ml.gr = null;
+    const neu = !G.ml; G.ml = Object.assign({ s: -1, log: [], nt: 0, nb: 0, lw: 0, so: [], sn: 0, sm: [], sg: {}, gf: [], dz: {}, sw: {}, gr: null, ls: 0, wn: 0, fs: [], fn: 0 }, G.ml); wandle(); if (neu && (G.time > 5 || G.age > 0)) G.hart = 1; if (G.ml.gr && !G.hr.an) G.ml.gr = null;
     gesehen = new Set(G.ml.log.map(e => e.id)); L_ = []; uhr = 0; anfang = performance.now(); if (melder) melder.innerHTML = ''; rot(false);
   }
 
@@ -31,10 +51,11 @@ const Militaer = (() => {
   const TX = {
     marsch: ['Angriff!', '{K} marschiert auf {S} zu. Etwa {N} Bewaffnete.', 2], luft: ['Luftangriff!', '{K} schickt {N} Flieger gegen {S}.', 2], belag: ['Belagerung!', '{K} schließt {S} ein. Nichts kommt mehr hinein, nichts heraus.', 2], sturm: ['Sturmangriff!', 'Die Belagerer von {S} greifen jetzt an.', 2],
     frei: ['Belagerung gebrochen', '{S} ist wieder frei, und die Wagen rollen.', 0], hunger: ['Hunger!', 'In {S} ist nichts mehr zu essen. Bring Nahrung hin oder brich den Ring.', 1],
-    wagen: ['Transport überfallen!', 'Räuber halten den Transport aus {S} auf.', 2], waggut: ['Transport gerettet', 'Die Ladung aus {S} ist wieder unterwegs.', 0], wagweg: ['Ladung verloren', 'Der Transport aus {S} wurde ausgeraubt.', 1],
+    wagen: ['Transport überfallen!', 'Räuber halten den Transport aus {S} auf.', 2], wagab: ['Überfall abgewehrt', 'Räuber wollten den Transport aus {S} aufhalten. {N} Soldaten waren schneller.', 0], waggut: ['Transport gerettet', 'Die Ladung aus {S} ist wieder unterwegs.', 0], wagweg: ['Ladung verloren', 'Der Transport aus {S} wurde ausgeraubt.', 1],
     dorf: ['Dorf in Not!', '{K} greift das Dorf {S} an, das mit dir arbeitet.', 2], dorfgut: ['Dorf gerettet', '{S} ist sicher und vertraut dir mehr denn je.', 0], dorfweg: ['Dorf geplündert', '{S} liefert erst einmal nichts mehr.', 1],
     mord: ['Attentat!', 'Bewaffnete sind hinter {P} her!', 2], mordgut: ['Attentat vereitelt', 'Die Angreifer sind besiegt.', 0],
-    spion: ['Spion gefasst', 'Er kam von: {K}. Der Kerker hat einen neuen Gast.', 0], spionlauf: ['Spion verjagt', 'Er kam von: {K}. Ohne Kerker mussten wir ihn laufen lassen.', 0], spionweg: ['Geheimnisse gestohlen', 'Ein Spion hat {N} Wissen mitgenommen. Auftraggeber: {K}.', 1], sabo: ['Sabotage!', 'Jemand hat in {S} ein Gebäude beschädigt: {B}.', 1],
+    spion: ['Spion gefasst', 'Er kam von: {K}. Der Kerker hat einen neuen Gast.', 0], spionlauf: ['Spion verjagt', 'Er kam von: {K}. Ohne Kerker mussten wir ihn laufen lassen.', 0], spionweg: ['Geheimnisse gestohlen', 'Ein Spion hat {N} Wissen mitgenommen. Auftraggeber: {K}.', 1], fremd: ['Ein Fremder stellt Fragen', 'In {S} fragt jemand nach Mauern und Vorräten und schreibt alles auf. Sieh dich um!', 1], fremd2: ['Deine Späher melden einen Spion', 'Er schleicht gerade durch {S}. Folge dem Pfeil und stell ihn zur Rede.', 1], spfalsch: ['Falsche Fährte', 'Der Spion bringt falsche Pläne nach Hause. Abnehmer: {K}.', 0], spnett: ['Aus einem Spion wird ein Gast', 'Er geht satt nach Hause und erzählt dort Gutes. Heimat: {K}.', 0],
+    sabo: ['Sabotage!', 'Jemand hat in {S} ein Gebäude beschädigt: {B}.', 1],
     bunker: ['Angriff auf den Bunker!', 'Jemand öffnet das Sternentor von außen.', 2], bunkgut: ['Bunker gehalten', 'Niemand ist durch das Tor gekommen.', 0], bunkweg: ['Bunker überrannt', 'Die Angreifer sind mit Vorräten entkommen.', 1],
     raub: ['Räuber!', 'Ein Überfall auf {S} beginnt.', 2], raubab: ['Überfall abgewehrt', '{S} hat die Räuber allein vertrieben.', 0], raubweg: ['Überfall', 'Räuber haben {S} geplündert.', 1],
     sieg: ['Abgewehrt!', '{S} hat standgehalten. {K} zieht ab.', 0], verl: ['Geplündert', '{K} hat {S} verwüstet.', 1], bes: ['Stadt verloren', '{K} hat {S} besetzt. Du kannst die Stadt jederzeit befreien.', 1],
@@ -47,7 +68,7 @@ const Militaer = (() => {
   const wort = (e, i) => { let s = tr(TX[e.k][i]); for (const q in e.p) s = s.replace('{' + q + '}', q === 'K' || q === 'B' ? tr(e.p[q]) : q === 'L' ? String(e.p[q]).split('|').map(tr).join(', ') : e.p[q]); return s; };
   function zeige(e) {
     const [, , s] = TX[e.k], { btn, esc, root } = UI.kit; if (!melder) { melder = document.createElement('div'); melder.id = 'melder'; melder.setAttribute('role', 'status'); root.append(melder); }
-    const d = document.createElement('div'), o = e.o; d.className = 'mld m' + s; d.innerHTML = `<b>${esc(wort(e, 0))}</b><span>${esc(wort(e, 1))}</span><div class="row">${o && s > 1 && hinGeht(o) ? btn('mlhin', o, 'Hin!', { c: 'go' }) : ''}${s > 1 && o && /^[wdb]/.test(o) ? btn('mlschick', o, 'Heer schicken', { dis: !Krieg.bereit().length }) : ''}${s > 1 && o && geschaetzt(o) ? btn('mlschlag', o, 'Luftschlag') : ''}${btn('mlzu', '', 'Schließen')}</div>`; for (const x of melder.children) x.classList.add('klein'); melder.prepend(d); while (melder.children.length > 3) melder.lastChild.remove(); setTimeout(() => d.remove(), s > 1 ? 24e3 : 12e3);
+    const d = document.createElement('div'), o = e.o; d.className = 'mld m' + s; d.innerHTML = `<b>${esc(wort(e, 0))}</b><span>${esc(wort(e, 1))}</span><div class="row">${o && (s > 1 || e.k === 'fremd' || e.k === 'fremd2') && hinGeht(o) ? btn('mlhin', o, 'Hin!', { c: 'go' }) : ''}${s > 1 && o && /^[wdb]/.test(o) ? btn('mlschick', o, 'Heer schicken', { dis: !Krieg.bereit().length }) : ''}${s > 1 && o && geschaetzt(o) ? btn('mlschlag', o, 'Luftschlag') : ''}${btn('mlzu', '', 'Schließen')}</div>`; for (const x of melder.children) x.classList.add('klein'); melder.prepend(d); while (melder.children.length > 3) melder.lastChild.remove(); setTimeout(() => d.remove(), s > 1 ? 24e3 : 12e3);
     if (s > 2) laut(1); else if (s > 1) snd(era() > 4 ? 'alarm' : 'horn'); else snd(s ? 'dumpf' : 'good'); if (s > 2) ruf(tr('GROSSANGRIFF')); if (document.hidden) document.title = '⚠ ' + wort(e, 0) + ' · Demiurge';
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = titel; });
@@ -61,9 +82,9 @@ const Militaer = (() => {
   const nahT = (T, r = 46, q = P, m = M.id) => !!T && m === T.m && M.home && Math.hypot(q.x / 16 - T.x, q.y / 16 - T.y) < r;
 
   /* ---------- Wachen, Leibwache, Soeldner ---------- */
-  const swMax = T => hat(0) ? 2 + (ml().s >> 1) + (T.z === 'militaer' ? 4 : 0) + (Politik.eff('wache') || 0) : 0, lwMax = () => hat(2) ? 1 + Math.floor((ml().s - 2) / 3) + (hat(11) ? 2 : 0) : 0, soMax = () => hat(3) ? 2 : 0;
+  const swMax = T => hat('wache') ? 2 + (ml().s >> 1) + (hat('polizei') ? 2 : 0) + (T.z === 'militaer' ? 4 : 0) + (Politik.eff('wache') || 0) : 0, lwMax = () => hat('leib') ? 1 + Math.floor((ml().s - 2) / 3) + (hat('garde') ? 2 : 0) : 0, soMax = () => hat('sold') ? 2 : 0;
   const swPreis = () => { const c = matCost(era(), .1, 'sw' + era(), 2); c.nahrung = (c.nahrung || 0) + amount('nahrung', .4, era()); return disc(c); }, lwPreis = () => { const c = matCost(era(), .35, 'lw' + era(), 3); c.nahrung = (c.nahrung || 0) + amount('nahrung', 1, era()); return disc(c); }, soPreis = () => { const c = matCost(era(), .55, 'so' + era(), 3); c.nahrung = (c.nahrung || 0) + amount('nahrung', 2, era()); return disc(c); };
-  const swKr = () => 1.1 * (hat(8) ? 1.5 : 1) * (1 + bonus()), wacheWert = T => (T.sw || 0) * swKr() + (T.z === 'militaer' ? 2 : 0) + Math.min(10, postenLeute('t' + T.id) * 1.2);
+  const swKr = () => 1.1 * (hat('drohne') ? 1.5 : 1) * (1 + bonus()), wacheWert = T => (T.sw || 0) * swKr() + (T.z === 'militaer' ? 2 : 0) + Math.min(10, postenLeute('t' + T.id) * 1.2);
   function wache(T, d) { if (d > 0) { if ((T.sw || 0) >= swMax(T)) return; if (!pay(swPreis())) return UI.toast('Dafür fehlt noch Material.'); T.sw = (T.sw || 0) + 1; snd('craft'); } else if (T.sw) T.sw--; uhrA = 0; save(); }
   function leib(d) { if (d > 0) { if (ml().lw >= lwMax()) return; if (!pay(lwPreis())) return UI.toast('Dafür fehlt noch Material.'); ml().lw++; snd('craft'); } else if (ml().lw) ml().lw--; uhrA = 0; save(); }
   const soeldner = () => (ml() ? ml().so : []).filter(s => s.bis > G.time && s.n > 0).map(s => '$' + s.id), sold = i => (ml() ? ml().so : []).find(s => '$' + s.id === i && s.bis > G.time), soldLeute = i => (sold(i) || { n: 0 }).n, soldKraft = i => soldLeute(i) * 1.5 * Math.pow(1.5, era()) * (1 + bonus() * .5);
@@ -92,8 +113,17 @@ const Militaer = (() => {
   function belagere(id, T) { T.bl = { id, n: Math.max(5, Math.round(Krieg.leute(id) * (.6 + Math.random() * .3) * wachs() * schwach(id))), t0: Math.round(G.time), t: Math.round(G.time + 480 + Math.random() * 240) }; Politik.erklaert(id); Versorg.vorrat(T); melde('belag', { K: kName(id), S: T.n }, 'b' + T.id); recalc(); save(); }
   function entsatz(T) { if (!T || !T.bl) return; const id = T.bl.id; delete T.bl; if (Koenig.info(id)) Politik.besiegt(id); gain('wissen', amount('wissen', 4, era()), true); melde('frei', { S: T.n }); fang(id); recalc(); save(); }
   function ueberfallWagen(w, id = 0) { const T = stadt(w.c); if (!T) return; w.ue = { t0: Math.round(G.time), t: Math.round(G.time + 110), n: 3 + Math.round(era() * .45 + Math.random() * 2), id, f: Versorg.teil(w) }; melde('wagen', { S: T.n }, 'w' + w.id); save(); }
+  /* Begleitschutz: G.ml.gz Soldaten je Fracht. Wer mitfaehrt, hat c.zg = 'w' + Nummer des Wagens; w.gl = wie viele losgezogen sind */
+  const GZ = 5, begleiter = w => G.cit.filter(c => c.zg === 'w' + w.id), begKraft = w => Krieg.kraft(begleiter(w)) * (hat('geleit') ? 2 : 1);
+  function geleit(w) { const n = hat('miliz') ? Math.min(GZ, ml().gz || 0) : 0; if (!n) return; const W = Krieg.bereit().sort((a, b) => (a.tr === 'gross') - (b.tr === 'gross') || a.id - b.id).slice(0, n); for (const c of W) c.zg = 'w' + w.id; if (W.length) w.gl = W.length; }
+  const setzGz = d => { ml().gz = Math.max(0, Math.min(GZ, (ml().gz || 0) + d)); snd('click'); save(); };
+  const heimkehr = () => { let W = null; for (const c of G.cit) if (typeof c.zg === 'string' && c.zg[0] === 'w') { W = W || new Set(Versorg.wagen().map(w => 'w' + w.id)); if (!W.has(c.zg)) delete c.zg; } };
+  function gefecht(w, id) {   // true: die Begleiter haben den Ueberfall gleich abgewehrt
+    const L = begleiter(w), T = stadt(w.c); if (!L.length || !T) return false; const n = 3 + Math.round(era() * .45); const k = begKraft(w); if (Math.random() > Math.min(.95, k / (k + trKraft(n, id) * .55))) return false;
+    for (const c of L) { c.xp += 25; if (Math.random() < .12) c.vw = Math.round(G.time + 160); } G.st.gelt = (G.st.gelt || 0) + 1; melde('wagab', { S: T.n, N: L.length }); if (Math.random() < .4) fang(id); save(); return true;
+  }
   function wagenFrei(w) { if (!w || !w.ue) return; const T = stadt(w.c) || G.towns[0], d = Versorg.dauer(T), f = w.ue.f; delete w.ue; w.t0 = Math.round(G.time - d * f); w.t = Math.round(w.t0 + d); melde('waggut', { S: T.n }); save(); }
-  function wagenWeg(w) { const T = stadt(w.c) || G.towns[0]; G.vs.w = G.vs.w.filter(x => x !== w); melde('wagweg', { S: T.n }); if (Math.random() < .35) Not.opfer(T, 'wagen'); save(); }
+  function wagenWeg(w) { const T = stadt(w.c) || G.towns[0]; for (const c of begleiter(w)) { delete c.zg; if (Math.random() < .6) c.vw = Math.round(G.time + 240); } G.vs.w = G.vs.w.filter(x => x !== w); melde('wagweg', { S: T.n }); if (Math.random() < .35) Not.opfer(T, 'wagen'); save(); }
   function dorfNot(i, id = 0) { ml().dz[i] = { id, n: 4 + Math.round(era() * .5 + Math.random() * 2), t0: Math.round(G.time), t: Math.round(G.time + 130) }; melde('dorf', { K: kName(id), S: Dorf.info(i).n }, 'd' + i); save(); }
   function dorfGut(i) { if (!ml().dz[i] || ml().dz[i].zu) return; delete ml().dz[i]; Dorf.plus(i, 8); melde('dorfgut', { S: Dorf.info(i).n }); save(); }
   function dorfWeg(i) { const q = ml().dz[i]; q.zu = Math.round(G.time + 420); Dorf.plus(i, -14); melde('dorfweg', { S: Dorf.info(i).n }); save(); }
@@ -101,10 +131,6 @@ const Militaer = (() => {
   // Jemand hat es auf dich abgesehen
   function attentat() { if (!M || !M.home || scene || UI.talking() || Krieg.schlacht()) return false; const n = 2 + Math.floor(era() / 4), id = '!mo' + Netz.id() + '_' + Math.round(G.time); let k = 0; for (let z = 0; z < 160 && k < n; z++) { const a = Math.random() * 6.283, d = 120 + Math.random() * 50, x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d; if (solid(x >> 4, y >> 4)) continue; mob(Arten.raub(k + 1), x, y, Math.min(era(), G.gear.weapon), id, 1); k++; } if (k) { melde('mord', { P: G.name }); if (!UI.modal()) alarm('ATTENTAT'); } return !!k; }
   function mord() { if (Netz.an) { const L = [...Netz.leute.values()].filter(q => q.id !== Netz.id() && q.x != null); if (L.length && Math.random() < L.length / (L.length + 1)) return Netz.ev({ a: 'mlmord' }, { an: eins(L).id }); } if (!attentat()) ml().nt = Math.round(G.time + 60); }
-  function fremderSpion(id) {
-    const T = eins(G.towns.filter(t => !t.bes)), p = .22 + .16 * Math.max(0, ml().sn - ml().sm.length) + Politik.eff('spion') + (hat(4) ? .1 : 0); if (Math.random() < p) { if (gfPlatz() > ml().gf.length) { fang(id, 1); return melde('spion', { K: kName(id) }); } return melde('spionlauf', { K: kName(id) }); }
-    const L = G.b.filter(b => (b.c || 0) === T.id && !b.kap && !['zentrum', 'bunker', 'tor', 'galaxis', 'dyson'].includes(b.t)); if (Math.random() < .5 && L.length > 3) { const b = eins(L); b.kap = 1; recalc(); rebuild(); return melde('sabo', { S: T.n, B: buildName(b.t, b.l) }, 't' + T.id); } const n = Math.round(have('wissen') * .06); G.res.wissen = have('wissen') - n; melde('spionweg', { K: kName(id), N: fmt(n) });
-  }
   function dritter(id) { const S = Koenig.info(id).n, p = postenKraft('k' + id); if (p > 0 && p > trKraft(5 + era() * .5, null) * (.4 + Math.random() * .6)) { const v = G.pol.v[id] || (G.pol.v[id] = { rp: 0 }); v.rp = Math.min(100, (v.rp || 0) + 20); delete G.pol.w[id]; const k = Koenig.nimm(id); if (k) k.r = Math.min(100, (k.r || 0) + 10); melde('drittgut', { S }); } else { const v = G.pol.v[id]; if (v) v.rp = Math.max(0, (v.rp || 0) - 12); melde('drittweg', { S }); } Politik.neuRechnen(); }
 
   /* ---------- Grossangriff: mehrere Reiche, drei Wellen ---------- */
@@ -126,16 +152,17 @@ const Militaer = (() => {
   function regie() {
     const m = ml(), h = G.hr, t = G.time; if (!m.nt) { m.nt = Math.round(t + 260 + Math.random() * 240); m.nb = Math.round(t + 1500); return; } if (t < m.nt) return; m.nt = Math.round(t + Math.max(90, Math.min(1700, -Math.log(1 - Math.random()) * (600 - era() * 18)))); if (!Opt.get('raids') || !unruhig() || D.god || G.cit.length < 8 || scene || h.an || m.gr) return;
     const K = boese(), L = [], add = (w, f) => { if (w > 0) L.push([w, f]); }, k = K.length ? eins(K) : 0, Z = k ? ziele(k, x => !x.bl) : [], e = era(), W = Versorg.wagen().filter(w => !w.ue && w.t - t > 15), D_ = Dorf.mitarbeiter().filter(i => !m.dz[i]), freund = gegner().filter(i => posten('k' + i).length || (G.pol.v[i] || {}).frieden);
-    if (k && e > 1 && Z.length) { add(3, () => marsch(k, Z[rnd(Math.min(3, Z.length))])); const B = Z.filter(x => x.id || e > 3); if (B.length && G.towns.filter(x => x.bl).length < 2) add(1.7, () => belagere(k, eins(B))); if (e > 4) add(2, () => marsch(k, eins(Z), { lu: 1 })); if (e > 2 && t > m.nb && G.cit.length >= 18) add(.8, gross); }
-    if (W.length) add(2.6 * (hat(5) ? .5 : 1) * (1 - Math.min(.6, Politik.eff('ueber'))), () => ueberfallWagen(eins(W), k)); if (D_.length) add(1.7, () => dorfNot(eins(D_), Math.random() < .5 ? k : 0)); if (k && e > 0) add(1, mord); if (k && e > 2) add(1.3, () => fremderSpion(k)); if (freund.length && e > 1) add(1, () => dritter(eins(freund))); if (Gate.bunkerZiel()) add(1.3, Gate.bunkerAngriff);
+    if (k && e > 1 && Z.length) { add(3, () => marsch(k, Z[rnd(Math.min(3, Z.length))])); const B = Z.filter(x => x.id || e > 3); if (B.length && G.towns.filter(x => x.bl).length < 2) add(1.7, () => belagere(k, eins(B))); if (e > 4) add(hat('abwehr') ? .7 : 2, () => marsch(k, eins(Z), { lu: 1 })); if (e > 2 && t > m.nb && G.cit.length >= 18) add(.8, gross); }
+    if (W.length) add(2.6 * (hat('geleit') ? .5 : 1) * (1 - Math.min(.6, Politik.eff('ueber'))), () => { const w = eins(W.filter(w => !begleiter(w).length).concat(W)); if (!gefecht(w, k)) ueberfallWagen(w, k); }); if (D_.length) add(1.7, () => dorfNot(eins(D_), Math.random() < .5 ? k : 0)); if (k && e > 0) add(1, mord); if (k) add(2, () => Agenten.schick(k)); { const D2 = Agenten.doerfer(); if (D2.length) add(k ? .8 : 1.6, () => Agenten.schick(0, eins(D2))); } if (freund.length && e > 1) add(1, () => dritter(eins(freund))); if (Gate.bunkerZiel()) add(1.3, Gate.bunkerAngriff);
     let s = Math.random() * L.reduce((n, q) => n + q[0], 0); for (const [w, f] of L) if ((s -= w) <= 0) { f(); break; }
   }
 
   /* ---------- Jede Sekunde beim Leiter ---------- */
   let uhr = 0, L_ = [], uhrA = 0; const daIst = q => q.da && G.time - q.da < 6;
   function leite(s) {
-    const t = G.time, m = ml(); regie(); m.so.some(q => q.bis < t || q.n <= 0) && (m.so = m.so.filter(q => q.bis > t && q.n > 0));
+    const t = G.time, m = ml(); regie(); Agenten.leite(); m.so.some(q => q.bis < t || q.n <= 0) && (m.so = m.so.filter(q => q.bis > t && q.n > 0));
     for (const T of G.towns) if (T.bl) { const b = T.bl; if (!Koenig.info(b.id) || (Koenig.hol(b.id) || {}).st > 0) { entsatz(T); continue; } if (daIst(b)) continue; if (postenKraft('t' + T.id) + (T.sw || 0) * Math.pow(1.5, era()) > trKraft(b.n, b.id) * .5 * Math.random() * 60 / s) { if (--b.n <= 0) { entsatz(T); continue; } } if (t >= b.t && !G.hr.an && !m.gr) { const n = Math.max(4, b.n); delete T.bl; melde('sturm', { S: T.n }, 't' + T.id); marsch(b.id, T, { n, still: 1, t: 30 }); recalc(); } }
+    heimkehr(); for (const w of [...Versorg.wagen()]) if (w.ue && !daIst(w.ue) && begKraft(w) > trKraft(w.ue.n, w.ue.id) * .5 * Math.random() * 60 / s && --w.ue.n <= 0) wagenFrei(w);
     for (const w of [...Versorg.wagen()]) if (w.ue && t >= w.ue.t && !daIst(w.ue) && !unterwegs('wg', w.id)) wagenWeg(w);
     for (const i in m.dz) { const q = m.dz[i]; if (q.zu) { if (q.zu < t) delete m.dz[i]; continue; } if (t < q.t || daIst(q) || unterwegs('dorf', i)) continue; const w = postenKraft('d' + i) + Krieg.dorfLeute(i) * Math.pow(1.5, Math.min(era(), Dorf.st(i).t * 2)) * .7; if (w * (.7 + Math.random() * .6) > trKraft(q.n, q.id)) dorfGut(i); else dorfWeg(i); }
     for (const q of [...G.hr.zug]) if (q.st === 'bel') belTakt(q, s); else if (q.st === 'da' && (!zielOrt(q.z) || q.z.id[0] === 'k' && (Koenig.hol(q.z.id.slice(1)) || {}).st > 0)) Krieg.zurueck(q, ''); for (const q of [...m.sm]) if (t >= q.t) spionZurueck(q); for (const i in m.sw) if (m.sw[i] < t) delete m.sw[i];
@@ -150,21 +177,21 @@ const Militaer = (() => {
   function gewonnen(z) { if (z.k === 'bel') entsatz(stadt(z.id)); else if (z.k === 'wg') wagenFrei(Versorg.wagen().find(w => w.id === +z.id)); else if (z.k === 'dorf') dorfGut(z.id); }
 
   /* ---------- Luftschlag ---------- */
-  const schlagPreis = () => disc(matCost(era(), .45, 'ls' + era(), 2)), geschaetzt = o => hat(7) && ml().ls <= G.time && /^[wdbt]/.test(o) && !!opferZiel(o), opferZiel = o => { const i = o.slice(1); if (o[0] === 'w') return (Versorg.wagen().find(w => w.id === +i) || {}).ue; if (o[0] === 'd') return ml().dz[i] && !ml().dz[i].zu ? ml().dz[i] : null; const T = stadt(i); return T && T.bl || (G.hr.an && G.hr.an.T === +i && !G.hr.an.da ? G.hr.an : null); };
-  function schlag(o) { const q = opferZiel(o); if (!hat(7) || !q) return UI.toast('Dort ist schon alles vorbei.'); if (ml().ls > G.time) return UI.toast(tr('Die Flieger tanken noch: {N} Sek.').replace('{N}', Math.ceil(ml().ls - G.time))); if (!pay(schlagPreis())) return UI.toast('Dafür fehlt noch Material.'); ml().ls = Math.round(G.time + 240); q.n -= Math.max(3, Math.round(q.n * .4)); snd('boom'); const m = '!' + { w: 'wg', d: 'df', b: 'bl', t: 'bl' }[o[0]] + o.slice(1); for (const x of M.mobs.filter(x => x.camp === m && !x.ow).slice(0, 5)) { burst(x.x, x.y, '#ff9a3c', 26); Gate.damage(x, x.max); } if (q.n <= 0) { if (o[0] === 'w') wagenFrei(Versorg.wagen().find(w => w.id === +o.slice(1))); else if (o[0] === 'd') dorfGut(o.slice(1)); else { const T = stadt(o.slice(1)); if (T && T.bl) entsatz(T); else if (G.hr.an) { const a = G.hr.an; G.hr.an = null; nachAngriff(a, true, T); } } } UI.toast('Der Luftschlag hat getroffen!', 'rocket'); save(); }
+  const schlagPreis = () => disc(matCost(era(), .45, 'ls' + era(), 2)), geschaetzt = o => hat('jet') && ml().ls <= G.time && /^[wdbt]/.test(o) && !!opferZiel(o), opferZiel = o => { const i = o.slice(1); if (o[0] === 'w') return (Versorg.wagen().find(w => w.id === +i) || {}).ue; if (o[0] === 'd') return ml().dz[i] && !ml().dz[i].zu ? ml().dz[i] : null; const T = stadt(i); return T && T.bl || (G.hr.an && G.hr.an.T === +i && !G.hr.an.da ? G.hr.an : null); };
+  function schlag(o) { const q = opferZiel(o); if (!hat('jet') || !q) return UI.toast('Dort ist schon alles vorbei.'); if (ml().ls > G.time) return UI.toast(tr('Die Flieger tanken noch: {N} Sek.').replace('{N}', Math.ceil(ml().ls - G.time))); if (!pay(schlagPreis())) return UI.toast('Dafür fehlt noch Material.'); ml().ls = Math.round(G.time + (hat('rakete') ? 120 : 240)); q.n -= Math.max(3, Math.round(q.n * .4)); snd('boom'); const m = '!' + { w: 'wg', d: 'df', b: 'bl', t: 'bl' }[o[0]] + o.slice(1); for (const x of M.mobs.filter(x => x.camp === m && !x.ow).slice(0, 5)) { burst(x.x, x.y, '#ff9a3c', 26); Gate.damage(x, x.max); } if (q.n <= 0) { if (o[0] === 'w') wagenFrei(Versorg.wagen().find(w => w.id === +o.slice(1))); else if (o[0] === 'd') dorfGut(o.slice(1)); else { const T = stadt(o.slice(1)); if (T && T.bl) entsatz(T); else if (G.hr.an) { const a = G.hr.an; G.hr.an = null; nachAngriff(a, true, T); } } } UI.toast('Der Luftschlag hat getroffen!', 'rocket'); save(); }
 
   /* ---------- Spione und Kerker ---------- */
   const AUF = { kund: { n: 'Auskundschaften', d: 'Findet den schwachen Punkt der Mauer. 15 Minuten lang ist die Stadt ein Viertel schwächer.', t: 80, p: .82 }, sab: { n: 'Waffen verschwinden lassen', d: 'Wie Auskundschaften, und ein geplanter Angriff von dort fällt aus.', t: 110, p: .66 }, geru: { n: 'Gerüchte streuen', d: 'Das Volk wird unruhig: +12 Rückhalt für dich.', t: 100, p: .74 } };
-  const snMax = () => hat(4) ? 1 + ((ml().s - 3) >> 1) : 0, spPreis = () => ({ ...disc(matCost(era(), .3, 'sp' + era(), 2)), wissen: amount('wissen', 2.5, era()) }), spFrei = () => Math.max(0, ml().sn - ml().sm.length);
+  const snMax = () => hat('spion') ? 1 + Math.max(0, (ml().s - 3) >> 1) + (hat('dienst') ? 1 : 0) : 0, spPreis = () => ({ ...disc(matCost(era(), .3, 'sp' + era(), 2)), wissen: amount('wissen', 2.5, era()) }), spFrei = () => Math.max(0, ml().sn - ml().sm.length);
   function spionNeu() { if (ml().sn >= snMax() || !pay(spPreis())) return; ml().sn++; snd('schwung'); save(); }
-  function spionLos(id, a) { if (!spFrei() || !AUF[a] || !Koenig.nimm(id)) return; const t = AUF[a].t * (1.2 - era() * .04); ml().sm.push({ id: G.nid++, z: id, a, t0: Math.round(G.time), t: Math.round(G.time + t) }); snd('schwung'); UI.toast('Dein Spion ist unterwegs.', 'people'); save(); }
+  function spionLos(id, a) { if (!spFrei() || !AUF[a] || !Koenig.nimm(id)) return; const t = AUF[a].t * (1.2 - era() * .04) * (hat('sat') ? .5 : 1); ml().sm.push({ id: G.nid++, z: id, a, t0: Math.round(G.time), t: Math.round(G.time + t) }); snd('schwung'); UI.toast('Dein Spion ist unterwegs.', 'people'); save(); }
   function spionZurueck(q) {
-    const m = ml(), k = Koenig.nimm(q.z), S = (Koenig.info(q.z) || {}).n; m.sm = m.sm.filter(x => x !== q); if (!k || k.st) return; const p = AUF[q.a].p - Math.max(0, Koenig.kraft(q.z) - era()) * .06 + m.s * .012;
+    const m = ml(), k = Koenig.nimm(q.z), S = (Koenig.info(q.z) || {}).n; m.sm = m.sm.filter(x => x !== q); if (!k || k.st) return; const p = AUF[q.a].p - Math.max(0, Koenig.kraft(q.z) - era()) * .06 + m.s * .012 + (hat('dienst') ? .08 : 0);
     if (Math.random() < p) { if (q.a === 'kund') { m.sw[q.z] = Math.round(G.time + 900); melde('kund', { S, N: Koenig.wachen(q.z) }); } else if (q.a === 'sab') { m.sw[q.z] = Math.round(G.time + 900); const a = G.hr.an; if (a && a.id === q.z && !a.da && !a.gr) { G.hr.an = null; } melde('sabgut', { S }); } else { k.r = Math.min(100, (k.r || 0) + 12); melde('geru', { S }); } G.st.spion = (G.st.spion || 0) + 1; }
-    else if (Math.random() < .5) { m.sn = Math.max(0, m.sn - 1); m.sg[q.z] = (m.sg[q.z] || 0) + 1; G.pol.ruf = Math.max(0, G.pol.ruf - 2); melde('spfang', { S }); } else melde('spleer', { S }); save();
+    else if (!hat('tarn') && Math.random() < (hat('dienst') ? .3 : .5)) { m.sn = Math.max(0, m.sn - 1); m.sg[q.z] = (m.sg[q.z] || 0) + 1; G.pol.ruf = Math.max(0, G.pol.ruf - 2); melde('spfang', { S }); } else melde('spleer', { S }); save();
   }
   const kerker = () => G.b.filter(b => b.t === 'kerker' && !b.kap).reduce((n, b) => Math.max(n, b.l), 0), gfPlatz = () => kerker() ? 2 + Math.ceil(kerker() / 2) : 0;
-  function fang(id, sicher) { if (!hat(4) || gfPlatz() <= ml().gf.length || !sicher && Math.random() > .45) return; ml().gf.push({ id: G.nid++, n: eins(NAMES), h: rnd(4), kg: id || 0, t: Math.round(G.time) }); }
+  function fang(id, sicher) { if (!hat('verhoer') || gfPlatz() <= ml().gf.length || !sicher && Math.random() > .45) return false; ml().gf.push({ id: G.nid++, n: eins(NAMES), h: rnd(4), kg: id || 0, t: Math.round(G.time) }); return true; }
   const gf = id => ml().gf.find(g => g.id === +id), gfWeg = g => { ml().gf = ml().gf.filter(x => x !== g); };
   const KER = {
     frag: g => { if (g.v) return; g.v = 1; const n = amount('wissen', 2.5, era()); gain('wissen', n, true); ml().wn = Math.round(G.time + 1200); UI.toast(tr('{N} erzählt bei einer Tasse Tee von allen Plänen. 20 Minuten lang hörst du früher von Angriffen.').replace('{N}', g.n), 'scroll'); },
@@ -205,7 +232,7 @@ const Militaer = (() => {
     if ((uhrA -= dt) <= 0) { uhrA = 1.4; stelle(); } if (!L_.length) return; const E = M.mobs.filter(m => m.feind && m.hp > 0 && !m.kg), st = Math.min(11, era());
     for (const u of [...L_]) {
       const T = Krieg.TR[u.tr]; u.cd -= dt; u.fl = (u.fl || 0) - dt; if (u.art === 'lw') { u.hx = u.p.x + [-20, 20, -32, 32, -12, 12][u.i]; u.hy = u.p.y + [10, 10, 2, 2, 22, 22][u.i]; } let b = null, bd = Math.max(T.r, 95); for (const m of E) { const d = Math.hypot(m.x - u.x, m.y - u.y); if (d < bd && Math.hypot(m.x - u.hx, m.y - u.hy) < 190) { bd = d; b = m; } }
-      let zx = u.hx, zy = u.hy, will = 6; if (b) { if (bd > T.r * .9) { zx = b.x; zy = b.y; will = T.r * .8; } else { zx = u.x; zy = u.y; if (u.cd <= 0) { u.cd = T.cd * 1.1; u.hb = .2; const d = (T.a || 1.4) * .75 * Math.pow(1.5, st) * (1 + bonus()) * (hat(8) && u.art !== 'po' ? 1.5 : 1); if (T.r < 40) { if (!b.ow) Gate.damage(b, d); } else if (!b.ow) Gate.shot(u.x, u.y - 8 - (u.tr === 'luft' ? 18 : 0), Math.atan2(b.y - 6 - u.y + 8, b.x - u.x), 260, { own: 1, d, c: st > 8 ? '#9fe8ff' : st > 4 ? '#ffd06a' : '#e8d0a0' }); } } u.s = Math.atan2(b.y - u.y, b.x - u.x); } else if (u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * .05 * dt);
+      let zx = u.hx, zy = u.hy, will = 6; if (b) { if (bd > T.r * .9) { zx = b.x; zy = b.y; will = T.r * .8; } else { zx = u.x; zy = u.y; if (u.cd <= 0) { u.cd = T.cd * 1.1; u.hb = .2; const d = (T.a || 1.4) * .75 * Math.pow(1.5, st) * (1 + bonus()) * (hat('drohne') && u.art !== 'po' ? 1.5 : 1); if (T.r < 40) { if (!b.ow) Gate.damage(b, d); } else if (!b.ow) Gate.shot(u.x, u.y - 8 - (u.tr === 'luft' ? 18 : 0), Math.atan2(b.y - 6 - u.y + 8, b.x - u.x), 260, { own: 1, d, c: st > 8 ? '#9fe8ff' : st > 4 ? '#ffd06a' : '#e8d0a0' }); } } u.s = Math.atan2(b.y - u.y, b.x - u.x); } else if (u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * .05 * dt);
       let vx = zx - u.x, vy = zy - u.y; const d = Math.hypot(vx, vy); if (d > 420) { if (!solid(u.hx >> 4, u.hy >> 4)) { u.x = u.hx; u.y = u.hy; } else if (u.p) { u.x = u.p.x; u.y = u.p.y; } continue; } u.mv = d > will ? 1 : 0;
       if (u.mv) { const s = Math.min(d / dt, T.sp * (u.art === 'lw' ? 1.2 + Math.min(1.6, d / 60) : b ? 1.2 : .62)); vx = vx / d * s; vy = vy / d * s; if (u.sd > 0) { u.sd -= dt; [vx, vy] = [-vy * u.sg, vx * u.sg]; } const nx = u.x + vx * dt, ny = u.y + vy * dt; let hit = 0; if (u.tr === 'luft' || !solid(nx >> 4, u.y >> 4)) u.x = nx; else hit = 1; if (u.tr === 'luft' || !solid(u.x >> 4, ny >> 4)) u.y = ny; else hit = 1; if (hit && !(u.sd > 0)) { u.sd = .5; u.sg = Math.random() < .5 ? 1 : -1; } u.fr += dt * 8; }
       const q = u.mv ? Math.atan2(vy, vx) : b ? u.s : 1.57; u.d = Math.abs(Math.cos(q)) > Math.abs(Math.sin(q)) ? Math.cos(q) > 0 ? 2 : 3 : Math.sin(q) > 0 ? 0 : 1;
@@ -241,7 +268,7 @@ const Militaer = (() => {
   setInterval(() => document.documentElement.classList.toggle('imfilm', !!scene), 250);   // im Film stoert keine Meldung
   const zuTun = () => ml() ? G.towns.filter(T => T.bes || T.bl).length + (G.hr.an ? 1 : 0) + Versorg.wagen().filter(w => w.ue).length + Object.values(ml().dz).filter(q => !q.zu).length : 0;
   const vorbei = z => !offen({ bel: '!bl', wg: '!wg', dorf: '!df' }[z.k] + z.id);
-  return { vorbei, ST, TX, AUF, KER, init, tick, update, listen, hat, bonus, stPreis, stGeht, forsche, melde, wort, alarm, swMax, lwMax, soMax, swPreis, lwPreis, soPreis, wache, leib, heuer, soeldner, sold, soldLeute, soldKraft, soldWeg, wacheWert, posten, postenLeute, postenKraft, zielOrt, zielMacht, gewonnen, hin, schickZ, kName, schwach, dorfZu, entsatz, attentat, nachAngriff, film, wueten, schlag, geschaetzt, schlagPreis, snMax, spPreis, spFrei, spionNeu, spionLos, gfPlatz, gf, bleibt, eigen, offen, tot, ziel, geschoss, angreifer, luftBild, zuTun, trKraft, gegner, zugLeute,
-    test: { regie: () => { ml().nt = 1; regie(); }, marsch, belagere, ueberfallWagen, dorfNot, gross, fremderSpion, dritter, mord, fang, leute: () => L_ } };
+  return { vorbei, GZ, geleit, begleiter, begKraft, setzGz, gefecht, heimkehr, ZT, BER, TX, AUF, KER, init, tick, update, listen, hat, bonus, ztV, ztPreis, ztOffen, ztGeht, forsche, melde, wort, alarm, swMax, lwMax, soMax, swPreis, lwPreis, soPreis, wache, leib, heuer, soeldner, sold, soldLeute, soldKraft, soldWeg, wacheWert, posten, postenLeute, postenKraft, zielOrt, zielMacht, gewonnen, hin, schickZ, kName, schwach, dorfZu, entsatz, attentat, nachAngriff, film, wueten, schlag, geschaetzt, schlagPreis, snMax, spPreis, spFrei, spionNeu, spionLos, fang, gfPlatz, gf, bleibt, eigen, offen, tot, ziel, geschoss, angreifer, luftBild, zuTun, trKraft, gegner, zugLeute,
+    test: { regie: () => { ml().nt = 1; regie(); }, marsch, belagere, ueberfallWagen, dorfNot, gross, dritter, mord, fang, leute: () => L_ } };
 })();
 window.Militaer = Militaer;

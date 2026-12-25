@@ -20,6 +20,19 @@ const Viertel = (() => {
   def('aqua', 6, 4, .7, ['Aquarium', 'Meereshaus', 'Ozeankuppel', 'Tiefseering', 'Sternenmeer', 'Meer der Welten'], 'Jeder Fisch, den du geangelt hast, schwimmt hier im Becken. Je mehr Arten, desto voller wird es.');
   def('robo', 7, 3, .6, ['Roboterwerkstatt', 'Roboterhaus', 'Androidenhaus', 'Sternenroboter', 'Garten der Maschinen'], 'Bau dir einen eigenen Roboter aus vielen Teilen, bring ihm Wege bei und nimm ihn mit.');
   def('holo', 8, 4, .8, ['Holoraum', 'Traumkammer', 'Sternenbühne', 'Bühne der Welten'], 'Ein leerer Raum, der alles sein kann: Strand, Schnee, Tiefsee. Hier spielst du alle kleinen Spiele, wann du willst.');
+  /* Zwoelf weitere (Einrichtung in viertel2.js, Aussenansicht in viertelform2.js) */
+  def('rauch', 0, 3, .35, ['Räucherplatz', 'Räucherhütte', 'Räucherhaus', 'Garküche', 'Fleischerei', 'Konservenfabrik', 'Feinkostladen', 'Frischelabor', 'Vorratsküche', 'Ringspeisekammer', 'Sternenräucherei', 'Speisekammer der Welten'], 'Fleisch und Fisch über dem Rauch haltbar machen. Probieren darfst du auch.');
+  def('tanz', 0, 4, .45, ['Trommelkreis', 'Tanzplatz', 'Festplatz', 'Tanzhalle', 'Tanzsaal', 'Tanzlokal', 'Diskothek', 'Nachtclub', 'Schwebeclub', 'Ringclub', 'Sternenclub', 'Club der Welten'], 'Hier wird getanzt und Musik gemacht, erst am Feuer, später unter bunten Lichtern.');
+  def('kreis', 1, 4, .5, ['Steinkreis', 'Heiligtum', 'Tempel', 'Kapelle', 'Kirche', 'Haus der Stille', 'Lichtkapelle', 'Kuppel der Stille', 'Ringkapelle', 'Sternenkapelle', 'Halle der Welten'], 'Ein stiller Ort. Lenk das Sonnenlicht auf den Stein oder komm einfach zur Ruhe.');
+  def('speicher', 1, 3, .4, ['Pfahlspeicher', 'Kornspeicher', 'Lagerhaus', 'Zehntscheune', 'Getreidesilo', 'Kühlhaus', 'Hochlager', 'Kuppelspeicher', 'Ringlager', 'Sternenlager', 'Speicher der Welten'], 'Hoch über dem Boden bleibt das Korn trocken, und die Mäuse kommen nicht heran.');
+  def('weber', 1, 3, .4, ['Webhütte', 'Webstube', 'Weberei', 'Tuchhalle', 'Textilfabrik', 'Modehaus', 'Anzugschneiderei', 'Stoffdruckerei', 'Ringatelier', 'Sternenatelier', 'Mode der Welten'], 'Näh etwas Schönes, oder ändere hier dein Aussehen.');
+  def('spaeh', 2, 3, .5, ['Späherhaus', 'Kundschafterhaus', 'Botschafterhaus', 'Geheimbüro', 'Nachrichtendienst', 'Satellitenzentrale', 'Lauschkuppel', 'Horchring', 'Sternenauge', 'Auge der Galaxie'], 'Deine Späher halten von oben Ausschau. Fremde Spione werden hier öfter gefasst.');
+  def('waffen', 2, 3, .5, ['Waffenkammer', 'Rüstkammer', 'Zeughaus', 'Arsenal', 'Waffenlager', 'Raketenlager', 'Energiearsenal', 'Ringarsenal', 'Sternenarsenal', 'Arsenal der Welten'], 'Hier wird geschmiedet und gelagert. Jede Stufe macht dein Heer ein wenig stärker.');
+  def('arena', 3, 4, .6, ['Arena', 'Turnierplatz', 'Sportplatz', 'Stadion', 'Sportkuppel', 'Schwebestadion', 'Ringstadion', 'Sternenstadion', 'Arena der Welten'], 'Werfen, Tauziehen und Zujubeln. Danach haben alle gute Laune.');
+  def('muehle', 3, 3, .5, ['Wassermühle', 'Windmühle', 'Dampfmühle', 'Großbäckerei', 'Backlabor', 'Brotkuppel', 'Ringbäckerei', 'Sternenbäckerei', 'Bäckerei der Welten'], 'Aus Korn wird Mehl, aus Mehl wird Brot. Back mit und bring den Mühlstein in Schwung.');
+  def('funk', 6, 3, .6, ['Fernsehstudio', 'Satellitensender', 'Holosender', 'Ringsender', 'Sternensender', 'Sender der Welten'], 'Mach bei der Quizshow mit oder sorg am Regiepult für ein gutes Bild.');
+  def('astro', 7, 4, .7, ['Astronautenschule', 'Pilotenschule', 'Raumakademie', 'Sternenakademie', 'Akademie der Welten'], 'Üb Landungen und Flüge, ganz ohne Gefahr und so oft du willst.');
+  def('klima', 9, 4, .8, ['Wetterkuppel', 'Klimagarten', 'Himmel der Welten'], 'Hier macht ihr euer eigenes Wetter: Regen für die Felder und Sonne für alle.');
   const ALLE = Object.keys(BUILD).filter(t => BUILD[t].stube);
 
   /* ---------- Moebel ---------- */
@@ -221,6 +234,6 @@ const Viertel = (() => {
   stelle('werk', { id: 'scheibe', x: 12, y: 40, my: 24, taste: 'Töpfern', icon: 'lehm', n: 'Töpferscheibe', d: 'Form den Ton, bis er die helle Linie füllt.', los: () => spiel('scheibe', 'An der Töpferscheibe', ['toepfern'], { r: 'ziegel' }), wann: (b, st) => st < 6 });
   stelle('kraftwerk', { id: 'ventile', x: 36, y: 44, my: 30, taste: 'Ventile', icon: 'star', n: 'Ventile', d: 'Halt den Druck in allen drei Kesseln im grünen Bereich.', los: () => spiel('ventile', 'Druck halten', ['ventil']) });
   stelle('chipfab', { id: 'horchen', x: 24, y: 44, my: 28, taste: 'Horchen', icon: 'star', n: 'Funkgerät', d: 'Dreh an den Reglern, bis aus dem Rauschen eine Stimme wird.', los: () => spiel('horchen', 'Stimme im Rauschen', ['funk']) });
-  return { ALLE, V, BEET, VIT, TANK, SORTE, reif, fragen, SPIELE, ORTE, kleinode };
+  return { ALLE, V, rund, teppich, licht, holz, mod, heil, rede, BEET, VIT, TANK, SORTE, reif, fragen, SPIELE, ORTE, kleinode };
 })();
 window.Viertel = Viertel;

@@ -47,7 +47,7 @@ const Not = (() => {
   const URS = { raub: 'beim Überfall', krieg: 'gefallen im Kampf', alter: 'friedlich eingeschlafen', krieg2: 'beim Angriff auf die Stadt', luft: 'beim Luftangriff', bunker: 'beim Angriff auf den Bunker', hunger: 'verhungert in der belagerten Stadt', wagen: 'beim Überfall auf einen Transport' }, ursache = w => A[w] ? A[w].w : URS[w] || '';
   function begrabe(c, w) { const t = { id: c.id, n: c.n, h: lookOf(c), w, z: Math.floor(G.time / 480) + 1, st: 0 }; G.nf.tot.push(t); while (G.nf.tot.length > 60) { const i = G.nf.tot.findIndex(t => t.st); G.nf.tot.splice(i < 0 ? 0 : i, 1); } trT = 90; return t; }
   function opfer(T, w = 'raub', c = null) {
-    if (aus() || G.cit.length <= 4) return false; if (!c) { const L = G.cit.filter(c => c.j !== Krieg.J && (c.j == null || c.j > -1)); if (L.length < 3) return false; const O = T ? Gate.folkOf(T).filter(c => L.includes(c)) : []; c = eins(O.length ? O : L); }
+    if (aus() || G.cit.length <= 4 || c && c.kid) return false; if (!c) { const L = G.cit.filter(c => c.j !== Krieg.J && (c.j == null || c.j > -1)); if (L.length < 3) return false; const O = T ? Gate.folkOf(T).filter(c => L.includes(c)) : []; c = eins(O.length ? O : L); }
     if (Math.random() < Schutz.rette(heiler())) { UI.toast(tr('{N} ist schwer verletzt, aber die Heiler schaffen es.').replace('{N}', c.n), 'people'); return false; }
     G.cit = G.cit.filter(x => x !== c); begrabe(c, w); Wander.bond(-7); Wander.log(`${c.n} ${tr(ursache(w))}`); snd('glocke'); setTimeout(() => snd('glocke'), 1100); UI.toast(tr('{N} ist gestorben. {S} trauert.').replace('{N}', c.n).replace('{S}', G.town), 'people'); recalc(); save(); return true;
   }

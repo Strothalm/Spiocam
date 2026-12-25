@@ -137,6 +137,9 @@ label{display:grid;gap:6px}
 #mapc{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:0}#mapc:active{cursor:grabbing}
 .mz{position:absolute;left:16px;top:16px;display:grid;gap:8px}.mz button{width:46px;height:46px;min-height:0;padding:0;font-size:28px;display:grid;place-items:center}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mi{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:50px;margin-top:12px}.mi .grow{min-width:180px}.mi b{font-size:1.15em}.ml{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px}.lg{display:inline-flex;align-items:center;gap:7px;color:var(--inkd)}.lg canvas{width:28px;height:28px}
+#mapw.mt{height:clamp(230px,calc(var(--vh,1vh)*100 - 330px),1000px)}#mapw.vb{height:clamp(230px,calc(var(--vh,1vh)*100 - 365px),1000px)}
+.spaeter{display:inline-block;margin-top:8px;padding:8px 12px;background:#00000014;box-shadow:inset 0 0 0 2px #0000002e;opacity:.85}
+@media(max-width:640px){#mapw.mt{height:clamp(230px,calc(var(--vh,1vh)*100 - 410px),900px)}#mapw.vb{height:clamp(210px,calc(var(--vh,1vh)*100 - 480px),900px)}}
 @media(max-width:640px){#mapw{height:clamp(230px,calc(var(--vh,1vh)*100 - 345px),900px)}.mi p{font-size:.92em;line-height:1.15}}
 .og select{max-width:420px;margin-top:8px}
 
@@ -184,6 +187,11 @@ label{display:grid;gap:6px}
 #notuhr{position:absolute;left:50%;transform:translateX(-50%);top:calc(136px + var(--t));z-index:5;display:flex;flex-direction:column;gap:7px;pointer-events:none;max-width:92vw}#notuhr[hidden]{display:none}.mitalarm #notuhr{top:calc(182px + var(--t))}.nz{position:relative;display:flex;gap:16px;justify-content:space-between;padding:7px 14px 11px;background:#3a120cee;color:#ffe0b8;border:3px solid #c8502a;box-shadow:0 0 0 3px #1c0d0a;font-size:18px}.nz i{position:absolute;left:0;bottom:0;height:5px;background:#ffb04a}.nz.eilt{border-color:#ff6a3c;background:#6a150cee}.nz.eilt i{background:#ff6a3c}#alarm:not([hidden])~#notuhr{top:calc(156px + var(--t))}#laufuhr:not([hidden])~#notuhr{top:calc(190px + var(--t))}#notuhr:not([hidden])~#toasts{margin-top:112px}
 .zeitz{gap:6px 14px}.zeitz span{display:inline-flex;align-items:center;gap:4px}
 
+/* ---------- Technik: ein Reiter je Zeitalter ---------- */
+.zeiten{position:sticky;top:0;z-index:3;margin:-4px -4px 2px;padding:2px 0;background:var(--pap)}.zeiten button{padding:7px 12px;font-size:20px}.zeiten .zu{opacity:.55}
+.stufen{list-style:none;margin:0;padding:0;display:grid;gap:3px}.stufen li{display:flex;align-items:baseline;gap:8px;color:var(--inkd)}.stufen li::before{content:"";flex:none;width:13px;height:13px;box-shadow:inset 0 0 0 2px #a87a48;align-self:center}.stufen .da{color:var(--ok)}.stufen .da::before{background:#7d9a3c;box-shadow:inset 0 0 0 2px #4c6420}.stufen .jetzt{color:var(--ink);font-weight:700}.stufen .jetzt::before{background:#f0b040;box-shadow:inset 0 0 0 2px #7a3c12}
+.card.voll{background:#dfe3a89c}.hreihe{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}#ui .hk{display:grid;justify-items:center;align-content:end;gap:4px;margin:0;padding:8px 6px;font-size:18px;line-height:1.05;background:#f6e3b99c;color:var(--ink);text-shadow:none;box-shadow:0 0 0 2px #a87a48}#ui .hk img{height:64px;width:auto;max-width:100%}#ui .hk.da{background:#dfe3a89c}
+
 /* ---------- Militaer: Meldungen, grosser Ruf, rotes Licht, gruppierte Reiter ---------- */
 #nav button[hidden]{display:none}
 #melder{position:absolute;right:calc(74px + var(--r));top:calc(142px + var(--t));z-index:7;display:flex;flex-direction:column;gap:9px;width:min(370px,calc((var(--vw,1vw)*100) - 24px));pointer-events:none}#ui.w2 #melder{right:auto;left:calc(12px + var(--l));top:calc(306px + var(--t))}.mld.klein{padding:5px 12px;opacity:.93}.mld.klein>span,.mld.klein .row{display:none}.mld.klein b{font-size:20px}.mld.klein:hover>span{display:block}.mld.klein:hover .row{display:flex}
@@ -195,6 +203,7 @@ html.rotlicht #ui::before{content:"";position:absolute;inset:0;pointer-events:no
 @media(prefers-reduced-motion:reduce){html.rotlicht #ui::before{animation:none;opacity:.35}#grossruf{animation:rufaus 5.2s forwards!important}}
 .gruppen{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:6px}.grp{display:grid;gap:3px;align-content:start}.grp>span{font-size:16px;opacity:.7;padding-left:2px}.grp .tabs{gap:0}.tabs em{font-style:normal;background:#c93a1c;color:#fff3dc;padding:0 6px;margin-left:3px;text-shadow:none}
 .zahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}.zahl{display:grid;justify-items:center;gap:1px;padding:8px 4px;background:#fff6d640;box-shadow:inset 0 0 0 2px #8b5a3040;text-align:center}.zahl .ic{width:28px;height:28px;margin:0}.zahl b{font:28px/1 Jersey15,monospace;font-weight:400}.zahl span{font-size:16px;line-height:1.05}
+.zl{display:block}
 .card.rand{box-shadow:0 0 0 2px #b8341c,inset 0 0 0 2px #ffb08a55}
 #ui.w2 .gruppen{gap:0;margin:-4px -4px 6px}#ui.w2 .grp,#ui.w2 .grp .tabs{display:contents}#ui.w2 .grp>span{display:none}#ui.w2 .gruppen button{font-size:19px;padding:8px 11px}
 html.imfilm #melder,html.imfilm #alarm,html.imfilm #grossruf{visibility:hidden}
