@@ -107,7 +107,7 @@ function economy(dt) {
     gain(b.p, n);
   }
   for (const d in G.dest) { const o = G.dest[d]; if (o.post) DEST[d].res.forEach((r, i) => gain(r, postProd(d, o.post, i) * mult.p * m)); }
-  Gate.economy(m); Dorf.wirtschaft(m);
+  Gate.economy(m); Selbst.takt(dt); Dorf.wirtschaft(m);
   const food = eatPerMin() * m, hungry = have('nahrung') < food && G.cit.length > 3; G.res.nahrung = Math.max(0, have('nahrung') - food);
   if (hungry && !G.hungry) UI.toast('Deine Bürger haben Hunger! Sie arbeiten nur halb so schnell.', 'nahrung'); G.hungry = hungry;
   const learn = m * (1 + .1 * best('schule') + Politik.eff('lern') + komfort()); for (const c of G.cit) if (c.j) c.xp += learn;
@@ -138,7 +138,7 @@ function addRequest() {
 function doRequest(i, drop) { const q = G.req[i]; if (!q) return; if (!drop) { if (!pay({ [q.r]: q.n })) return; for (const r in q.g) gain(r, q.g[r]); G.reqs = (G.reqs || 0) + 1; snd('good'); } G.req.splice(i, 1); }
 function craft(r, n) { const rec = RECIPES[r]; if (!D.free) for (const k in rec) n = Math.min(n, Math.floor(have(k) / rec[k])); if (n < 1) return; if (!D.free) for (const k in rec) G.res[k] -= n * rec[k]; gain(r, n); snd('craft'); }
 const tradeRate = () => .4 + .5 * (1 - Math.exp(-best('markt') / 14)) + Politik.eff('handel');
-function trade(a, b, share) { const n = Math.floor(have(a) * share); if (n < 1 || a === b) return; G.res[a] -= n; gain(b, n * RES[b].r / RES[a].r * tradeRate()); snd('craft'); }
+function trade(a, b, share, still) { const n = Math.floor(have(a) * share); if (n < 1 || a === b) return; G.res[a] -= n; gain(b, n * RES[b].r / RES[a].r * tradeRate(), still); if (!still) snd('craft'); }
 
 /* ---------- Fortschritt ---------- */
 function lineVal(l) {
@@ -338,7 +338,7 @@ function killMob(m) {
   if (M === EARTH) { drop('nahrung', m.k === 'hase' ? 3 : 6, 0); drop('fell', m.k === 'hase' ? 3 : 7, 1); } else { drop(M.res, 6, 0); if (Math.random() < .4) drop('wissen', 6, 1); }
 }
 function hurt(m) {
-  if (P.hurt > 0 || P.sicher || D.god) return; const d = MOBINFO[m.k].dmg * 9 * Math.pow(1.28, m.lv) / Math.pow(1.28, G.gear.armor); P.hp -= d; P.hurt = .7; float(P.x, P.y - 18, '-' + Math.ceil(d), null, '#ff7d6b'); snd('ouch'); if (!/^(garde|lanze|raeuber|bogner|fuerst|krone|splitter|golem|soldat|schuetz|koenig|koenigin)$/.test(m.k) && !MOBINFO[m.k].man) snd('knurr', { maus: 210, spinne: 170, wolf: 70 }[m.k] || 95);
+  if (P.hurt > 0 || P.sicher || D.god) return; const d = MOBINFO[m.k].dmg * 9 * Math.pow(1.28, m.lv) / Math.pow(1.28, G.gear.armor) * ((Gate.raidJetzt() || {}).fest ? .4 : 1); P.hp -= d; P.hurt = .7; float(P.x, P.y - 18, '-' + Math.ceil(d), null, '#ff7d6b'); snd('ouch'); if (!/^(garde|lanze|raeuber|bogner|fuerst|krone|splitter|golem|soldat|schuetz|koenig|koenigin)$/.test(m.k) && !MOBINFO[m.k].man) snd('knurr', { maus: 210, spinne: 170, wolf: 70 }[m.k] || 95);
   if (P.hp <= 0) { if (Gate.down()) return; P.hp = maxHp(); UI.toast('Du bist umgekippt. Deine Leute haben dich nach Hause getragen.', 'home'); goHome(); }
 }
 function face(dx, dy) { P.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 3) : dy > 0 ? 0 : 1; }
@@ -466,7 +466,7 @@ function update(dt) {
   const l = Math.hypot(vx, vy); if (l > 1) { vx /= l; vy /= l; }
   if (l) { face(vx, vy); P.vx = vx; P.vy = vy; const n_ = Math.ceil(sp * dt / 3), st = sp * dt / n_; for (let i = 0; i < n_; i++) { const nx = P.x + vx * st, ny = P.y + vy * st; if (!hits(nx, P.y)) P.x = nx; else if (manual && Math.abs(vx) > .5 && !vy) slide('y', nx, st); if (!hits(P.x, ny)) P.y = ny; else if (manual && Math.abs(vy) > .5 && !vx) slide('x', ny, st); } P.fr += dt * 9; } else P.fr = 0;
   { const h = drin(); if (h !== P.in) { if (h || P.in) snd('door'); P.in = h; } } P.moving = !!l; if (!l && P.target && !P.path) { if (nodeAt(...P.target)) strike(); else { P.target = null; if (P.auto) goAuto(); } }
-  if (act) strike(); if (P.hurt < -4) P.hp = Math.min(maxHp(), P.hp + dt * maxHp() * .05 * (1 + .4 * Gate.room('kranken'))); Gate.update(dt); Neben.update(dt); Anfang.update(dt); Not.update(dt); Tempel.laufend(dt);
+  if (act) strike(); if (P.hurt < -4) P.hp = Math.min(maxHp(), P.hp + dt * maxHp() * .05 * (1 + .4 * Gate.room('kranken'))); Gate.update(dt); Neben.update(dt); Anfang.update(dt); Selbst.update(dt); Not.update(dt); Tempel.laufend(dt);
   if (M.weit) land(l ? vx : 0, l ? vy : 0);
   Netz.takt(dt); if (!Netz.wartet()) for (const m of [...M.mobs]) m.ow ? Netz.geist(m, dt) : mobAI(m, dt); Krieg.update(dt);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0); for (const t of texts) { t.y -= 16 * dt; t.t -= dt * 1.1; } texts = texts.filter(t => t.t > 0);

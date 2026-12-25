@@ -76,7 +76,7 @@ const Arten = (() => {
   }
   function tot(m) { if (m.k === 'kristaller' && !m.kl && (Netz.wirt() || !Netz.an)) for (const s of [-1, 1]) { const x = m.x + s * 12, y = m.y; if (!solid(x >> 4, y >> 4)) M.mobs.push(Object.assign(mkMob('wartung', x, y, Math.max(0, m.lv - 1)), { feind: 1, k: 'splitterling', sgn: m.sgn, sg: m.sg, camp: m.camp })); } }
   MOBINFO.splitterling = { hp: .4, sp: 60, dmg: .6, n: 'Splitter' }; WArt.MOB.splitterling = f => { const b = new Buf(20, 20); for (let q = 0; q < 16; q++) { const k = q < 6 ? q : (16 - q) * .6; b.tex(10 - k, 2 + q - f, k * 2, 1, Q.teal, a => a < k ? .95 : .55); } return b.outline(.4); };
-  const kennen = k => { G.gs = G.gs || {}; if (G.gs[k]) return; G.gs[k] = 1; UI.toast(`${tr(I[k][0].n)}: ${tr(I[k][2])}`, 'fell'); };
+  let ruhe = 0; const kennen = k => { G.gs = G.gs || {}; if (G.gs[k] || performance.now() < ruhe) return; ruhe = performance.now() + 6500; G.gs[k] = 1; UI.toast(`${tr(I[k][0].n)}: ${tr(I[k][2])}`, 'fell'); };
   return { B, H, I, RAUB, raub, wild, takt, schaden, tot, bombe, istRaub, KOERPER };
 })();
 window.Arten = Arten;

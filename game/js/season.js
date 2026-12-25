@@ -25,7 +25,7 @@ const Season = (() => {
   }
   const note = b => { const s = now(), f = factor(b); return Math.abs(f - 1) < .005 ? '' : `${INFO[s].n}: ${f > 1 ? '+' : '−'}${Math.round(Math.abs(f - 1) * 100)} %`; };
   const pick = r => !G.sea || M !== EARTH ? 1 : r === 'nahrung' ? [1, 1, 1.5, .5][now()] : r === 'fasern' ? [1.2, 1, 1, .6][now()] : 1;
-  function deposit(s, i, share) { const q = needs(s)[i]; if (!q.rest) return; const n = D.free ? q.rest : Math.min(Math.floor(have(q.r)), Math.ceil(q.rest * share)); if (n < 1) return; if (!D.free) G.res[q.r] -= n; G.sea.d[s][i] = n >= q.rest ? 1 : Math.min(1, q.f + n / q.full); snd(prep(s) >= .999 ? 'good' : 'craft'); }
+  function deposit(s, i, share, still) { const q = needs(s)[i]; if (!q.rest) return; const n = D.free ? q.rest : Math.min(Math.floor(have(q.r)), Math.ceil(q.rest * share)); if (n < 1) return; if (!D.free) G.res[q.r] -= n; G.sea.d[s][i] = n >= q.rest ? 1 : Math.min(1, q.f + n / q.full); if (!still) snd(prep(s) >= .999 ? 'good' : 'craft'); }
   function tell(k, w, t, g) { G.sea.told |= k; UI.story({ w: G.age < 2 ? 'Ura' : w, x: G.age, t, g }); }
   function tick(dt) {
     const a = abs(), S = G.sea, L = Netz.leiter(); if (a !== S.i && L) roll(a);
