@@ -23,7 +23,7 @@ backend = systemd
 mode = normal
 T
 # Neuere Server melden Fehlversuche unter dem Namen sshd-session
-F=/etc/fail2ban/filter.d/sshd.local; [ -e "$F" ] || printf '[Definition]\njournalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd + _COMM=sshd-session\n' > "$F"
+F=/etc/fail2ban/filter.d/sshd.local; printf '[Definition]\n_daemon = sshd(?:-session)?\njournalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd + _COMM=sshd-session\n' > "$F"
 if ! fail2ban-client -t >/dev/null 2>&1; then if [ -e "$N.alt" ]; then mv "$N.alt" "$N"; else rm -f "$N"; fi; stopp "Die Einstellung für fail2ban passt nicht. Sie ist wieder weg."; fi; rm -f "$N.alt"
 systemctl enable fail2ban >/dev/null 2>&1; systemctl restart fail2ban; for _ in $(seq 20); do fail2ban-client status sshd >/dev/null 2>&1 && break; sleep 1; done
 fail2ban-client status sshd >/dev/null 2>&1 || stopp "fail2ban startet nicht."; echo "   läuft"
