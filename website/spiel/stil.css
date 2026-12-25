@@ -40,3 +40,5 @@ footer{padding:36px var(--rand) max(36px,env(safe-area-inset-bottom));text-align
 @media(max-width:900px){.drei{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.vier{grid-template-columns:minmax(0,1fr)}h1{font-size:27vw}#welt::after{background:linear-gradient(#1a0c0ac4,#1a0c0a40 45%,#1a0c0a 98%)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important}}
+/* Aktuelle Spielversion neben dem Download, eingesetzt von holen.sh */
+.titel .knoepfe{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}.version{font-size:clamp(22px,2.2vw,28px);text-shadow:0 3px 0 #1a0c0a}
