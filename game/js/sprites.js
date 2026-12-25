@@ -45,6 +45,7 @@ const Sprites = (() => {
     zrad: ['...aaaa...', '..a.aa.a..', '.a..aa..a.', 'a...aa...a', 'aaaabbaaaa', 'aaaabbaaaa', 'a...aa...a', '.a..aa..a.', '..a.aa.a..', '...aaaa...'],
     ztropfen: ['....aa....', '....aa....', '...aaaa...', '...abaa...', '..aabaaa..', '..abaaaa..', '.aabaaaaa.', '.aaabaaaa.', '..aaaaaa..', '...aaaa...'],
     zkrone: ['..........', 'a...aa...a', 'aa..aa..aa', 'aa.aaaa.aa', 'aaaaaaaaaa', 'abaabbaaba', 'aaaaaaaaaa', '..........', 'aaaaaaaaaa', '..........'],
+    schild: ['aaaaaaaaaa', 'abbbabbbba', 'abbbabbbba', 'abbbabbbba', 'aaaaaaaaaa', 'abbbabbbba', '.abbabbba.', '.abbabbba.', '...abba...', '....aa....'],
     home: ['....aa....', '...aaaa...', '..aaaaaa..', '.aaaaaaaa.', 'aaaaaaaaaa', '.bbbbbbbb.', '.bbccbbbb.', '.bbccbbbb.', '.bbccbbbb.', '..........'],
   };
   // Symbol aus Textmuster, mit Scale2x geglaettet und plastisch schattiert

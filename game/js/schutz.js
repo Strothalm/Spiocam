@@ -71,7 +71,7 @@ const Schutz = (() => {
   /* ---------- Wie gut ist die Stadt geschuetzt? In Angreifern gemessen ---------- */
   function wert(T) {
     const R = [], B = t => G.b.filter(b => b.t === t && (b.c || 0) === T.id && !b.kap); for (const t in TURM) { const L = B(t); if (L.length) R.push([buildName(t, Math.max(...L.map(b => b.l))) + (L.length > 1 ? ' ×' + L.length : ''), L.reduce((s, b) => s + TURM[t].n * kr(BUILD[t].u, b.l), 0)]); }
-    if (T.mw) R.push([teilName('mw', T.mw), 2 * kr(1, T.mw)]); if (T.fg) R.push([teilName('fg', T.fg), 1.5 * kr(1, T.fg)]); const s = schirmKr(T); if (s) R.push([buildName('schirm', schirmB(T).l), 3 * s]); const w = Gate.wachen(T); if (w) R.push(['Trupps, die hier wachen', w * 2]); if (!T.id) { const k = Krieg.bereit().length; if (k) R.push(['Soldaten', Math.min(8, k * .6)]); } R.push(['Du und deine Leute', 1.5]);
+    if (T.mw) R.push([teilName('mw', T.mw), 2 * kr(1, T.mw)]); if (T.fg) R.push([teilName('fg', T.fg), 1.5 * kr(1, T.fg)]); const s = schirmKr(T); if (s) R.push([buildName('schirm', schirmB(T).l), 3 * s]); const w = Gate.wachen(T); if (w) R.push(['Trupps, die hier wachen', w * 2]); const sw = Militaer.wacheWert(T); if (sw) R.push(['Stadtwache und Posten', sw]); if (!T.id) { const k = Krieg.bereit().length; if (k) R.push(['Soldaten', Math.min(8, k * .6)]); } R.push(['Du und deine Leute', 1.5]);
     return { n: R.reduce((s, r) => s + r[1], 0), R };
   }
   const zahl = () => Math.round((3 + era() * .75) * (1 + Math.min(.35, (G.gt.rz || 0) * .02))), glockeB = T => G.b.find(b => b.t === 'glocke' && (b.c || 0) === T.id && !b.kap), vorlauf = T => { const b = glockeB(T); return 22 + (b ? Math.round(10 * kr(1, b.l) + 4) : 0); };

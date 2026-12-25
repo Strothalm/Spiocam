@@ -1,7 +1,7 @@
 'use strict';
 /* Startbildschirm, Spielstaende, Figuren-Editor, Einstellungen. Danach startet das Programm (boot). */
 const Menu = (() => {
-  const { root, $, esc, btn, VIEWS, A, enc } = UI.kit; let page = 'haupt', slot = 1, look = null, form = { n: '', t: '' }, del = 0, dir = 0, note = '', walkT = 0, askF = null, titleOn = false, hart = 0;
+  const { root, $, esc, btn, VIEWS, A, enc } = UI.kit; let page = 'haupt', slot = 1, look = null, form = { n: '', t: '' }, del = 0, dir = 0, note = '', walkT = 0, askF = null, titleOn = false, hart = 1;
   const start = () => $('#start'), sw = (k, v, t) => btn('o-set', k + ':' + v, t, { c: Opt.get(k) === v ? 'on' : '', on: Opt.get(k) === v });
   const DEFLOOK = '1-0-2-0-3-0-0-0-0-0-0-0';
   /* ---------- Editor ---------- */

@@ -51,7 +51,7 @@ const Dorf = (() => {
   function schenke(i) { if (warum(i) || st(i).v >= 100) return; const r = wunsch(i)[0], c = { [r]: amount(r, 1.2, era()) }; if (!pay(c)) return UI.toast('Dafür fehlt noch Material.'); plus(i, 6); snd('good'); }
   const gabe = i => { const r = wunsch(i)[0]; return { [r]: amount(r, 1.2, era()) }; };
 
-  function wirtschaft(m) { for (const i of mitarbeiter()) gain(ware(i), proMin(i) * m); }
+  function wirtschaft(m) { for (const i of mitarbeiter()) if (!Militaer.dorfZu(i)) gain(ware(i), proMin(i) * m); }
   const gesehen = i => !!G.opened['df' + i];
   function tick() { if (!M.home) return; for (const d of alle()) if (!gesehen(d.id) && Math.hypot(platz(d).x - P.x, platz(d).y - P.y) < 300) { G.opened['df' + d.id] = 1; const I = info(d.id); UI.toast(tr('{S}, ein {A}').replace('{S}', I.n).replace('{A}', tr(ART[I.k].n)), 'home'); snd('talk'); } }
   const init = () => { G.df = G.df || {}; };
