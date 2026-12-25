@@ -65,6 +65,7 @@
     E = { himmel: b.fertig(), fern: berge(w, H * .42 | 0, 3.3, H * .4, .0125 * 384 / Math.max(260, W), F, sn), nah: berge(w, H * .24 | 0, 71, H * .2, .021, N), wald: [wald(w, H * .13 | 0, 5, H * .04, H * .075, 3, hex(p.wald[0])), wald(w, H * .17 | 0, 9, H * .055, H * .12, 5, hex(p.wald[1]))], wolken: Array.from({ length: W > 240 ? 7 : 4 }, (_, i) => ({ b: wolke(i + 3, wr), x: hash(i, 60) * (W + 120), y: H * (.05 + hash(i, 61) * .26), v: .8 + hash(i, 62) * 1.6 })), kugel: E ? E.kugel : null, schein: null, ufer: ufer(p) };
     if (!E.kugel || E.kugel[0].width !== R * 2 + 1) E.kugel = kugel(); E.schein = schein(); E.sterne = Array.from({ length: p.stern * W * yL / 260 | 0 }, (_, i) => [hash(i, 70) * W | 0, hash(i, 71) ** 1.4 * yL * .8 | 0, hash(i, 72)]);
     E.funken = Array.from({ length: 34 }, (_, i) => ({ x: hash(i, 80) * W, y: yL + hash(i, 81) * (H - yL) * .9 - H * .08, p: hash(i, 82) * 9, v: .5 + hash(i, 83) })); E.voegel = Array.from({ length: zeit === 'nacht' ? 0 : 6 }, (_, i) => ({ x: i * 9 + hash(i, 90) * 5, y: H * .2 + Math.abs(i - 2) * 4 + hash(i, 91) * 3, p: i }));
+    document.documentElement.dataset.zeit = zeit; dispatchEvent(new CustomEvent('zeit', { detail: zeit }));
     if (knopf) document.querySelector('meta[name=theme-color]').content = '#' + p.himmel.slice(0, 6);
   }
 
