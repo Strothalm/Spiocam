@@ -28,19 +28,19 @@ const Anfang = (() => {
     if (z.id === 'jagd') return spur && M.mobs.includes(spur.m) ? { x: spur.m.x, y: spur.m.y } : null; if (z.id === 'angeln') return G.an.r ? wasser || null : null; return null;
   }
   function update(dt) {
-    if (M !== EARTH || !G.zw || (uhr -= dt) > 0) return; uhr = .25; const z = offen(); if (!z || st(z.id)) { spur = null; return; }
+    if (M !== EARTH || !G.zw || (uhr -= dt) > 0) return; uhr = .25; Malstein.uebernimm(); const z = offen(); if (!z || st(z.id)) { spur = null; return; }
     if (z.id === 'jagd') { if (!spur || !M.mobs.includes(spur.m)) { const m = tierNah(); spur = m ? { m, l: [] } : null; if (m) { const n = Math.min(26, Math.hypot(m.x - P.x, m.y - P.y) / 11 | 0); for (let i = 1; i < n; i++) { const f = i / n, w = Math.sin(f * 7 + m.x) * 16 * Math.sin(f * 3.14); spur.l.push([P.x + (m.x - P.x) * f + w, P.y + (m.y - P.y) * f + w * .6]); } } } if (spur) { const l = spur.l, e = l[l.length - 1]; if (!e || Math.hypot(e[0] - spur.m.x, e[1] - spur.m.y) > 11) { l.push([spur.m.x, spur.m.y]); if (l.length > 34) l.shift(); } } }
     if (z.id === 'angeln' && G.an.r) { if (wasser === undefined || wasser && Math.hypot(wasser.x - P.x, wasser.y - P.y) > 900) { wasser = suche(); if (!wasser) { G.zw.angeln = 2; UI.story(jetzt()); } } }
   }
 
   /* ---------- Benutzen ---------- */
-  function nah() { if (M !== EARTH || M.depth || P.in || !G.zw || build) return ''; const a = glutOrt(), s = stein(); if (a && (ist('feuer') || ist('traum')) && Math.hypot(P.x - a.x, P.y - a.y) < 46) return ist('feuer') ? 'feuer' : 'traum'; if (s && Math.hypot(P.x - s.x, P.y - s.y) < (ist('malen') ? 34 : 15) && (ist('malen') || st('malen'))) return 'malen'; return ''; }
-  function tipp(x, y) { if (M !== EARTH) return false; if (Erleben.tipp(x, y)) return true; const s = stein(), a = glutOrt(), k = s && (ist('malen') || st('malen')) && Math.abs(x - s.x) < 17 && y < s.y + 6 && y > s.y - 28 ? 'malen' : a && (ist('feuer') || ist('traum')) && Math.hypot(x - a.x, y - a.y) < 24 ? 'x' : ''; if (!k) return false; if (nah()) return los(); const z = k === 'malen' ? s : a, p = findPath((u, v) => Math.hypot(u * 16 + 8 - z.x, v * 16 + 8 - z.y) < 26); if (p) { P.path = p; P.dann = () => los(); } return true; }
+  function nah() { if (M !== EARTH || M.depth || P.in || !G.zw || build) return ''; const a = glutOrt(), s = stein(); if (a && (ist('feuer') || ist('traum')) && Math.hypot(P.x - a.x, P.y - a.y) < 46) return ist('feuer') ? 'feuer' : 'traum'; if (s && Math.hypot(P.x - s.x, P.y - s.y) < (ist('malen') ? 34 : 15) && ist('malen')) return 'malen'; return ''; }
+  function tipp(x, y) { if (M !== EARTH) return false; if (Erleben.tipp(x, y)) return true; const s = stein(), a = glutOrt(), k = s && ist('malen') && Math.abs(x - s.x) < 17 && y < s.y + 6 && y > s.y - 28 ? 'malen' : a && (ist('feuer') || ist('traum')) && Math.hypot(x - a.x, y - a.y) < 24 ? 'x' : ''; if (!k) return false; if (nah()) return los(); const z = k === 'malen' ? s : a, p = findPath((u, v) => Math.hypot(u * 16 + 8 - z.x, v * 16 + 8 - z.y) < 26); if (p) { P.path = p; P.dann = () => los(); } return true; }
   const label = () => ({ feuer: 'Anfachen', traum: 'Ausruhen', malen: 'Malen' })[nah()] || Erleben.label();
   function los(k = nah()) {
     if (!k) return Erleben.los(); stop(); UI.close();
     if (k === 'feuer') Spiel.los({ titel: 'Das letzte Feuer', phasen: [{ k: 'quirl' }, { k: 'pusten' }], fertig: () => { fertig('feuer'); snd('era', 0); const a = glutOrt(); if (a) burst(a.x, a.y - 10, '#ffb04a', 40); } });
-    if (k === 'malen') Spiel.los({ titel: 'Der Malstein', zu: 'Weg hier', phasen: [{ k: 'malen' }], fertig: () => { fertig('malen'); save(); } });
+    if (k === 'malen') Spiel.los({ titel: 'Der Malstein', zu: 'Weg hier', phasen: [{ k: 'malen' }], fertig: () => { fertig('malen'); save(); UI.toast('Dein Stein gehört jetzt dir: Du kannst ihn verschieben und unter „Bauen“ noch mehr davon aufstellen.', 'build'); } });
     if (k === 'traum') Spiel.los({ titel: 'Der Traum', phasen: [{ k: 'traum' }], fertig: () => fertig('traum') }); return true;
   }
 
@@ -70,18 +70,18 @@ const Anfang = (() => {
   };
 
   /* ---------- Malen ---------- */
-  const FARBE = { a: '#8e3a1c', b: '#d98a2e', c: '#241512', d: '#f2e2c0', e: '#5a2a18' }, NAMEN = 'abcde', STEMPEL = {
+  const FARBE = { a: '#8e3a1c', b: '#d98a2e', c: '#241512', d: '#f2e2c0', e: '#5a2a18', f: '#c8321a', g: '#6f8a2a', h: '#3c6f9a', i: '#e8c94a', j: '#8a4a94', k: '#4ab0a0' }, NAMEN = 'abcdefghijk', STEMPEL = {
     hand: ['.#..#..#.', '.#.##.##.', '.######..#'.slice(0, 9), '.#######.', '.######.#', '..#####.#', '..######.', '...####..'], hirsch: ['#.#.........', '.##.........', '.###........', '#######.....', '..#########.', '...########.', '...#.#..#.#.', '...#.#..#.#.'], mensch: ['..##...', '..##..#', '.####.#', '#.##.##', '..##..#', '.#..#.#', '.#..#..'], stern: ['...#...', '.#.#.#.', '..###..', '#######', '..###..', '.#.#.#.', '...#...'], ring: ['..####..', '.#....#.', '#......#', '#......#', '#......#', '#......#', '.#....#.', '..####..'] };
   const leer = '.'.repeat(BW * BH), bild = () => typeof G.mb === 'string' && G.mb.length === BW * BH ? G.mb : leer;
   const wand = () => once('malwand', () => { const b = new Buf(400, 212); b.tex(0, 0, 400, 212, Q.stone, (x, y) => { const r = Math.hypot((x - 200) / 206, (y - 106) / 112), n = (Art.hash(x >> 2, y >> 2, 5) - .5) * .1 + Math.sin(x * .03 + Math.sin(y * .05) * 2) * .06; return r + n > 1.02 ? null : .86 - r * .22 - y * .0008 + n + (Art.hash(x >> 4, y >> 5, 6) < .04 ? -.14 : 0); }); return b.outline(.4).canvas(); });
-  ARTEN.malen = () => {
-    const F = [...bild()]; let farbe = 'a', art = 0, letzt = null, dreck = false; const S = ['', ...Object.keys(STEMPEL)], setz = (x, y, f) => { if (x >= 0 && y >= 0 && x < BW && y < BH && F[y * BW + x] !== f) { F[y * BW + x] = f; dreck = true; } };
+  ARTEN.malen = (o = {}) => {
+    const F = [...(o.bild || bild())]; let farbe = 'a', art = 0, letzt = null, dreck = false; const S = ['', ...Object.keys(STEMPEL)], setz = (x, y, f) => { if (x >= 0 && y >= 0 && x < BW && y < BH && F[y * BW + x] !== f) { F[y * BW + x] = f; dreck = true; } };
     const zelle = m => [Math.floor((m.x - 48) / 8), Math.floor((m.y - 12) / 8)]; return { hint: 'Such dir eine Farbe oder eine Figur aus und mal auf den Stein. Wenn es dir gefällt, tippe auf „Fertig“.', nach: .6, upd(dt, m) {
-      const u = m.y > 216; if (m.p && u) { snd('click'); if (m.x > 396) { G.mb = F.join(''); this.fertig = true; this.guete = 1; return; } if (m.x > 340 && m.x < 392) { F.fill('.'); return; } const i = Math.floor((m.x - 8) / 27); if (m.x < 170) { if (i >= 0 && i < 6) farbe = i < 5 ? NAMEN[i] : '.'; } else { const j = Math.floor((m.x - 172) / 28); if (j >= 0 && j < 6) art = j; } return; }
+      const u = m.y > 216; if (m.p && u) { snd('click'); if (m.x > 396) { { const s = F.join(''); if (o.nach) o.nach(s); else G.mb = s; } this.fertig = true; this.guete = 1; return; } if (m.x > 340 && m.x < 392) { F.fill('.'); return; } const i = Math.floor((m.x - 8) / 27); if (m.x < 170) { if (i >= 0 && i < 6) farbe = NAMEN[i + (m.y > 259 ? 6 : 0)] || '.'; } else { const j = Math.floor((m.x - 172) / 28); if (j >= 0 && j < 6) art = j; } return; }
       if (u) { letzt = null; return; } const [x, y] = zelle(m); if (art && m.p) { const s = STEMPEL[S[art]], w = s[0].length, h = s.length; s.forEach((z, b) => [...z].forEach((q, a) => { if (q === '#') setz(x - (w >> 1) + a, y - (h >> 1) + b, farbe); })); snd('dumpf'); } else if (!art && m.d) { const [a, b] = letzt || [x, y], n = Math.max(1, Math.abs(x - a), Math.abs(y - b)); for (let i = 0; i <= n; i++) { const X = Math.round(a + (x - a) * i / n), Y = Math.round(b + (y - b) * i / n); setz(X, Y, farbe); setz(X + 1, Y, farbe); setz(X, Y + 1, farbe); setz(X + 1, Y + 1, farbe); } letzt = [x, y]; } if (!m.d) letzt = null; this.mz = [x, y]; },
       mal(c, t) { c.fillStyle = '#1a0d10'; c.fillRect(0, 0, W, H); const g = c.createRadialGradient(240, 110, 40, 240, 110, 300); g.addColorStop(0, '#6e3415'); g.addColorStop(1, '#160a0c'); c.fillStyle = g; c.fillRect(0, 0, W, 216); c.drawImage(wand(), 40, 2); for (let i = 0; i < F.length; i++) if (F[i] !== '.') { const x = i % BW, y = i / BW | 0; c.fillStyle = FARBE[F[i]]; c.globalAlpha = .82 + Art.hash(x, y, 2) * .18; c.fillRect(48 + x * 8, 12 + y * 8, 8, 8); } c.globalAlpha = 1; const fl = .06 + Math.sin(t * 9) * .02; c.fillStyle = `rgba(255,140,50,${fl})`; c.fillRect(0, 0, W, 216);
         if (art && this.mz && this.mz[1] < 25) { c.globalAlpha = .45; c.fillStyle = FARBE[farbe] || '#cbbba0'; const s = STEMPEL[S[art]]; s.forEach((z, b) => [...z].forEach((q, a) => { if (q === '#') c.fillRect(48 + (this.mz[0] - (s[0].length >> 1) + a) * 8, 12 + (this.mz[1] - (s.length >> 1) + b) * 8, 8, 8); })); c.globalAlpha = 1; }
-        c.fillStyle = '#2a140f'; c.fillRect(0, 216, W, 84); for (let i = 0; i < 6; i++) { const x = 8 + i * 27, on = farbe === (i < 5 ? NAMEN[i] : '.'); c.fillStyle = on ? '#ffd45c' : '#120806'; c.fillRect(x, 238, 25, 42); c.fillStyle = i < 5 ? FARBE[NAMEN[i]] : '#8d8076'; c.fillRect(x + 3, 241, 19, 36); if (i === 5) schrift(c, '×', x + 12, 260, 20); }
+        c.fillStyle = '#2a140f'; c.fillRect(0, 216, W, 84); for (let i = 0; i < 12; i++) { const x = 8 + i % 6 * 27, y = i < 6 ? 236 : 260, f = NAMEN[i] || '.', on = farbe === f; c.fillStyle = on ? '#ffd45c' : '#120806'; c.fillRect(x, y, 25, 22); c.fillStyle = FARBE[f] || '#8d8076'; c.fillRect(x + 3, y + 3, 19, 16); if (f === '.') schrift(c, '×', x + 12, y + 11, 18); }
         for (let i = 0; i < 6; i++) { const x = 172 + i * 28; c.fillStyle = art === i ? '#ffd45c' : '#120806'; c.fillRect(x, 238, 26, 42); c.fillStyle = '#7a4a2e'; c.fillRect(x + 3, 241, 20, 36); c.fillStyle = '#fff0cf'; if (!i) { c.fillRect(x + 11, 250, 5, 18); } else { const s = STEMPEL[S[i]], q = s[0].length > 9 ? 1.5 : 2; s.forEach((z, b) => [...z].forEach((k, a) => { if (k === '#') c.fillRect(x + 13 - s[0].length * q / 2 + a * q, 259 - s.length * q / 2 + b * q, q, q); })); } }
         for (const [x, w, s, f] of [[342, 50, 'Leeren', '#4a261a'], [396, 78, 'Fertig', '#c8641e']]) { c.fillStyle = '#120806'; c.fillRect(x, 238, w, 42); c.fillStyle = f; c.fillRect(x + 3, 241, w - 6, 36); schrift(c, tr(s), x + w / 2, 260, w > 60 ? 20 : 15); } } };
   };
@@ -106,7 +106,7 @@ const Anfang = (() => {
 
   /* ---------- In der Welt ---------- */
   function listen(add, see, c) {
-    if (M !== EARTH || !G.zw) return; Erleben.listen(add, see, c); if (st('malen') || ist('malen')) { const s = stein(); if (s && see(s.x * 2 - 40, s.y * 2 - 60, 80, 70)) add(s.y, () => { const b = steinBild(); c.drawImage(b, s.x * 2 - (b.width >> 1) | 0, s.y * 2 - b.height + 4 | 0); }); }
+    if (M !== EARTH || !G.zw) return; Erleben.listen(add, see, c); if (ist('malen') || Malstein.gut(G.mb) && st('malen') === 1) { const s = stein(); if (s && see(s.x * 2 - 40, s.y * 2 - 60, 80, 70)) add(s.y, () => { const b = steinBild(); c.drawImage(b, s.x * 2 - (b.width >> 1) | 0, s.y * 2 - b.height + 4 | 0); }); }
     if (spur) for (let i = 0; i < spur.l.length; i++) { const [x, y] = spur.l[i]; if (!see(x * 2 - 6, y * 2 - 6, 12, 12)) continue; add(-1e9, () => { c.fillStyle = `rgba(40,20,10,${.25 + i / spur.l.length * .45})`; const X = x * 2 | 0, Y = y * 2 | 0, k = i & 1 ? 3 : -3; c.fillRect(X + k, Y, 3, 4); c.fillRect(X + k - 2, Y - 3, 2, 2); c.fillRect(X + k + 1, Y - 4, 2, 2); c.fillRect(X + k + 4, Y - 3, 2, 2); }); }
   }
   const glut = () => ist('feuer');
@@ -116,6 +116,6 @@ const Anfang = (() => {
     if (id === 'jagd') return [{ t: 'Folge den Spuren im Gras bis zum Tier.', b: ziel() ? hin : '' }, { t: 'Halte die große Taste, wenn du nah genug bist.' }]; const L = []; if (!G.an.r) L.push({ t: tr('Baue deine erste Angel.'), c: disc(Angeln.preis(1)), b: btn('open', 'angeln', 'Angel bauen', { c: 'go' }) }); L.push({ t: 'Geh ans Wasser und drück die große Taste.', b: G.an.r && ziel() ? hin : '' }, { t: 'Tippe, wenn der Schwimmer untertaucht. Halte dann den hellen Bereich auf dem Fisch.' }); return L;
   }
   UI.kit.A.zwgeh = () => { const z = ziel(); UI.close(); if (z) Karte.geh({ x: z.x, y: z.y + 10 }); return true; };
-  return { Z, ZZ, init, jetzt, offen, ist, tipp, st, melde, update, ziel, label, los, listen, glut, weg, fertig };
+  return { FARBE, Z, ZZ, init, jetzt, offen, ist, tipp, st, melde, update, ziel, label, los, listen, glut, weg, fertig };
 })();
 window.Anfang = Anfang;
