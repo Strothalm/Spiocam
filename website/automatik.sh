@@ -1,27 +1,29 @@
 #!/bin/bash
-# Einmal als root ausfuehren: Danach holt sich der Server neue Webseiten und Spielversionen selbst von GitHub.
-# Aufruf: bash automatik.sh DOMAIN GITHUB-NAME/PROJEKT COMMIT     Abschalten: systemctl disable --now webseite-holen.timer
+# Einmal als root ausfuehren: Danach holt sich der Server neue Webseiten selbst von GitHub.
+# Neue Spielversion: die ZIPs nach /srv/www/spiele legen, der Rest passiert von selbst.
+# Aufruf: bash automatik.sh DOMAIN GITHUB-NAME/PROJEKT ZWEIG COMMIT     Abschalten: systemctl disable --now webseite-holen.timer
 set -e; umask 022
 stopp() { echo; echo "FEHLER: $*"; exit 1; }
 [ "$(id -u)" = 0 ] || stopp "Bitte als root starten."
-DOMAIN="$1" REPO="$2" C="$3" A=/srv/www/auto S=/etc/caddy/seiten U=webseite-holen
-[[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]+$ && "$REPO" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ && "$C" =~ ^[0-9a-f]{40}$ ]] || stopp "Angaben fehlen."
+DOMAIN="$1" REPO="$2" B="$3" C="$4" A=/srv/www/auto S=/etc/caddy/seiten U=webseite-holen
+[[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]+$ && "$REPO" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ && "$B" =~ ^[A-Za-z0-9._/-]+$ && "$C" =~ ^[0-9a-f]{40}$ ]] || stopp "Angaben fehlen."
 for n in "$DOMAIN" "spiel.$DOMAIN" "powi-test.$DOMAIN"; do [ -f "$S/$n.caddy" ] || stopp "$n ist noch nicht eingerichtet. Erst Website.zip einspielen."; done
 command -v curl >/dev/null || { apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null; }
 id "$U" >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin "$U"
-install -d -m755 -o "$U" -g "$U" "$A"
+install -d -m755 -o "$U" -g "$U" "$A"; install -d -m755 /srv/www/spiele
+if [ -z "$(ls -A /srv/www/spiele)" ]; then ls "/srv/www/spiel.$DOMAIN/laden/"*.zip >/dev/null 2>&1 || stopp "Die Spiel-Dateien fehlen noch. Erst Spiele1.zip und Spiele2.zip einspielen."; cp -p "/srv/www/spiel.$DOMAIN/laden/"*.zip /srv/www/spiele/; chmod 644 /srv/www/spiele/*; fi
 if [ -f "$(dirname "$0")/holen.sh" ]; then H="$(dirname "$0")/holen.sh"; else H="$(mktemp)"; curl -fsSL --proto '=https' -o "$H" "https://raw.githubusercontent.com/$REPO/$C/website/holen.sh"; fi
 bash -n "$H"; install -Dm755 "$H" /opt/webseite-holen/holen.sh
 cat > "/etc/systemd/system/$U.service" <<T
 [Unit]
-Description=Neue Webseiten und Spielversionen von GitHub holen
+Description=Neue Webseiten von GitHub holen
 Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=oneshot
 User=$U
-Environment=DOMAIN=$DOMAIN REPO=$REPO
+Environment=DOMAIN=$DOMAIN REPO=$REPO BRANCH=$B
 ExecStart=/opt/webseite-holen/holen.sh
 TimeoutStartSec=30min
 UMask=0022
@@ -52,7 +54,7 @@ CapabilityBoundingSet=
 T
 cat > "/etc/systemd/system/$U.timer" <<T
 [Unit]
-Description=Alle fuenf Minuten nach neuen Webseiten und Spielversionen sehen
+Description=Alle fuenf Minuten nach neuen Webseiten sehen
 
 [Timer]
 OnCalendar=*:0/5
@@ -72,4 +74,4 @@ um() { sed -i "s#^\(\s*root \* \).*#\1$A/aktuell/$2#" "$S/$1.caddy"; }
 um "$DOMAIN" haupt; um "spiel.$DOMAIN" spiel; um "powi-test.$DOMAIN" politik
 if ! L="$(caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1)" || ! systemctl reload caddy; then cp -a "$ALT/." "$S/"; systemctl reload caddy || true; echo "$L" | tail -3; stopp "Der Webserver nimmt die Änderung nicht an. Es gilt wieder der alte Stand."; fi
 rm -rf -- "${ALT:?}"; systemctl enable -q --now "$U.timer"
-echo; echo "FERTIG. Neue Webseiten und Spielversionen kommen ab jetzt von selbst, spätestens nach etwa sechs Minuten."
+echo; echo "FERTIG. Änderungen an den Webseiten kommen ab jetzt von selbst, spätestens nach etwa sechs Minuten."
