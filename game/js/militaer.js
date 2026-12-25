@@ -19,7 +19,7 @@ const Militaer = (() => {
     { n: 'Plasmageschütze', d: 'Dein ganzes Heer kämpft noch einmal 10 % stärker.' },
     { n: 'Sternengarde', d: 'Zwei Leibwachen mehr und 10 % mehr Stärke. Kein König legt sich gern mit dir an.' },
   ];
-  const hat = s => !!(G && G.ml && G.ml.s >= s), bonus = () => G && G.ml ? .04 * (G.ml.s + 1) + (hat(10) ? .1 : 0) + (hat(11) ? .1 : 0) : 0, stPreis = s => ({ wissen: amount('wissen', 5 * timeFactor(s), s), ...matCost(s, 1.3, 'ml' + s, 4) }), stGeht = () => ml().s < 11 && ml().s + 1 <= era();
+  const hat = s => !!(G && G.ml && G.ml.s >= s), bonus = () => G && G.ml ? .04 * (G.ml.s + 1) + (hat(10) ? .1 : 0) + (hat(11) ? .1 : 0) : 0, stPreis = s => ({ wissen: amount('wissen', 5 * timeFactor(s), s), ...matCost(s, 1.3, 'ml' + s, 4) }), stGeht = () => unruhig() && ml().s < 11 && ml().s + 1 <= era();
   function forsche() { const s = ml().s + 1; if (!stGeht()) return; if (!pay(disc(stPreis(s)))) return UI.toast('Dafür fehlt noch Material.'); ml().s = s; snd('level'); burst(P.x, P.y - 10, '#ffd45c', 30); UI.toast(tr('Militär: {N}').replace('{N}', tr(ST[s].n)), 'star'); recalc(); save(); }
   function init() {
     const neu = !G.ml; G.ml = Object.assign({ s: -1, log: [], nt: 0, nb: 0, lw: 0, so: [], sn: 0, sm: [], sg: {}, gf: [], dz: {}, sw: {}, gr: null, ls: 0, wn: 0 }, G.ml); if (neu && (G.time > 5 || G.age > 0)) G.hart = 1; if (G.ml.gr && !G.hr.an) G.ml.gr = null;
@@ -124,7 +124,7 @@ const Militaer = (() => {
 
   /* ---------- Regie: vollkommen zufaellig, nur beim Leiter ---------- */
   function regie() {
-    const m = ml(), h = G.hr, t = G.time; if (!m.nt) { m.nt = Math.round(t + 260 + Math.random() * 240); m.nb = Math.round(t + 1500); return; } if (t < m.nt) return; m.nt = Math.round(t + Math.max(90, Math.min(1700, -Math.log(1 - Math.random()) * (600 - era() * 18)))); if (!Opt.get('raids') || G.age < 1 || D.god || G.cit.length < 8 || scene || h.an || m.gr) return;
+    const m = ml(), h = G.hr, t = G.time; if (!m.nt) { m.nt = Math.round(t + 260 + Math.random() * 240); m.nb = Math.round(t + 1500); return; } if (t < m.nt) return; m.nt = Math.round(t + Math.max(90, Math.min(1700, -Math.log(1 - Math.random()) * (600 - era() * 18)))); if (!Opt.get('raids') || !unruhig() || D.god || G.cit.length < 8 || scene || h.an || m.gr) return;
     const K = boese(), L = [], add = (w, f) => { if (w > 0) L.push([w, f]); }, k = K.length ? eins(K) : 0, Z = k ? ziele(k, x => !x.bl) : [], e = era(), W = Versorg.wagen().filter(w => !w.ue && w.t - t > 15), D_ = Dorf.mitarbeiter().filter(i => !m.dz[i]), freund = gegner().filter(i => posten('k' + i).length || (G.pol.v[i] || {}).frieden);
     if (k && e > 1 && Z.length) { add(3, () => marsch(k, Z[rnd(Math.min(3, Z.length))])); const B = Z.filter(x => x.id || e > 3); if (B.length && G.towns.filter(x => x.bl).length < 2) add(1.7, () => belagere(k, eins(B))); if (e > 4) add(2, () => marsch(k, eins(Z), { lu: 1 })); if (e > 2 && t > m.nb && G.cit.length >= 18) add(.8, gross); }
     if (W.length) add(2.6 * (hat(5) ? .5 : 1) * (1 - Math.min(.6, Politik.eff('ueber'))), () => ueberfallWagen(eins(W), k)); if (D_.length) add(1.7, () => dorfNot(eins(D_), Math.random() < .5 ? k : 0)); if (k && e > 0) add(1, mord); if (k && e > 2) add(1.3, () => fremderSpion(k)); if (freund.length && e > 1) add(1, () => dritter(eins(freund))); if (Gate.bunkerZiel()) add(1.3, Gate.bunkerAngriff);

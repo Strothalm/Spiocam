@@ -22,7 +22,7 @@ const Angeln = (() => {
     sandgleiter: { n: 'Sandgleiter', wo: 'wueste', lv: 4, w: 6, cm: [25, 75], v: 1.2, a: [110, 26, 'sand', 'streif', 'brick'], d: 'Kann zwei Tage ohne Wasser. Beschwert sich aber.' }, rochen: { n: 'Abgrundrochen', wo: 'leere', lv: 6, w: 6, cm: [80, 240], v: 1.4, a: [120, 60, 'purple', 'rochen'], d: 'Gleitet dort, wo gar nichts ist.' },
     weltbarsch: { n: 'Weltenbarsch', wo: 'welt', lv: 3, w: 9, cm: [15, 60], v: 1, a: [92, 38, 'purple', 'streif', 'gold'], d: 'Den gibt es überall. Niemand weiß, wie er reist.' }, tausendaug: { n: 'Tausendaug', wo: 'welt', lv: 4, w: 4, cm: [20, 70], v: 1.2, a: [94, 44, 'leafS', 'stern'], d: 'Beobachtet dich. Mit allen gleichzeitig.' },
   };
-  const MUELL = [['stiefel', 'Alter Stiefel', 'Größe 43. Der andere fehlt.'], ['topf', 'Topf ohne Boden', 'Erklärt, warum er im Wasser lag.'], ['post', 'Flaschenpost', 'Da ist ein Zettel drin!'], ['kiste', 'Kleine Kiste', 'Gut verschlossen und erstaunlich schwer.']];
+  const MUELL = [['stiefel', 'Alter Stiefel', 'Größe 43. Der andere fehlt.'], ['topf', 'Topf ohne Boden', 'Erklärt, warum er im Wasser lag.'], ['post', 'Flaschenpost', 'Da ist ein Zettel drin!'], ['kiste', 'Kleine Kiste', 'Gut verschlossen und erstaunlich schwer.'], ['ast', 'Ein Ast', 'Hat kräftig gezogen. Für einen Ast.']], MAB = { stiefel: 5, topf: 2, post: 4, kiste: 2 }, muell = () => { const L = MUELL.filter(m => G.age >= (MAB[m[0]] || 0)); return L[Math.random() * L.length | 0]; };
   const init = () => { G.an = G.an || {}; const a = G.an; a.r = a.r || 0; a.f = a.f || {}; a.g = a.g || {}; }, st = () => G.an, arten = () => Object.keys(G.an ? G.an.f : {}).length, alle = Object.keys(F);
   // Jede gefangene Art spart etwas Nahrung, weil die Leute wissen, wie man sie zubereitet
   const spart = () => Math.min(.25, arten() * .01);
@@ -33,8 +33,8 @@ const Angeln = (() => {
   const biom = () => { const w = M.welt && weltOf(M.id); return w ? w.b : ''; };
   function moeglich(k) { const b = biom(), n = View.night() > .55 ? 2 : 1, s = Season.now(); return alle.filter(i => { const f = F[i]; if (f.lv > st().r + 1) return false; if (!f.wo) return !b && (!f.s || f.s.includes(s)) && (!f.z || f.z === n); return !!b && (f.wo === 'welt' && k === 'wasser' || f.wo === b && k !== 'leere' || f.wo === k); }); }
   function wuerfel(k) {
-    if (Math.random() < .09) { const m = MUELL[Math.random() * MUELL.length | 0]; return { m: m[0], n: m[1], d: m[2], cm: 0, v: .4 }; }
-    const L = moeglich(k), g = i => F[i].w * (F[i].lv > st().r ? .25 : 1) * (st().f[i] ? 1 : 1.7), S = L.reduce((a, i) => a + g(i), 0); let r = Math.random() * S, i = L[0]; for (const q of L) { r -= g(q); if (r <= 0) { i = q; break; } } if (!i) return { m: 'topf', n: MUELL[1][1], d: MUELL[1][2], cm: 0, v: .4 };
+    if (Math.random() < .09) { const m = muell(); return { m: m[0], n: m[1], d: m[2], cm: 0, v: .4 }; }
+    const L = moeglich(k), g = i => F[i].w * (F[i].lv > st().r ? .25 : 1) * (st().f[i] ? 1 : 1.7), S = L.reduce((a, i) => a + g(i), 0); let r = Math.random() * S, i = L[0]; for (const q of L) { r -= g(q); if (r <= 0) { i = q; break; } } if (!i) return { m: 'ast', n: MUELL[4][1], d: MUELL[4][2], cm: 0, v: .4 };
     const f = F[i], z = Math.pow(Math.random(), 1.7); return { i, n: f.n, d: f.d, cm: Math.round(f.cm[0] + (f.cm[1] - f.cm[0]) * z), v: f.v * (f.lv > st().r ? 1.25 : 1) };
   }
   const lohn = f => f.i ? { nahrung: amount('nahrung', (.25 + F[f.i].lv * .09 + (F[f.i].sel ? .6 : 0)) * (.6 + f.cm / F[f.i].cm[1]) * Math.sqrt(timeFactor(Math.max(0, G.age))), Math.max(0, G.age)) } : f.m === 'kiste' ? { [Object.keys(MATS[Math.max(0, G.age)])[0]]: amount(Object.keys(MATS[Math.max(0, G.age)])[0], 1.2, Math.max(0, G.age)), wissen: amount('wissen', .8, Math.max(0, G.age)) } : f.m === 'post' ? { wissen: amount('wissen', .5, Math.max(0, G.age)) } : { holz: 2 };

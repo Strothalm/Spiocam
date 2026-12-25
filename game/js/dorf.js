@@ -4,15 +4,15 @@
    G.df[id] = { v Vertrauen 0..100, a arbeitet fuer dich, t Stand des Wissens 0..5, r Ware, b gehoert zum Bund, n Lieferungen } steht erst drin, wenn man etwas mit ihnen vereinbart. */
 const Dorf = (() => {
   const ART = {
-    holz: { n: 'Holzfällerdorf', b: ['holz', 'haus', 'holz', 'haus', 'haus'], w: ['holz', 'bretter', 'papier'], von: 'Früher haben wir Bäume für {K} gefällt. Der ganze Wald ging in ein einziges Schloss.', d: 'Hier riecht es nach Harz. Die Äxte sind alt, aber scharf.' },
-    stein: { n: 'Steinbrecherdorf', b: ['bruch', 'haus', 'bruch', 'haus', 'haus'], w: ['stein', 'kalk', 'beton'], von: 'Jeder Stein in der Mauer von {K} kam von uns. Bezahlt wurde mit einem Nicken.', d: 'Staubige Leute mit starken Armen und sehr geraden Mauern.' },
-    lehm: { n: 'Töpferdorf', b: ['werk', 'haus', 'bruch', 'haus', 'haus'], w: ['lehm', 'ziegel', 'glas'], von: '{K} wollte jeden Monat hundert Krüge. Und hat jeden Monat hundert zerschmissen.', d: 'Überall stehen Krüge. Manche haben Gesichter.' },
-    bauern: { n: 'Bauerndorf', b: ['feld', 'haus', 'feld', 'haus', 'feld', 'haus'], w: ['nahrung', 'fasern'], von: 'Von zehn Säcken Korn gingen neun an {K}. Den zehnten mussten wir bewachen.', d: 'Felder bis zum Waldrand, und irgendwo gackert immer etwas.' },
-    weber: { n: 'Weberdorf', b: ['werk', 'haus', 'feld', 'haus', 'haus'], w: ['fasern', 'stoff'], von: 'Wir haben die Banner von {K} gewebt. Jetzt weben wir Decken. Die wärmen wenigstens.', d: 'Bunte Tücher hängen zwischen den Häusern.' },
-    jaeger: { n: 'Jägerdorf', b: ['jagd', 'haus', 'haus', 'jagd', 'haus'], w: ['fell', 'nahrung', 'leder'], von: '{K} jagte zum Vergnügen, und wir mussten die Hirsche festhalten. Beide Seiten fanden das unwürdig.', d: 'Leise Leute. Du siehst sie erst, wenn sie es wollen.' },
-    erz: { n: 'Bergmannsdorf', b: ['mine', 'haus', 'mine', 'haus', 'haus'], w: ['kupfer', 'zinn', 'kohle', 'eisen', 'silber', 'gold'], von: 'Unter Tage haben wir gesungen, damit {K} oben besser schläft. Falsch, und mit Absicht.', d: 'Die Bewohner blinzeln in der Sonne und kennen jeden Stollen.' },
-    sand: { n: 'Glasmacherdorf', b: ['bruch', 'haus', 'werk', 'haus', 'haus'], w: ['sand', 'glas'], von: '{K} wollte einen Spiegel, in dem man nur gut aussieht. Seitdem machen wir lieber Fenster.', d: 'Abends leuchtet das ganze Dorf vom Ofen.' },
-    salz: { n: 'Salzsiederdorf', b: ['mine', 'haus', 'haus', 'feld', 'haus'], w: ['salz', 'kalk', 'schwefel'], von: '{K} ließ das Salz zählen. Korn für Korn. Drei von uns sind darüber eingeschlafen.', d: 'Alles schmeckt hier ein bisschen nach Meer, auch der Wind.' },
+    holz: { n: 'Holzfällerdorf', ab: 1, f: 'Holzsammlerlager', b: ['holz', 'haus', 'holz', 'haus', 'haus'], w: ['holz', 'bretter', 'papier'], von: 'Früher haben wir Bäume für {K} gefällt. Der ganze Wald ging in ein einziges Schloss.', d: 'Hier riecht es nach Harz. Die Äxte sind alt, aber scharf.' },
+    stein: { n: 'Steinbrecherdorf', ab: 1, f: 'Steinsammlerlager', b: ['bruch', 'haus', 'bruch', 'haus', 'haus'], w: ['stein', 'kalk', 'beton'], von: 'Jeder Stein in der Mauer von {K} kam von uns. Bezahlt wurde mit einem Nicken.', d: 'Staubige Leute mit starken Armen und sehr geraden Mauern.' },
+    lehm: { n: 'Töpferdorf', ab: 1, f: 'Lager am Lehmufer', b: ['werk', 'haus', 'bruch', 'haus', 'haus'], w: ['lehm', 'ziegel', 'glas'], von: '{K} wollte jeden Monat hundert Krüge. Und hat jeden Monat hundert zerschmissen.', d: 'Überall stehen Krüge. Manche haben Gesichter.' },
+    bauern: { n: 'Bauerndorf', ab: 1, f: 'Beerensammlerlager', b: ['feld', 'haus', 'feld', 'haus', 'feld', 'haus'], w: ['nahrung', 'fasern'], von: 'Von zehn Säcken Korn gingen neun an {K}. Den zehnten mussten wir bewachen.', d: 'Felder bis zum Waldrand, und irgendwo gackert immer etwas.' },
+    weber: { n: 'Weberdorf', ab: 1, f: 'Flechterlager', b: ['werk', 'haus', 'feld', 'haus', 'haus'], w: ['fasern', 'stoff'], von: 'Wir haben die Banner von {K} gewebt. Jetzt weben wir Decken. Die wärmen wenigstens.', d: 'Bunte Tücher hängen zwischen den Häusern.' },
+    jaeger: { n: 'Jägerdorf', ab: 1, f: 'Jägerlager', b: ['jagd', 'haus', 'haus', 'jagd', 'haus'], w: ['fell', 'nahrung', 'leder'], von: '{K} jagte zum Vergnügen, und wir mussten die Hirsche festhalten. Beide Seiten fanden das unwürdig.', d: 'Leise Leute. Du siehst sie erst, wenn sie es wollen.' },
+    erz: { n: 'Bergmannsdorf', ab: 1, f: 'Höhlenlager', b: ['mine', 'haus', 'mine', 'haus', 'haus'], w: ['kupfer', 'zinn', 'kohle', 'eisen', 'silber', 'gold'], von: 'Unter Tage haben wir gesungen, damit {K} oben besser schläft. Falsch, und mit Absicht.', d: 'Die Bewohner blinzeln in der Sonne und kennen jeden Stollen.' },
+    sand: { n: 'Glasmacherdorf', ab: 3, f: 'Lager an der Sandgrube', b: ['bruch', 'haus', 'werk', 'haus', 'haus'], w: ['sand', 'glas'], von: '{K} wollte einen Spiegel, in dem man nur gut aussieht. Seitdem machen wir lieber Fenster.', d: 'Abends leuchtet das ganze Dorf vom Ofen.' },
+    salz: { n: 'Salzsiederdorf', ab: 2, f: 'Lager am Salzsee', b: ['mine', 'haus', 'haus', 'feld', 'haus'], w: ['salz', 'kalk', 'schwefel'], von: '{K} ließ das Salz zählen. Korn für Korn. Drei von uns sind darüber eingeschlafen.', d: 'Alles schmeckt hier ein bisschen nach Meer, auch der Wind.' },
   };
   const ENDE = ['dorf', 'hagen', 'roda', 'wies', 'bach', 'kamp', 'loh', 'weiler', 'brunn', 'kate', 'ohl', 'büttel'], ALT = ['Oma Trude', 'Der alte Henk', 'Muhme Ilse', 'Gevatter Jost', 'Die lange Berta', 'Onkel Veit', 'Tante Resi', 'Der stille Bruno', 'Mutter Grete', 'Vater Lenz', 'Die flinke Lotte', 'Der krumme Otto'];
   const infos = new Map(); let laute = {};
@@ -25,12 +25,12 @@ const Dorf = (() => {
   const plane = (x, y, I, boden, nr) => Koenig.plane(x, y, 9, boden, () => true, nr, ART[I.k].b, 9);
   const leer = { v: 0, a: 0, t: 0 }, st = i => (G.df || {})[i] || leer, nimm = i => G.df[i] || (G.df[i] = { v: 0, a: 0, t: 0 });
   const alle = () => !OM || !OM.weit ? [] : OM.weit.an().filter(R => R.df).map(R => R.df), hier = i => alle().find(d => d.id === i), mitarbeiter = () => Object.keys(G.df || {}).filter(i => G.df[i].a);
-  const kennung = () => alle().map(d => d.id + st(d.id).t).join();
+  const kennung = () => Math.min(6, era()) + alle().map(d => d.id + st(d.id).t).join();
   const platz = d => ({ x: d.x * 16 + 8, y: (d.y + 2) * 16 + 10 });
 
   function haeuser(m, liste, stufe) {
     for (const d of alle()) {
-      const I = info(d.id), s = st(d.id), e = Math.min(11, 1 + s.t), p = platz(d); d.b.forEach(([t, x, y, v], n) => { if (BUILD[t].u <= Math.max(1, e)) liste.push({ id: 7e6 + strHash(d.id) % 1000 * 100 + n, kg: d.id, t, x, y, v, l: t === 'zentrum' ? (s.t ? e + 1 : 1) : stufe(t, e) }); });
+      const I = info(d.id), s = st(d.id), e = Math.min(era(), 1 + s.t), p = platz(d); d.b.forEach(([t, x, y, v], n) => { if (abZeit(t) <= e) liste.push({ id: 7e6 + strHash(d.id) % 1000 * 100 + n, kg: d.id, t, x, y, v, l: t === 'zentrum' ? e + 1 : stufe(t, e) }); });
       m.f.push({ t: 'dorf', df: d.id, id: 'dorf' + d.id, x: p.x, y: p.y, r: 34 }); m.deco.push({ df: d.id, k: 'schild_' + I.k, a: 0, x: p.x + 40, y: p.y - 4 });
       for (let i = 0, z = 0; i < 6 && z < 60; z++) { const a = Art.hash(z, 3, d.x) * 6.283, q = 20 + Art.hash(z, 3, d.y) * 80, x = p.x + Math.cos(a) * q, y = p.y + Math.sin(a) * q * .8, tx = x >> 4, ty = y >> 4; if (SOLID.has(gB(m, ty * m.w + tx)) || oB(m, ty * m.w + tx) || liste.some(b => tx >= b.x && tx < b.x + BUILD[b.t].s && ty >= b.y && ty < b.y + BUILD[b.t].s)) continue; m.folk.push({ df: d.id, ...(I.race ? { race: I.race } : { mensch: 1 }), x, y, hx: x, hy: y, w: Art.hash(z, 5, 1) * 4, vx: 0, vy: 0, go: 0, fr: 0, d: 0 }); i++; }
     }
@@ -53,11 +53,11 @@ const Dorf = (() => {
 
   function wirtschaft(m) { for (const i of mitarbeiter()) if (!Militaer.dorfZu(i)) gain(ware(i), proMin(i) * m); }
   const gesehen = i => !!G.opened['df' + i];
-  function tick() { if (!M.home) return; for (const d of alle()) if (!gesehen(d.id) && Math.hypot(platz(d).x - P.x, platz(d).y - P.y) < 300) { G.opened['df' + d.id] = 1; const I = info(d.id); UI.toast(tr('{S}, ein {A}').replace('{S}', I.n).replace('{A}', tr(ART[I.k].n)), 'home'); snd('talk'); } }
+  function tick() { if (!M.home) return; for (const d of alle()) if (!gesehen(d.id) && Math.hypot(platz(d).x - P.x, platz(d).y - P.y) < 300) { G.opened['df' + d.id] = 1; const I = info(d.id); UI.toast(tr('{S}, ein {A}').replace('{S}', I.n).replace('{A}', tr(era() < ART[I.k].ab ? ART[I.k].f : ART[I.k].n)), 'home'); snd('talk'); } }
   const init = () => { G.df = G.df || {}; };
   // Naechstes Dorf in der Naehe eines Punktes (Kacheln)
   const naechstes = (x, y, r = 1e9) => alle().map(d => [d, Math.hypot(d.x - x, d.y - y)]).filter(q => q[1] < r).sort((a, b) => a[1] - b[1]).map(q => q[0])[0];
-  return { ART, wuerfle, info, plane, st, nimm, alle, hier, mitarbeiter, kennung, haeuser, platz, waren, ware, proMin, preis, lehre, lehrMax, warum, heuern, teile, schenke, gabe, plus, wirtschaft, gesehen, tick, init, naechstes, weltVon, lage };
+  return { ART, art: k => era() < ART[k].ab ? ART[k].f : ART[k].n, wuerfle, info, plane, st, nimm, alle, hier, mitarbeiter, kennung, haeuser, platz, waren, ware, proMin, preis, lehre, lehrMax, warum, heuern, teile, schenke, gabe, plus, wirtschaft, gesehen, tick, init, naechstes, weltVon, lage };
 })();
 window.Dorf = Dorf;
 
@@ -72,9 +72,9 @@ window.Dorf = Dorf;
   const { esc, ic, btn, cost, VIEWS, A } = UI.kit, bar = f => `<span class="bar"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%"></i></span>`;
   VIEWS.dorf = i => {
     if (!i) return null; const I = Dorf.info(i), A_ = Dorf.ART[I.k], s = Dorf.st(i), w = Dorf.warum(i), K = Koenig.herrVon(Dorf.weltVon(i), ...Dorf.lage(i)), L = Dorf.waren(i), r = Dorf.ware(i), alt = I.race ? RACES[I.race].n : I.alt;
-    return [I.n, `<div class="card"><div class="row">${I.race ? `<img class="port" src="${WArt.portUrl(I.race)}" alt="">` : `<img class="port" src="${Portrait.url(Math.min(11, 1 + s.t), I.l, { mood: 0 })}" alt="">`}<div class="grow"><h3>${A_.n}</h3><span class="dim">${esc(tr(alt))}</span></div></div><p>„${tr(A_.von).replace('{K}', tr(K.w))}“</p><p class="dim">${A_.d}</p><p>Vertrauen: ${Math.floor(s.v)} von 100</p>${bar(s.v / 100)}</div>${w ? `<p class="no">${w}</p>` : ''}
+    return [I.n, `<div class="card"><div class="row">${I.race ? `<img class="port" src="${WArt.portUrl(I.race)}" alt="">` : `<img class="port" src="${Portrait.url(Math.min(Math.max(0, G.age), 1 + s.t), I.l, { mood: 0 })}" alt="">`}<div class="grow"><h3>${Dorf.art(I.k)}</h3><span class="dim">${esc(tr(alt))}</span></div></div><p>„${G.age < 3 ? tr('Wir gehören niemandem. Nur einander, und manchmal dem Wetter.') : tr(A_.von).replace('{K}', tr(K.w))}“</p><p class="dim">${G.age < A_.ab ? 'Ein Feuer, ein paar Leute und viele neugierige Augen.' : A_.d}</p><p>Vertrauen: ${Math.floor(s.v)} von 100</p>${bar(s.v / 100)}</div>${w ? `<p class="no">${w}</p>` : ''}
       ${s.a ? `<div class="sec"><h3>Arbeitet mit dir</h3><p class="ok">${ic(r)} ${tr('Liefert dir {N} {R} pro Minute').replace('{N}', UI.kit.fmtRate(Dorf.proMin(i))).replace('{R}', tr(RES[r].n))}</p>${L.length > 1 ? `<div class="pick">${L.map(q => btn('dfware', i + ':' + q, ic(q) + RES[q].n, { c: q === r ? 'on' : '', on: q === r })).join('')}</div>` : ''}<p class="dim">Mehr Vertrauen und mehr Wissen bringen mehr Ertrag.</p>${s.v < 100 ? cost(Dorf.gabe(i)) + btn('dfgabe', i, 'Etwas schenken', { dis: !!w || !can(Dorf.gabe(i)) }) + '<span class="dim">+6 Vertrauen</span>' : ''}</div>`
-        : `<div class="sec"><h3>Zusammenarbeiten</h3><p>Die Leute hier haben keinen König mehr und wollen auch keinen. Aber sie arbeiten gern mit dir, wenn du ihnen gibst, was ihnen fehlt.</p><p>${ic(L[0])} ${tr('Dafür liefern sie laufend: ')}${tr(RES[L[0]].n)}</p>${cost(Dorf.preis(i))}${btn('dfheuer', i, 'Material geben und zusammenarbeiten', { c: 'go', dis: !!w || !can(Dorf.preis(i)) })}</div>`}
+        : `<div class="sec"><h3>Zusammenarbeiten</h3><p>${G.age < 3 ? 'Die Leute hier bleiben gern für sich. Aber sie arbeiten mit dir, wenn du ihnen gibst, was ihnen fehlt.' : 'Die Leute hier haben keinen König mehr und wollen auch keinen. Aber sie arbeiten gern mit dir, wenn du ihnen gibst, was ihnen fehlt.'}</p><p>${ic(L[0])} ${tr('Dafür liefern sie laufend: ')}${tr(RES[L[0]].n)}</p>${cost(Dorf.preis(i))}${btn('dfheuer', i, 'Material geben und zusammenarbeiten', { c: 'go', dis: !!w || !can(Dorf.preis(i)) })}</div>`}
       <div class="sec"><h3>Wissen teilen</h3><p>${tr('Stand des Dorfes: {A} von 5').replace('{A}', s.t)}</p>${s.t >= 5 ? '<p class="ok">Sie können alles, was du ihnen beibringen kannst.</p>' : s.t >= Dorf.lehrMax() ? '<p class="dim">Mehr könnt ihr selbst noch nicht. Komm im nächsten Zeitalter wieder.</p>' : `<p>Zeig ihnen, wie ihr baut und arbeitet. Ihre Häuser werden besser, sie liefern mehr und lernen neue Waren.</p>${cost(Dorf.lehre(i))}${btn('dfwissen', i, 'Wissen teilen', { c: 'go', dis: !!w || !can(Dorf.lehre(i)) })}<span class="dim">+15 Vertrauen</span>`}</div>${UI.kit.dorfMehr ? UI.kit.dorfMehr(i) : ''}`];
   };
   const teil = (v, f) => { const n = v.indexOf(':'); f(v.slice(0, n), v.slice(n + 1)); };

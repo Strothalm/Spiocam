@@ -44,7 +44,7 @@ Object.assign(BUILD, { kerker: { line: 'sied', u: 4, s: 2, w: .45, zus: 1, schut
   }
   const AB = { frag: 'Befragen', tausch: 'Austauschen', frei: 'Freilassen', bleib: 'Einbürgern' };
   UI.kit.kerker = () => {
-    if (!best('kerker')) return `<p>Im Kerker sitzen gefasste Angreifer und Spione. Du kannst sie befragen, austauschen, freilassen oder ihnen ein neues Zuhause geben.</p>${G.line.sied + 2 >= BUILD.kerker.u ? btn('open', 'bauen', 'Kerker bauen', { c: 'go' }) : '<p class="dim">Den Kerker kannst du ab dem Mittelalter bauen.</p>'}`;
+    if (!best('kerker')) return `<p>Im Kerker sitzen gefasste Angreifer und Spione. Du kannst sie befragen, austauschen, freilassen oder ihnen ein neues Zuhause geben.</p>${zeitDa('kerker') ? btn('open', 'bauen', 'Kerker bauen', { c: 'go' }) : '<p class="dim">Den Kerker kannst du ab dem Mittelalter bauen.</p>'}`;
     return `<p>${setz(tr('{A} von {B} Betten belegt. Hier wird niemand schlecht behandelt.'), { A: m().gf.length, B: ML.gfPlatz() })}</p>${ML.hat(4) ? '' : braucht(4)}<div class="grid">${m().gf.map(g => `<div class="card"><div class="row"><div class="head" style="background-image:url(${Sprites.faceUrl(Math.max(0, G.age), lookOf(g))})"></div><div class="grow">${no(g.n)}<br><span class="dim">${tr('Kam von: ')}${tr(ML.kName(g.kg))}</span></div></div>${m().sg[g.kg] ? '<p class="ok">Dafür bekommst du deinen Spion zurück.</p>' : ''}<div class="row wrap">${Object.keys(AB).map(a => btn('mlgf', a + ':' + g.id, AB[a], { dis: a === 'frag' && !!g.v || a === 'bleib' && !ML.bleibt(g) })).join('')}</div>${ML.bleibt(g) ? '' : '<p class="dim">Zum Einbürgern braucht es Zeit und einen freien Wohnplatz.</p>'}</div>`).join('') || '<p class="dim">Alle Zellen sind leer.</p>'}</div>
       <p class="dim">Befragen warnt dich 20 Minuten lang früher. Austauschen und Freilassen verbessern deinen Ruf. Wer eingebürgert wird, arbeitet bei dir.</p>`;
   };
@@ -59,7 +59,7 @@ Object.assign(BUILD, { kerker: { line: 'sied', u: 4, s: 2, w: .45, zus: 1, schut
   UI.kit.klammer = (gruppen, akt, a) => `<div class="gruppen">${gruppen.filter(g => g[1].length).map(([n, L]) => `<div class="grp"><span>${tr(n)}</span><div class="tabs" role="tablist">${L.map(t => btn(a, t[0], tr(t[1]) + (t[3] ? ` <em>${t[3]}</em>` : ''), { c: t[0] === akt ? 'on' : '', on: t[0] === akt })).join('')}</div></div>`).join('')}</div>`;
   const SEITE = { lage, heer: () => UI.kit.heer(), wachen, spione, kerker: () => UI.kit.kerker(), technik, berichte };
   VIEWS.militaer = a => { if (!m()) return null; if (a && a !== letzt && SEITE[a]) tab = a; letzt = a; const z = ML.zuTun(); return ['Militär', UI.kit.klammer([['Überblick', [['lage', 'Lage', 1, z], ['berichte', 'Berichte', 1]]], ['Kämpfen', [['heer', 'Heer', 1], ['wachen', 'Wachen', 1]]], ['Im Verborgenen', [['spione', 'Spione', 1], ['kerker', 'Gefangene', 1, m().gf.length]]], ['Entwickeln', [['technik', 'Militärtechnik', 1, ML.stGeht() && can(disc(ML.stPreis(m().s + 1))) ? '!' : 0]]]], tab, 'mtab') + SEITE[tab]()]; };
-  UI.kit.militaerAn = () => !!m() && (G.age >= 1 || m().s >= 0 || best('kaserne') > 0 || ML.stGeht());
+  UI.kit.militaerAn = () => !!m() && (unruhig() || m().s >= 0 || best('kaserne') > 0 || ML.stGeht());
   const teil = v => { const i = v.lastIndexOf(':'); return [v.slice(0, i), v.slice(i + 1)]; }, frisch = f => v => { letzt = null; UI.kit.last = null; return f(v); };
   for (const k of ['open2', 'hrheer', 'open']) A[k] = frisch(A[k]);
   Object.assign(A, {

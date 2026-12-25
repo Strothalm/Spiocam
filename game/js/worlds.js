@@ -8,7 +8,7 @@ NODES.reliktstein = { res: 'relikt', hp: 8, tier: 6, n: 'Reliktstein' };
 BUILD.bunker = { line: 'wiss', u: 6, s: 3, w: 1.4, max: () => 1, maxL: () => 1, names: ['Torbunker'], d: 'Der Eingang in den Berg. Unten steht das Sternentor, und Raum für Raum entsteht deine Basis.' };
 BUILD.wache = { line: 'sied', u: 1, s: 2, w: .5, max: s => 1 + (s > 3) + (s > 7), maxL: () => 1, names: ['Wachturm'], d: 'Schießt auf Räuber und Angreifer in der Nähe. Wird mit jedem Zeitalter stärker.' };
 // nur einmal im ganzen Reich
-BUILD.kaserne = { line: 'sied', u: 1, s: 3, w: 1.1, zus: 1, max: s => 1 + (s > 5), names: ['Kriegerplatz', 'Lagerhof', 'Wachhof', 'Kaserne', 'Burgkaserne', 'Garnison', 'Exerzierhof', 'Stützpunkt', 'Verteidigungszentrum', 'Drohnenkaserne', 'Plasmabasis', 'Sternenwacht'], d: 'Hier werden aus Bürgern Soldaten. Sie schützen deine Städte und ziehen mit dir oder allein in den Kampf.' };
+BUILD.kaserne = { line: 'sied', u: 1, ab: 2, s: 3, w: 1.1, zus: 1, max: s => 1 + (s > 5), names: ['Kriegerplatz', 'Lagerhof', 'Wachhof', 'Kaserne', 'Burgkaserne', 'Garnison', 'Exerzierhof', 'Stützpunkt', 'Verteidigungszentrum', 'Drohnenkaserne', 'Plasmabasis', 'Sternenwacht'], d: 'Hier werden aus Bürgern Soldaten. Sie schützen deine Städte und ziehen mit dir oder allein in den Kampf.' };
 const UNIQUE = new Set(['zentrum', 'markt', 'monument', 'werkstatt', 'wissen', 'schule', 'kraftwerk', 'fusion', 'dyson', 'rampe', 'tor', 'galaxis', 'bunker']);
 
 Object.assign(MOBINFO, {

@@ -192,7 +192,7 @@ const Gate = (() => {
   const bunkerZiel = () => !!(best('bunker') && Object.values(T_().w).some(w => w.free) && !raid && !torFern && !rufFern && !dialing);
   function bunkerAngriff() { const n = torN(), T = G.towns[0]; if (Netz.an && !da_(1, T)) { const q = [...Netz.leute.values()].find(q => q.id !== Netz.id() && q.k === 'bunker'); if (q) return Netz.ev({ a: 'raid', gate: 1, T: T.id, n }, { an: q.id }); } if (da_(1, T)) return ueberfall(1, T, n); if (Netz.an || !M.ship) return fernAlarm(n, () => verlust(1, T, n)); verlust(1, T, n); }
   function raids(dt) {
-    if (!Opt.get('raids') || G.age < 1 || G.cit.length < 6 || D.god) return; if ((T_().raidT -= dt / Math.max(.4, 1 + Politik.eff('raub'))) > 0 || raid || !Netz.an && (scene || dialing || UI.modal())) return; T_().raidT = 800 + Math.random() * 600; if (G.hr.an || G.towns.some(T => T.bl)) { T_().raidT = 150; return; }
+    if (!Opt.get('raids') || !unruhig() || G.cit.length < 6 || D.god) return; if ((T_().raidT -= dt / Math.max(.4, 1 + Politik.eff('raub'))) > 0 || raid || !Netz.an && (scene || dialing || UI.modal())) return; T_().raidT = 800 + Math.random() * 600; if (G.hr.an || G.towns.some(T => T.bl)) { T_().raidT = 150; return; }
     const gate = best('bunker') && Object.values(T_().w).some(w => w.free) && Math.random() < .3, T = eins_(G.towns.filter(t => !t.bes && !t.bl)), n = gate ? torN() : Schutz.zahl();
     if (Netz.an && !da_(gate, T)) { const q = [...Netz.leute.values()].find(q => q.id !== Netz.id() && q.x != null && (gate ? q.k === 'bunker' : q.k === T.m && Math.hypot(q.x / 16 - T.x, q.y / 16 - T.y) < 30)); if (q) return Netz.ev({ a: 'raid', gate: gate ? 1 : 0, T: T.id, n }, { an: q.id }); }
     if (da_(gate, T)) return ueberfall(gate, T, n);
@@ -204,7 +204,7 @@ const Gate = (() => {
   }
   function spawn(k, x, y, lv, o) { const m = Object.assign(mkMob(k, x, y, Math.max(0, lv)), { feind: 1 }, o); M.mobs.push(m); return m; }
   function camps() { // Raeuberlager fuellen sich, wenn man in die Naehe kommt. Auf fremden Welten sitzen dort die Gegner dieser Welt.
-    const We = M.welt && weltOf(M.id); for (const f of M.f) if (f.t === 'camp') { const d = Math.hypot(f.x - P.x, f.y - P.y); if (d < 330 && !f.on && G.age > 0 && (T_().camps[f.id] || 0) < G.time) { f.on = 1; if (M.mobs.some(m => m.camp === f.id)) continue; const lv = We ? We.lv : Math.min(G.age, G.gear.weapon); for (let i = 0; i < 3 + Math.min(4, G.age >> 1); i++) for (let t = 0; t < 12; t++) { const x = f.x + (Math.random() - .5) * 90, y = f.y + (Math.random() - .3) * 70; if (!solid(x >> 4, y >> 4)) { spawn(We ? We.mobs[i % We.mobs.length] : Arten.raub(i), x, y, lv, { camp: f.id }); break; } } } else if (f.on && d > 700) { f.on = 0; M.mobs = M.mobs.filter(m => m.camp !== f.id || m.ow); } }
+    const We = M.welt && weltOf(M.id); for (const f of M.f) if (f.t === 'camp') { const d = Math.hypot(f.x - P.x, f.y - P.y); if (d < 330 && !f.on && (We || unruhig()) && (T_().camps[f.id] || 0) < G.time) { f.on = 1; if (M.mobs.some(m => m.camp === f.id)) continue; const lv = We ? We.lv : Math.min(G.age, G.gear.weapon); for (let i = 0; i < 3 + Math.min(4, G.age >> 1); i++) for (let t = 0; t < 12; t++) { const x = f.x + (Math.random() - .5) * 90, y = f.y + (Math.random() - .3) * 70; if (!solid(x >> 4, y >> 4)) { spawn(We ? We.mobs[i % We.mobs.length] : Arten.raub(i), x, y, lv, { camp: f.id }); break; } } } else if (f.on && d > 700) { f.on = 0; M.mobs = M.mobs.filter(m => m.camp !== f.id || m.ow); } }
   }
 
   /* ---------- Kampf ---------- */

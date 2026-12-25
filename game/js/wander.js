@@ -37,7 +37,7 @@ const Wander = (() => {
   }
   function names(n) { const used = new Set(G.cit.map(c => c.n)); for (const g of W().L) for (const p of g.p) used.add(p.n); return Array.from({ length: n }, () => { const pool = NAMES.filter(x => !used.has(x)), x = pool.length ? one(pool) : one(NAMES) + ' ' + (rnd(90) + 2); used.add(x); return x; }); }
   function spawn(kind) {
-    const first = !W().j && W().n === 1, at = (first && place(1)) || place(); if (!at) return null; const k = kind || (first ? 'familie' : one(Object.keys(ART).filter(a => a !== 'flucht' || G.age > 0))), A = ART[k], n = first ? 2 : A.min + rnd(A.max - A.min + 1);
+    const first = !W().j && W().n === 1, at = (first && place(1)) || place(); if (!at) return null; const k = kind || (first ? 'familie' : one(Object.keys(ART).filter(a => a !== 'flucht' && a !== 'haendler' || (a === 'flucht' ? unruhig() : G.age > 0)))), A = ART[k], n = first ? 2 : A.min + rnd(A.max - A.min + 1);
     const g = { id: W().n++, k, x: at[0] * 16 + 8, y: at[1] * 16 + 8, st: 0, end: G.time + 1100, tr: 0, p: names(n).map((nm, i) => ({ id: G.nid++, n: nm, h: rnd(4), xp: i && k === 'familie' ? 0 : Math.round((A.xp || 10) * (.6 + Math.random() * .8) * (1 + era() * .4)), kid: k === 'familie' && i > 1 ? 1 : 0 })) };
     g.w = first ? null : k === 'flucht' && Opt.get('raids') && Math.random() < .7 ? 'schutz' : Math.random() < .45 ? 'essen' : null; W().L.push(g); put(g);
     rauch(g); return g;
@@ -72,7 +72,7 @@ const Wander = (() => {
     drop(g); const T = G.towns[0], fam = g.p.length > 1 ? g.p[0].id : 0;
     for (const p of g.p) { const c = { id: p.id, n: p.n, h: p.h, j: p.kid ? KIND : null, xp: p.xp }; if (fam) c.f = fam; if (p.kid) c.kid = G.time + GROW; G.cit.push(c); W().j++; }
     if (G.autoJob) autoAssign(); bond(6); snd('level'); if (OM === EARTH) burst(T.x * 16 + 8, T.y * 16 + 20, '#ffd45c', 34); const A = ART[g.k]; log(`${list(g.p)} ${g.p.length > 1 ? 'sind' : 'ist'} eingezogen`);
-    if (A.wissen) { const n = amount('wissen', 4, era()); gain('wissen', n, true); UI.toast(`${g.p[0].n} bringt alte Schriften mit: +${fmt(n)} Wissen`, 'wissen'); } else if (A.ware) { const L = Object.keys(MATS[era()]).filter(r => G.seen[r]); const r = L.length ? one(L) : 'holz', n = amount(r, 4, era()); gain(r, n, true); UI.toast(`${g.p[0].n} bringt Ware mit: +${fmt(n)} ${RES[r].n}`, r); } else UI.toast(`${list(g.p)} ${g.p.length > 1 ? 'wohnen' : 'wohnt'} jetzt in ${G.town}`, 'home');
+    if (A.wissen) { const n = amount('wissen', 4, era()); gain('wissen', n, true); UI.toast(`${g.p[0].n} ${era() < 3 ? 'weiß eine Menge' : 'bringt alte Schriften mit'}: +${fmt(n)} Wissen`, 'wissen'); } else if (A.ware) { const L = Object.keys(MATS[era()]).filter(r => G.seen[r]); const r = L.length ? one(L) : 'holz', n = amount(r, 4, era()); gain(r, n, true); UI.toast(`${g.p[0].n} bringt Ware mit: +${fmt(n)} ${RES[r].n}`, r); } else UI.toast(`${list(g.p)} ${g.p.length > 1 ? 'wohnen' : 'wohnt'} jetzt in ${G.town}`, 'home');
   }
   const list = p => p.length < 2 ? p[0].n : p.length < 4 ? p.map(x => x.n).join(` ${tr('und')} `) : `${p[0].n} ${tr('und')} ${p.length - 1} ${tr('weitere')}`;
   const fuehre = g => !Netz.an || g.ow === Netz.id();

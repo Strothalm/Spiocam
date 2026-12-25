@@ -57,9 +57,11 @@ const townsOn = id => G.towns.filter(t => t.m === id);
 function town(x = P.x / 16, y = P.y / 16) { let b = null, bd = 1e9; if (M && M.home) for (const t of G.towns) if (t.m === M.id) { const d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; b = t; } } return b || G.towns[0]; }
 const townOf = b => G.towns.find(t => t.id === (b.c || 0)) || G.towns[0];
 const lineOf = t => G.line[BUILD[t].line];
-// Bis zu welcher Stufe darf gerade gebaut werden? Hoechstens ein Zeitalter voraus. Was in alten Spielstaenden schon weiter ist, bleibt stehen und wartet.
-const zeitMax = () => Math.max(0, G.age) + 1, bauStufe = t => Math.min(lineOf(t), zeitMax()), maxOf = b => maxLevel(b.t, bauStufe(b.t));
-const capB = (t, c = town().id) => { if (bauStufe(t) < BUILD[t].u || (t === 'bunker' && G.gt.ring < 2)) return 0; const n = BUILD[t].max(bauStufe(t)); return c && !UNIQUE.has(t) ? Math.ceil(n * .6) : n; };
+// Bis zu welcher Stufe darf gerade gebaut werden? Nichts vor seinem Zeitalter. Was in alten Spielstaenden schon weiter ist, bleibt stehen und wartet.
+const zeitMax = () => Math.max(0, G.age), bauStufe = t => Math.min(lineOf(t), zeitMax()), maxOf = b => maxLevel(b.t, bauStufe(b.t));
+// u = Zeitalter, ab dem ein Gebaeude zaehlt (Stufen, Namen, Aussehen), ab = Zeitalter, ab dem man es wirklich bauen darf. Raeuber, Koenige und Krieg gibt es erst ab UNRUHE.
+const abZeit = t => Math.max(BUILD[t].u, BUILD[t].ab || 0), zeitDa = t => bauStufe(t) >= BUILD[t].u && Math.max(0, G.age) >= abZeit(t), UNRUHE = 2, unruhig = () => G.age >= UNRUHE;
+const capB = (t, c = town().id) => { if (!zeitDa(t) || (t === 'bunker' && G.gt.ring < 2)) return 0; const n = BUILD[t].max(bauStufe(t)); return c && !UNIQUE.has(t) ? Math.ceil(n * .6) : n; };
 const capCit = () => G.b.reduce((n, b) => n + (b.t === 'haus' ? homeCap(b.l) : 0), 0) + Math.round(Politik.eff('wohn'));
 /* Aussehen der Buerger: aus der Kennung gewuerfelt, dadurch steht nichts Zusaetzliches im Spielstand */
 const LOOKS = new Map(); function lookOf(c) { if (typeof c.h === 'string') return c.h; const k = (c.id * 7 + strHash(c.n || '')) % 160; let l = LOOKS.get(k); if (!l) { let s = k * 7919 + 13; LOOKS.set(k, l = Figures.randomLook(() => (s = s * 16807 % 2147483647) / 2147483647, true)); } return l; }
@@ -86,10 +88,10 @@ function nutzen(b) {
 function grosserSchritt(b) { const B = BUILD[b.t], f = B.pick ? slots : b.t === 'haus' ? homeCap : null; if (!f) return null; for (let l = b.l + 1; l < b.l + 12; l++) if (f(l) > f(b.l)) return [l, B.pick ? 'ein Arbeitsplatz mehr' : 'Platz für einen Bürger mehr']; return null; }
 const perMin = b => { const r = b.p; if (!r) return 0; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b) * Krieg.lauf(b) * Versorg.faktor(b); };
 const eatPerMin = () => (G.cit.length - Versorg.abgeschnitten()) * .006 * rate(Math.max(0, G.age)) * (1 - Math.min(.6, Politik.eff('essen') + Angeln.spart()));
-// Kupfer und Zinn schafft schon die erste Grube, sonst haette sie bis zur Bronzezeit nichts zu tun
-const zweig = t => Math.max(t === 'mine' ? 2 : 1, lineOf(t));
+// Kupfer und Zinn schafft schon die erste Grube, sonst haette sie bis zur Bronzezeit nichts zu tun. Ziegel brennt schon die erste Toepferei.
+const zweig = t => Math.max(t === 'mine' || t === 'werk' ? 2 : 1, bauStufe(t));
 function pickList(b) {
-  return BUILD[b.t].pick.filter(r => r === 'wissen' || (RECIPES[r] ? RES[r].e <= lineOf(b.t) && Object.keys(RECIPES[r]).every(k => G.seen[k]) : G.seen[r] && RES[r].e <= zweig(b.t)));
+  return BUILD[b.t].pick.filter(r => r === 'wissen' || (RECIPES[r] ? RES[r].e <= zweig(b.t) && Object.keys(RECIPES[r]).every(k => G.seen[k]) : G.seen[r] && RES[r].e <= zweig(b.t)));
 }
 // Warum ein Betrieb noch nichts zu tun hat
 function wasFehlt(b) {

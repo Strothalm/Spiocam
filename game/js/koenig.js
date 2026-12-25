@@ -71,7 +71,8 @@ const Koenig = (() => {
   const hol = i => (G.kg && G.kg[i]) || roh(i) || undefined, haus = i => { const k = G.kg[i]; return k && k.b || (roh(i) || { b: [] }).b; }, nimm = i => { if (G.kg[i]) return G.kg[i]; const q = roh(i); if (!q) return null; const { b, ...k } = q; return G.kg[i] = k; };
   // Alle auf der Karte, auf der gerade gespielt wird: die der Heimat, die wachen Gebiete und jedes, in dem schon etwas geschah
   const alle = () => { if (!G || !G.kg || !OM) return []; const w = OM.id || 'erde', L = Object.keys(G.kg).filter(i => weltVon(i) === w && (KOENIGE[i] || i.includes('~') && (G.kg[i].st > 1 || roh(i)))); if (OM.weit) for (const R of OM.weit.an()) if (R.kg && !G.kg[R.kg.id]) L.push(R.kg.id); return L; };
-  const zeit = i => Math.min(11, Math.max(Math.max(0, G.age), Math.min(info(i).e, Math.max(0, G.age) + 2))), kraft = i => Math.max(info(i).e, Math.min(Math.max(0, G.age), G.gear.weapon));
+  // Fremde Staedte sind immer genau so weit wie du, damit nichts vor seiner Zeit herumsteht
+  const zeit = i => Math.min(11, Math.max(0, G.age)), kraft = i => Math.max(info(i).e, Math.min(Math.max(0, G.age), G.gear.weapon));
   const wachen = i => Math.max(2, Math.round((info(i).wa + Math.floor(Math.max(0, G.age - info(i).e) / 3)) * (1 - hol(i).r * .006)));
   const stufe = (t, e) => t === 'zentrum' ? e + 1 : BUILD[t].maxL ? 1 : Math.max(1, (e - BUILD[t].u) * LV + 2);
   const platz = i => { const k = hol(i); return { x: k.x * K + 8, y: (k.y + 3) * K + 10 }; };
@@ -125,10 +126,10 @@ const Koenig = (() => {
     for (const id of L) {
       const k = hol(id), I = info(id), e = zeit(id), p = platz(id);
       if (k.st > 1) continue;
-      haus(id).forEach(([t, x, y, v], n) => { if (BUILD[t].u <= e) liste.push({ id: 5e6 + strHash(id) % 1000 * 100 + n, kg: id, t, x, y, v, l: stufe(t, e) }); });
-      m.f.push({ t: 'burg', kg: id, id: 'burg' + id, x: p.x, y: p.y, r: 38 }); for (const s of [-1, 1]) m.deco.push({ kg: id, k: 'fahne', a: I.fa, x: p.x + s * 44, y: p.y - 2 });
+      haus(id).forEach(([t, x, y, v], n) => { if (abZeit(t) <= e) liste.push({ id: 5e6 + strHash(id) % 1000 * 100 + n, kg: id, t, x, y, v, l: stufe(t, e) }); });
+      m.f.push({ t: 'burg', kg: id, id: 'burg' + id, x: p.x, y: p.y, r: 38 }); if (unruhig()) for (const s of [-1, 1]) m.deco.push({ kg: id, k: 'fahne', a: I.fa, x: p.x + s * 44, y: p.y - 2 });
       const leute = (n, o, R) => { for (let i = 0, z = 0; i < n && z < 90; z++) { const a = Art.hash(z, n, k.x) * 6.283, d = R + Art.hash(z, n, k.y) * 90, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d * .8, tx = x >> 4, ty = y >> 4; if (SOLID.has(gB(m, ty * m.w + tx)) || oB(m, ty * m.w + tx) || liste.some(b => tx >= b.x && tx < b.x + BUILD[b.t].s && ty >= b.y && ty < b.y + BUILD[b.t].s)) continue; m.folk.push({ kg: id, mensch: 1, x, y, hx: x, hy: y, w: Art.hash(z, 5, 1) * 4, vx: 0, vy: 0, go: 0, fr: 0, d: 0, ...o(i) }); i++; } };
-      if (!k.st) { leute(5 + I.h, () => ({}), 24); leute(Math.min(8, I.wa), i => ({ sol: i % 3 === 2 ? 'schuetz' : 'soldat' }), 46); }
+      if (!k.st) { leute(5 + I.h, () => ({}), 24); if (unruhig()) leute(Math.min(8, I.wa), i => ({ sol: i % 3 === 2 ? 'schuetz' : 'soldat' }), 46); }
     }
     Dorf.haeuser(m, liste, stufe);
     return liste;
@@ -137,7 +138,7 @@ const Koenig = (() => {
   /* ---------- Kampf ---------- */
   const frei = (x, y) => !solid(x >> 4, y >> 4) && !raumAt(x >> 4, y >> 4), meine = i => M.mobs.filter(m => m.kg === i);
   function stelle(id, k, x, y, o) { const m = Object.assign(mkMob(k, x, y, kraft(id)), { feind: 1, kg: id, angry: 1 }, o); M.mobs.push(m); return m; }
-  function warum(id) { const k = hol(id); return G.age < 1 ? 'Solange dein Dorf in der Steinzeit lebt, nimmt dich hier niemand ernst. Komm in der Jungsteinzeit wieder.' : k.st === 1 ? 'Der Kampf läuft schon.' : !hier(id) || !k || Math.hypot(platz(id).x - P.x, platz(id).y - P.y) > 420 ? 'Dafür musst du in der Stadt sein.' : ''; }
+  function warum(id) { const k = hol(id); return !unruhig() ? 'Hier wohnen Fremde. Noch wollen sie unter sich bleiben. Komm in der Bronzezeit wieder.' : k.st === 1 ? 'Der Kampf läuft schon.' : !hier(id) || !k || Math.hypot(platz(id).x - P.x, platz(id).y - P.y) > 420 ? 'Dafür musst du in der Stadt sein.' : ''; }
   function krieg(id) {
     const w = warum(id); if (w) return UI.toast(w); const k = nimm(id); if (k.st) return; const p = platz(id), heer = Krieg.stelleAuf({ m: M, kg: id, ort: info(id).n, volk: k.r >= 80 ? 5 : k.r >= 40 ? 3 : 0 }), n = Math.min(26, wachen(id) + Math.round(heer * .75)); Object.assign(k, { st: 1, kk: 0, t: Math.round(G.time) }); leer = 0; rebuild();
     for (let i = 0, z = 0; i < n && z < 400; z++) { const a = Math.random() * 6.283, d = 60 + Math.random() * 110, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d * .85; if (!frei(x, y) || Math.hypot(x - P.x, y - P.y) < 62) continue; stelle(id, i % 3 === 2 ? 'schuetz' : 'soldat', x, y); i++; }
@@ -156,7 +157,7 @@ const Koenig = (() => {
   function sieg(id, friedlich) {
     const k = nimm(id), I = info(id); if (!k || k.st > 1) return; const w = weltVon(id), e = zeit(id), a = Math.max(0, G.age); k.st = 2; M.mobs = M.mobs.filter(m => m.kg !== id); Gate.gefolge([]);
     const T = { id: G.nid++, m: w, x: k.x, y: k.y, n: I.n, kg: id }; G.towns.push(T); const neu = [];
-    for (const [t, x, y, v] of haus(id)) { if (BUILD[t].u > e) continue; const b = { id: G.nid++, t, x, y, v, l: t === 'zentrum' ? a + 1 : Math.max(1, Math.min(stufe(t, e), maxLevel(t, Math.max(0, bauStufe(t))))), c: T.id }; if (w !== 'erde') b.m = w; G.b.push(b); neu.push(b); if (isProd(t)) b.p = t === 'feld' || t === 'jagd' ? 'nahrung' : pickList(b)[0]; }
+    for (const [t, x, y, v] of haus(id)) { if (abZeit(t) > e) continue; const b = { id: G.nid++, t, x, y, v, l: t === 'zentrum' ? a + 1 : Math.max(1, Math.min(stufe(t, e), maxLevel(t, Math.max(0, bauStufe(t))))), c: T.id }; if (w !== 'erde') b.m = w; G.b.push(b); neu.push(b); if (isProd(t)) b.p = t === 'feld' || t === 'jagd' ? 'nahrung' : pickList(b)[0]; }
     // Die Buerger bringen ihre Haeuser mit und arbeiten weiter
     const n = Math.max(4, Math.round(neu.reduce((s, b) => s + (b.t === 'haus' ? homeCap(b.l) : 0), 0) * .8)), da = new Set(G.cit.map(c => c.n)), pool = NAMES.filter(q => !da.has(q)), jobs = neu.filter(b => isProd(b.t) && b.p).sort((x, y) => (y.p === 'nahrung') - (x.p === 'nahrung')).flatMap(b => Array(slots(b.l)).fill(b.id));
     for (let i = 0; i < n; i++) { const nm = pool.length ? pool.splice(Math.random() * pool.length | 0, 1)[0] : NAMES[Math.random() * NAMES.length | 0] + ' ' + (G.nid % 90 + 2); G.cit.push({ id: G.nid++, n: nm, h: Math.random() * 4 | 0, j: jobs[i] || null, xp: 60 * e }); }
@@ -185,7 +186,7 @@ const Koenig = (() => {
     if (!G.kg) return; for (const i in G.kg) if (G.kg[i].st === 1 && Netz.leiter() && G.time - G.kg[i].t > 14) friede(i, !hier(i)); if (!M.home) return;
     for (const id of alle()) {
       const k = hol(id), d = Math.hypot(platz(id).x - P.x, platz(id).y - P.y); if (d > 2600) continue; if (k.st === 1 && !G.kg[id]) continue;
-      if (k.st < 2 && d < (KOENIGE[id] ? 330 : 420) && !gesehen(id)) { if (KOENIGE[id]) k.s = 1; else G.opened['kg' + id] = 1; UI.toast(tr('{S}. Hier herrscht {K}.').replace('{S}', info(id).n).replace('{K}', tr(info(id).w)), 'home'); snd('horn'); }
+      if (k.st < 2 && d < (KOENIGE[id] ? 330 : 420) && !gesehen(id)) { if (KOENIGE[id]) k.s = 1; else G.opened['kg' + id] = 1; UI.toast(unruhig() ? tr('{S}. Hier herrscht {K}.').replace('{S}', info(id).n).replace('{K}', tr(info(id).w)) : tr('{S}. Hier wohnen Fremde.').replace('{S}', info(id).n), 'home'); snd(unruhig() ? 'horn' : 'talk'); }
       if (k.st === 1) { if (d < 800) { if (G.time - k.t > 4) k.t = Math.round(G.time); if (M.mobs.some(m => m.kg === id)) leer = 0; else if ((leer += dt) > 8) { leer = 0; friede(id); } } }
       else if (M.mobs.some(m => m.kg === id && !m.ow)) M.mobs = M.mobs.filter(m => m.kg !== id || m.ow);
     }
@@ -217,6 +218,7 @@ window.Koenig = Koenig;
   const { btn, cost, VIEWS, A } = UI.kit, bar = f => `<span class="bar"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%"></i></span>`;
     VIEWS.koenig = id => {
       const k = id && Koenig.hol(id), I = Koenig.info(id); if (!k || k.st > 1) return null; const e = Koenig.zeit(id), l = Koenig.kraft(id), w = Koenig.warum(id), stark = G.gear.weapon >= l, voll = k.r >= 100;
+      if (!unruhig()) return [I.n, `<div class="card"><div class="row"><img class="port" src="${Portrait.url(e, I.l, { mood: 0 })}" alt=""><div class="grow"><h3>Fremde</h3><span class="dim">Sie sehen dich lange an. Dann winkt ein Kind.</span></div></div><p>${w || 'Hier wohnen Fremde. Noch wollen sie unter sich bleiben. Komm in der Bronzezeit wieder.'}</p></div>`];
       return [I.n, `<div class="card"><div class="row"><img class="port" src="${Portrait.url(e, I.l, { mood: 0 })}" alt=""><div class="grow"><h3>${I.w}</h3><span class="dim">${I.d}</span></div></div><p>„${I.sagt}“</p></div>
         ${w ? `<p class="no">${w}</p>` : ''}
         <div class="sec"><h3>Das Volk gewinnen</h3><p>Verschenke, was die Leute brauchen, oder vertreibe Räuber in der Umgebung. Je mehr Rückhalt du hast, desto weniger Wachen kämpfen. Bei 100 öffnet dir die Stadt von selbst die Tore, ganz ohne Kampf.</p><p>Rückhalt: ${Math.floor(k.r)} von 100</p>${bar(k.r / 100)}

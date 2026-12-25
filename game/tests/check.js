@@ -5,11 +5,11 @@ const out = vm.runInContext(src + `;(() => {
   const err = [], has = new Set(), line = { sied: 0, natur: 0, berg: 0, hand: 0, wiss: 0, ener: -1, raum: -1 }, lv = {}, gear = { tool: 0, weapon: 0, armor: 0 }, seen = {};
   for (const e in MATS) for (const r in MATS[e]) if (!RES[r]) err.push('unbekannt ' + r);
   const ok = c => Object.keys(c).every(r => has.has(r)); let ch = true, rounds = 0;
-  while (ch && rounds++ < 6000) { ch = false; const alter = zeitVon(line), mx = l => Math.min(line[l], alter + 1); const add = r => { if (!has.has(r)) { has.add(r); ch = true; } };
+  while (ch && rounds++ < 6000) { ch = false; const alter = zeitVon(line), mx = l => Math.min(line[l], alter); const add = r => { if (!has.has(r)) { has.add(r); ch = true; } };
     ['baum', 'stein', 'busch', 'schilf', 'lehm', 'sand', 'kalk', 'quarz', 'oelq', 'rune'].forEach(k => gear.tool >= NODES[k].tier && add(NODES[k].res)); add('feuerstein'); add('fell');
     DEPTH.forEach(d => d && gear.tool >= d.tier && Object.keys(d.ores).forEach(add));
     for (const d in DEST) { const D = DEST[d]; if (!seen[d] && (lv[D.via] || 0) >= D.pl && ok(fuelCost(d)) && (D.via === 'tor' || [0, 1, 2].every(i => ok(partCost(d, i))))) { seen[d] = 1; ch = true; } if (seen[d]) D.res.forEach(r => gear.tool >= NODES[r].tier && add(r)); }
-    for (const r in RECIPES) if (lv[REFINER[r]] && RES[r].e <= line.hand && ok(RECIPES[r])) add(r);
+    for (const r in RECIPES) if (lv[REFINER[r]] && RES[r].e <= Math.max(2, Math.min(line.hand, alter)) && ok(RECIPES[r])) add(r);
     for (const t in BUILD) if (t !== 'zentrum' && mx(BUILD[t].line) >= BUILD[t].u && (lv[t] || 0) < maxLevel(t, mx(BUILD[t].line)) && ok(levelCost(t, (lv[t] || 0) + 1))) { lv[t] = (lv[t] || 0) + 1; ch = true; }
     for (const g in gear) if (lv.werkstatt && gear[g] < 12 && gear[g] <= Math.min(line.hand, alter) && ok(gearCost(g, gear[g] + 1))) { gear[g]++; ch = true; }
     for (const l in line) { const s = line[l]; if (s >= 11 || !ok(lineCost(l, s))) continue; if (s < 0) { if (Object.entries(LINES[l].need).every(([k, v]) => line[k] >= v)) { line[l] = LINES[l].start; ch = true; } continue; }
