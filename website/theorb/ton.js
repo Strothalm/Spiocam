@@ -1,8 +1,9 @@
 /* Musik und Natur, alles hier gerechnet, es wird keine Datei geladen. Eine kleine Pixelmelodie mit Wind, Wasser und Tieren, passend zur Tageszeit im Bild.
-   Browser erlauben Ton erst nach einem Klick, darum beginnt alles leise mit der ersten Beruehrung. Der Knopf oben rechts schaltet um und merkt sich das im Browser. */
+   Die Musik beginnt von selbst, sobald der Browser es erlaubt, sonst mit der ersten Beruehrung. Der Knopf oben rechts schaltet um und merkt sich das im Browser. */
 {
   const knopf = document.querySelector('#ton'), kugel = document.querySelector('#orb'), merke = v => { try { if (v == null) return localStorage.getItem('ton'); localStorage.setItem('ton', v); } catch (e) { /* ohne Speicher gilt es bis zum Neuladen */ } };
-  let an = merke() !== '0', C = null, raus, musik, natur, hall, echo, rausch, puls, naechster = 0, schritt = 0, uhr = 0, tier = 0, alt = 0, zeit = document.documentElement.dataset.zeit || 'tag', spielt = zeit;
+  const stumm = location.hash === '#stumm'; if (stumm) { merke('0'); history.replaceState(null, '', location.pathname); }
+  let an = merke() !== '0' && !stumm, C = null, raus, musik, natur, hall, echo, rausch, puls, naechster = 0, schritt = 0, uhr = 0, tier = 0, alt = 0, zeit = document.documentElement.dataset.zeit || 'tag', spielt = zeit;
   const hz = n => 440 * 2 ** ((n - 69) / 12), zufall = (a, b) => a + Math.random() * (b - a), eins = L => L[Math.random() * L.length | 0];
   /* s Laenge eines Achtels, b Bass je Takt, a Begleitung je Takt, m Melodie: acht Achtel je Takt, 0 ist Pause */
   const LIED = {
@@ -43,12 +44,12 @@
   async function start() { if (!an || document.hidden) return; if (!C) baue(); try { await C.resume(); } catch (e) { return; } if (C.state !== 'running') return; if (!an) return aus(); if (naechster < C.currentTime) naechster = C.currentTime + .15; clearInterval(uhr); uhr = setInterval(spiele, 250); spiele(); raus.gain.cancelScheduledValues(C.currentTime); raus.gain.setTargetAtTime(1.15, C.currentTime, .8); zeig(); }
   function aus() { clearInterval(uhr); if (C) { raus.gain.cancelScheduledValues(C.currentTime); raus.gain.setTargetAtTime(0, C.currentTime, .12); setTimeout(() => { if (!an || document.hidden) C.suspend(); }, 700); } zeig(); }
   knopf.hidden = !(self.AudioContext || self.webkitAudioContext); knopf.addEventListener('click', () => { an = !an || !C || C.state !== 'running'; merke(an ? '1' : '0'); an ? start() : aus(); });
-  const laut = () => an && C && C.state === 'running', erst = e => { if (e.target.closest?.('#ton') || e.type === 'keydown' && /^(Tab|Shift|Control|Alt|Meta|Escape)/.test(e.key)) return; if (an && (!C || C.state !== 'running')) start(); }; for (const n of ['pointerup', 'keydown']) addEventListener(n, erst, { passive: true });
+  const laut = () => an && C && C.state === 'running', erst = e => { if (e.target.closest?.('#ton') || e.type === 'keydown' && /^(Tab|Shift|Control|Alt|Meta|Escape)/.test(e.key)) return; if (an && (!C || C.state !== 'running')) start(); }; for (const n of ['pointerup', 'pointerdown', 'keydown']) addEventListener(n, erst, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!C) return; document.hidden ? aus() : start(); }); addEventListener('zeit', e => { zeit = LIED[e.detail] ? e.detail : 'tag'; });
 
   /* Geraeusche: die Kugel klingt wie ein kleines Glockenspiel, die Knoepfe wie in einem alten Spiel */
   kugel.addEventListener('click', () => { if (!laut()) return; const t = C.currentTime, L = { tag: [67, 71, 74, 79, 83], abend: [64, 67, 71, 76, 79], nacht: [62, 66, 69, 74, 78] }[zeit]; L.forEach((n, i) => { ton('sine', n + 12, t + i * .075, 1.3, .07, [raus, hall]); ton('puls', n, t + i * .075, .25, .025, [raus]); }); });
   addEventListener('pointerover', e => { if (!laut() || e.pointerType !== 'mouse') return; const g = e.target.closest?.('nav a,#orb'), j = performance.now(); if (!g || g.contains(e.relatedTarget) || j - alt < 130) return; alt = j; ton('puls', 79, C.currentTime, .07, .03, [raus]); }, { passive: true });
   addEventListener('click', e => { if (!laut() || !e.target.closest?.('nav a,#ton')) return; const t = C.currentTime; ton('puls', 67, t, .08, .05, [raus]); ton('puls', 74, t + .06, .14, .05, [raus]); });
-  zeig();
+  zeig(); start();
 }

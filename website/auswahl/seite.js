@@ -10,7 +10,7 @@
   const BAND = 30, LANG = 128, maske = quer => { const m = document.createElement('canvas'), g = m.getContext('2d'); m.width = quer ? BAND : LANG; m.height = quer ? LANG : BAND; let z = 7; const zuf = () => (z = z * 16807 % 2147483647) / 2147483647; for (let i = 0; i < BAND; i++) for (let k = 0; k < LANG; k++) if (zuf() > (i / BAND) ** .8) g.fillRect(quer ? i : k, quer ? k : i, 1, 1); return m; };
   const MQ = maske(true), MH = maske(false), schraeg = () => hoch ? .05 : .13;
   self.WELT = {
-    schnell: false,
+    schnell: false, get grenze() { return pos; },
     nach(c, W, H, S, t) {
       const p = pos, o = t * 7 | 0, r = Math.max(0, Math.min(1, p)); let tx = 0, ty = 0; if (hoch) ty = Math.round(H * r * .7); else tx = Math.round(W * r / 2);
       welt.style.transform = `translate(${tx * S}px,${ty * S}px)`; c.globalCompositeOperation = 'destination-out';
