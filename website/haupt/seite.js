@@ -14,4 +14,6 @@
     const l = $('#linkliste'); for (const q of Array.isArray(L) ? L : []) { const gut = /^https:\/\//.test(q.url || ''), e = document.createElement(gut ? 'a' : 'span'); e.className = 'glas'; if (gut) { e.href = q.url; e.rel = 'me noopener noreferrer'; e.target = '_blank'; } e.append(zeichen(q.art), String(q.name)); const li = document.createElement('li'); li.append(e); l.append(li); }
     if (l.children.length) $('#folgen').hidden = false;
   }).catch(() => { });
+  /* Liegt die Seite unter einer eigenen Adresse, geht es unten zurueck zur Auswahl */
+  const alle = $('#alle'); if (location.host !== new URL(alle.href).host) alle.hidden = false;
 }

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Einmal als root ausfuehren: Danach holt sich der Server neue Webseiten selbst von GitHub.
+# Einmal als root ausfuehren: Danach holt sich der Server neue Webseiten selbst von GitHub. Vorn steht die Auswahl, jede Person
+# hat ihre eigene Adresse. Noch einmal ausfuehren schadet nicht.
 # Neue Spielversion: die ZIPs nach /srv/www/spiele legen, der Rest passiert von selbst.
 # Aufruf: bash automatik.sh DOMAIN GITHUB-NAME/PROJEKT ZWEIG COMMIT     Abschalten: systemctl disable --now webseite-holen.timer
 set -e; umask 022
@@ -66,12 +67,38 @@ WantedBy=timers.target
 T
 systemctl daemon-reload; echo "Hole den ersten Stand, das kann eine Minute dauern ..."
 systemctl start "$U.service" || { journalctl -u "$U" -n 8 --no-pager; stopp "Das Holen klappt nicht. Deine Seiten laufen unverändert weiter. Schick mir den Text hier drüber."; }
-[ -e "$A/aktuell/haupt/index.html" ] || stopp "Es kam nichts an. Deine Seiten laufen unverändert weiter."
+[ -e "$A/aktuell/auswahl/index.html" ] && [ -e "$A/aktuell/theorb/index.html" ] || stopp "Es kam nichts an. Deine Seiten laufen unverändert weiter."
 
 # Den Webserver auf die neuen Ordner zeigen lassen
 ALT="$(mktemp -d)"; cp -a "$S/." "$ALT/"
 um() { sed -i "s#^\(\s*root \* \).*#\1$A/aktuell/$2#" "$S/$1.caddy"; }
-um "$DOMAIN" haupt; um "spiel.$DOMAIN" spiel; um "powi-test.$DOMAIN" politik
-if ! L="$(caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1)" || ! systemctl reload caddy; then cp -a "$ALT/." "$S/"; systemctl reload caddy || true; echo "$L" | tail -3; stopp "Der Webserver nimmt die Änderung nicht an. Es gilt wieder der alte Stand."; fi
+# Die Seiten der Personen bekommen dieselben Regeln wie die Hauptseite und die Spielseite
+neu() { sed "1s/.*/$2.$DOMAIN {/" "$S/$1.caddy" > "$S/$2.$DOMAIN.caddy"; um "$2.$DOMAIN" "$3"; }
+neu "$DOMAIN" strothalm haupt; neu "spiel.$DOMAIN" theorb theorb
+um "$DOMAIN" auswahl; um "spiel.$DOMAIN" spiel; um "powi-test.$DOMAIN" politik
+# Was sich nie aendert, behaelt der Browser. Bei allem anderen fragt er kurz nach, ob es neuer ist.
+for f in "$S/$DOMAIN.caddy" "$S"/*."$DOMAIN.caddy"; do
+  if grep -q '^	encode gzip$' "$f" && ! grep -q '@fest' "$f"; then sed -i '/^	encode gzip$/r /dev/stdin' "$f" <<'T'
+	@fest query v=*
+	header @fest Cache-Control "public, max-age=31536000, immutable"
+	@bild {
+		path /schrift/* /bilder/*
+		not query v=*
+	}
+	header @bild Cache-Control "public, max-age=86400"
+	@sonst {
+		not path /schrift/* /bilder/* /admin /admin/* /links.json
+		not query v=*
+	}
+	header @sonst Cache-Control no-cache
+T
+  fi
+done
+if ! L="$(caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1)" || ! systemctl reload caddy; then find "$S" -maxdepth 1 -name '*.caddy' -delete; cp -a "$ALT/." "$S/"; systemctl reload caddy || true; echo "$L" | tail -3; stopp "Der Webserver nimmt die Änderung nicht an. Es gilt wieder der alte Stand."; fi
 rm -rf -- "${ALT:?}"; systemctl enable -q --now "$U.timer"
-echo; echo "FERTIG. Änderungen an den Webseiten kommen ab jetzt von selbst, spätestens nach etwa sechs Minuten."
+echo; for n in "$DOMAIN" "strothalm.$DOMAIN" "theorb.$DOMAIN"; do
+  Z="$(getent ahostsv4 "$n" | awk 'NR==1{print $1}' || true)"
+  if [ -z "$Z" ]; then echo "ACHTUNG: Für $n fehlt noch der A-Eintrag. Sobald er da ist, geht es von selbst."
+  elif ! hostname -I | tr ' ' '\n' | grep -qxF "$Z"; then echo "ACHTUNG: $n zeigt auf $Z. Prüf, ob das dieser Server ist."; fi
+done
+echo "FERTIG. Änderungen an den Webseiten kommen ab jetzt von selbst, spätestens nach etwa sechs Minuten."
