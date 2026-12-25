@@ -1,7 +1,7 @@
 #!/bin/bash
 # Einmal als root ausfuehren: Danach holt sich der Server neue Webseiten selbst von GitHub. Vorn steht die Auswahl, jede Person
 # hat ihre eigene Adresse. Noch einmal ausfuehren schadet nicht.
-# Neue Spielversion: die ZIPs nach /srv/www/spiele legen, der Rest passiert von selbst.
+# Neue Spielversion: siehe game/server/automatik, oder die ZIPs nach /srv/www/spiele legen.
 # Aufruf: bash automatik.sh DOMAIN GITHUB-NAME/PROJEKT ZWEIG COMMIT     Abschalten: systemctl disable --now webseite-holen.timer
 set -e; umask 022
 stopp() { echo; echo "FEHLER: $*"; exit 1; }
