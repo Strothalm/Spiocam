@@ -1,0 +1,30 @@
+# Baut die Mac-App und startet sie auf echten Macs, mit Apple-Chip und mit Intel.
+name: Mac-Test
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['game/desktop/**', 'game/server/**', '.github/workflows/mac-test.yml']
+permissions:
+  contents: read
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26, macos-15-intel] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27.5', cache-dependency-path: game/desktop/klein/go.sum }
+      - name: Bauen
+        run: |
+          curl -sSfL "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-macos-universal.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          export RCODESIGN=$(ls "$RUNNER_TEMP"/apple-codesign*/rcodesign)
+          bash game/desktop/klein/mac-bauen.sh aus/bau normal; bash game/server/bauen.sh aus/server hier
+          mkdir aus/mac; (cd aus/mac && unzip -q ../bau/Demiurge-Mac.zip)
+      - name: Starten und pruefen
+        run: bash game/desktop/pruefen-mac.sh aus/mac aus/server/demiurge-server
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'bilder-${{ matrix.os }}', path: bilder/, retention-days: 1 }

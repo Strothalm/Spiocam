@@ -2,3 +2,13 @@ models/
 __pycache__/
 *.png
 .venv/
+!game/desktop/icon.png
+game/desktop/klein/spiel.zip
+game/desktop/klein/*.syso
+game/desktop/klein/*.dll
+*.exe
+aus/
+bilder/
+game/server/cmd/demiurge-server/spiel.zip
+# Die Bilder der Webseiten gehoeren dazu, der Server holt sie von hier
+!website/*/bilder/
