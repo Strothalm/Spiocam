@@ -204,14 +204,14 @@ const Gericht = (() => {
   /* ---------- Fenster ---------- */
   let offen = 0, erg = null, alleL = false; const gehoert = new Set();
   const kopf = (look, st) => `<div class="head" style="background-image:url(${Sprites.faceUrl(st == null ? era() : st, look)})"></div>`, no = n => `<b translate="no">${esc(n)}</b>`, wer = (id, n) => { const c = G.cit.find(c => c.id === id); return c ? lookOf(c) : lookOf({ id, n }); };
-  const vor = t => { const s = Math.max(0, G.time - t); return s < 60 ? tr('gerade eben') : tr('vor {N} Min.').replace('{N}', Math.floor(s / 60)); }, fert = s => `<p translate="no">${s}</p>`;
+  const vor = t => { const s = Math.max(0, G.time - t); return s < 60 ? tr('gerade eben') : tr('vor {N} Min.').replace('{N}', Math.floor(s / 60)); }, fert = s => `<p translate="no">${s}</p>`, zit = s => Lang.cur() === 'de' ? '„' + s + '“' : '“' + s + '”';
   const kom = n => (n > 0 ? '+' : '−') + String(Math.round(Math.abs(n) * 10) / 10).replace('.', DEC());
   const person = (c, k) => `<div class="row">${kopf(robe(c, era()))}<div class="grow">${no(c.n)}<br><span class="dim">${tr('Erfahrung')} ${skill(c)}. ${tr(JAHRE[jahre(c)])}.</span></div></div><p>${tr(wesen(c)[1])}</p>${k || ''}`;
   function karteAmt() {
     const c = amt(); if (!c) return `<div class="card"><h3>Das Richteramt ist frei</h3><p>Du kannst selbst urteilen oder jemanden ernennen, der das übernimmt.</p>${btn('geauf', 'amt', 'Jemanden ernennen', { c: 'go' })}</div>`;
     return `<div class="card"><h3>Im Richteramt</h3>${person(c)}<p class="dim">Entscheidet Fälle selbst, wenn du dich nicht darum kümmerst.</p><div class="row wrap">${btn('geauf', 'amt', 'Jemand anderen ernennen')}</div></div>`;
   }
-  const karteFall = x => `<div class="card"><div class="row"><h3 class="grow">${tr(FALL[x.k].n)}</h3><span class="dim">${vor(x.t)}</span></div><p>${no(x.m[0])} ${tr('und')} ${no(x.m[1])}</p>${amt() && kennt(x) ? '<p class="dim">Wer im Richteramt ist, kennt beide zu gut und überlässt dir den Fall.</p>' : ''}${btn('gefall', x.i, 'Anhören', { c: 'go' })}</div>`;
+  const karteFall = x => `<div class="card"><div class="row"><h3 class="grow">${tr(FALL[x.k].n)}</h3><span class="dim">${vor(x.t)}</span></div><p>${no(x.m[0])} ${tr('und')} ${no(x.m[1])}</p>${amt() && kennt(x) ? '<p class="dim">Wer im Richteramt ist, gehört hier selbst dazu und überlässt dir den Fall.</p>' : ''}${btn('gefall', x.i, 'Anhören', { c: 'go' })}</div>`;
   const faelle = () => { const L = wartend(); return `<div class="sec"><h3>${tr('Wartende Fälle')}: ${L.length}</h3>${L.length ? `<div class="grid">${L.map(karteFall).join('')}</div>` : '<p class="dim">Gerade streitet niemand. Das ist auch mal schön.</p>'}</div>`; };
   function letzte() {
     const L = ge().l.filter(l => FALL[l.k]); if (!L.length) return ''; return `<div class="sec"><h3>Letzte Urteile</h3>${L.map(l => { const q = FALL[l.k], u = q.u[l.u]; return `<div class="card"><div class="row"><b class="grow">${tr(q.n)}</b><span class="dim">${vor(l.t)}</span></div>${u ? fert(setz(u[0], l.m, 1) + '. <span class="' + (u[2] ? 'ok' : 'no') + '">' + tr(['Das ging daneben.', 'Ein mildes Urteil.', 'Ein kluges Urteil.'][u[2]]) + '</span>') + fert(setz(u[1], l.m, 1)) : fert(setz('{A} und {B} haben sich beim Essen selbst geeinigt.', l.m, 1))}${u && u[2] && G.time > l.t + NACH ? fert(`<span class="dim">${tr('Seitdem:')}</span> ` + setz(q.nach, l.m, 1)) : ''}<p class="dim">${l.r ? tr('Entschieden hat') + ' ' + no(l.r) : u ? tr('Hier wurde persönlich entschieden') : ''}</p></div>`; }).join('')}</div>`;
@@ -225,8 +225,8 @@ const Gericht = (() => {
   }
   const zur = () => `<div class="sec">${btn('open', 'gericht', 'Zurück')}</div>`;
   function fall(i) {
-    const x = ge().f[i]; if (!x || !FALL[x.k]) { offen = 0; return `<p>Dieser Fall ist schon entschieden.</p>${letzte()}${zur()}`; } offen = +i; const q = FALL[x.k], seite = (n, s) => `<div class="card"><div class="row">${kopf(wer(x.p[n], x.m[n]))}<div class="grow">${no(x.m[n])}</div></div>${fert('„' + setz(s, x.m, 1) + '“')}</div>`;
-    return `<div class="grid">${seite(0, q.a)}${seite(1, q.b)}</div><div class="sec"><h3>Was noch wichtig ist</h3>${q.h.map((h, n) => { const Z = h.slice(0, 2) === 'Z:', s = Z ? h.slice(2) : h; return gehoert.has(i + ':' + n) ? Z ? seite(2, s) : `<div class="card"><div class="row">${ic('scroll')}<b class="grow">Beweis</b></div>${fert(setz(s, x.m, 1))}</div>` : btn('gehoer', i + ':' + n, Z ? tr('Zeugen anhören') + ': ' + `<span translate="no">${esc(x.m[2])}</span>` : 'Beweis ansehen'); }).join('')}</div>
+    const x = ge().f[i]; if (!x || !FALL[x.k]) { offen = 0; return `<p>Dieser Fall ist schon entschieden.</p>${letzte()}${zur()}`; } offen = +i; const q = FALL[x.k], seite = (n, s) => `<div class="card"><div class="row">${kopf(wer(x.p[n], x.m[n]))}<div class="grow">${no(x.m[n])}</div></div>${fert(zit(setz(s, x.m, 1)))}</div>`;
+    return `<h3>${tr(q.n)}</h3><div class="grid">${seite(0, q.a)}${seite(1, q.b)}</div><div class="sec"><h3>Was noch wichtig ist</h3>${q.h.map((h, n) => { const Z = h.slice(0, 2) === 'Z:', s = Z ? h.slice(2) : h; return gehoert.has(i + ':' + n + ':' + x.m) ? Z ? seite(2, s) : `<div class="card"><div class="row">${ic('scroll')}<b class="grow">Beweis</b></div>${fert(setz(s, x.m, 1))}</div>` : btn('gehoer', i + ':' + n, Z ? tr('Zeugen anhören') + ': ' + `<span translate="no">${esc(x.m[2])}</span>` : 'Beweis ansehen'); }).join('')}</div>
       <div class="sec"><h3>Dein Urteil</h3>${reihe(+i).map(u => btn('geurteil', i + ':' + u, `<span translate="no">${setz(q.u[u][0], x.m, 1).replace(/<\/?b[^>]*>/g, '')}</span>`, { c: 'go' })).join('')}<p class="dim">Niemand drängt dich. Oft gibt es mehr als eine gute Lösung.</p></div>${zur()}`;
   }
   function ergebnis() {
@@ -239,7 +239,7 @@ const Gericht = (() => {
   const dienstLohn = () => { const L = Object.keys(MATS[era()]).filter(r => r !== 'wissen' && G.seen[r]); return L.length ? L[(G.nid || 0) % L.length] : 'holz'; };
   function gefangene() {
     if (!G.ml || !G.ml.gf || !G.ml.gf.length) return `<p class="dim">Zurzeit ist niemand gefangen.</p>${zur()}`; const M_ = Militaer;
-    return `<p>Jeder darf erzählen, wie es dazu kam. Dann entscheidest du.</p><div class="grid">${G.ml.gf.map(g => `<div class="card"><div class="row">${kopf(lookOf(g))}<div class="grow">${no(g.n)}<br><span class="dim">${tr('Kam von: ')}${tr(M_.kName(g.kg))}</span></div></div><p>„${tr(SAGT[g.id % SAGT.length])}“</p><div class="row wrap">${btn('gegef', 'frei:' + g.id, 'Freilassen')}${btn('gegef', 'hilf:' + g.id, 'Mithelfen lassen')}${btn('gegef', 'bleib:' + g.id, 'Aufnehmen', { dis: !M_.bleibt(g) })}</div>${M_.bleibt(g) ? '' : '<p class="dim">Zum Aufnehmen braucht es etwas Zeit und einen freien Wohnplatz.</p>'}</div>`).join('')}</div><p class="dim">Freilassen hebt deinen Ruf am meisten. Wer mithilft, macht etwas wieder gut und darf dann heim. Wer aufgenommen wird, gehört dazu.</p>${zur()}`;
+    return `<p>Jeder darf erzählen, wie es dazu kam. Dann entscheidest du.</p><div class="grid">${G.ml.gf.map(g => `<div class="card"><div class="row">${kopf(lookOf(g))}<div class="grow">${no(g.n)}<br><span class="dim">${tr('Kam von: ')}${tr(M_.kName(g.kg))}</span></div></div>${fert(zit(tr(SAGT[g.id % SAGT.length])))}<div class="row wrap">${btn('gegef', 'frei:' + g.id, 'Freilassen')}${btn('gegef', 'hilf:' + g.id, 'Mithelfen lassen')}${btn('gegef', 'bleib:' + g.id, 'Aufnehmen', { dis: !M_.bleibt(g) })}</div>${M_.bleibt(g) ? '' : '<p class="dim">Zum Aufnehmen braucht es etwas Zeit und einen freien Wohnplatz.</p>'}</div>`).join('')}</div><p class="dim">Freilassen hebt deinen Ruf am meisten. Wer mithilft, macht etwas wieder gut und darf dann heim. Wer aufgenommen wird, gehört dazu.</p>${zur()}`;
   }
   function verhandle(a, id) {
     const g = Militaer.gf(id); if (!g) return; if (a === 'frei') Militaer.KER.frei(g); else if (a === 'bleib') { if (!Militaer.bleibt(g)) return; Militaer.KER.bleib(g); }
@@ -250,12 +250,12 @@ const Gericht = (() => {
   VIEWS.gericht = a => {
     if (!steht()) return ['Gericht', `<p>${BUILD.gericht.d}</p>${zeitDa('gericht') ? btn('open', 'bauen', 'Gericht bauen', { c: 'go' }) : UI.kit.spaeter(2)}`];
     a = a || ''; if (a[0] !== 'f') offen = 0; if (a !== 'e') erg = a === 'e' ? erg : null; const n = a[0] === 'f' && ge().f[a.slice(1)];
-    return [a === 'amt' ? 'Das Richteramt' : a === 'gef' ? 'Verhandlung' : n && FALL[n.k] ? FALL[n.k].n : buildName('gericht', stufe()), a === 'amt' ? wahl() : a === 'gef' ? gefangene() : a === 'e' && erg ? ergebnis() : a[0] === 'f' ? fall(a.slice(1)) : start()];
+    return [a === 'amt' ? 'Das Richteramt' : a === 'gef' ? 'Verhandlung' : n ? 'Streitfall' : 'Gericht', a === 'amt' ? wahl() : a === 'gef' ? gefangene() : a === 'e' && erg ? ergebnis() : a[0] === 'f' ? fall(a.slice(1)) : start()];
   };
   UI.kit.gericht = b => b.kap ? '' : faelle() + gefKnopf() + karteAmt() + letzte();
   const stuben = UI.kit.stuben; UI.kit.stuben = b => (b.t === 'gericht' ? UI.kit.gericht(b) : '') + stuben(b);
   Object.assign(A, {
-    gefall: i => { UI.open('gericht', 'f' + i); return true; }, geauf: v => { UI.open('gericht', v); return true; }, gehoer: v => { gehoert.add(v); }, gealle: () => { alleL = true; },
+    gefall: i => { UI.open('gericht', 'f' + i); return true; }, geauf: v => { UI.open('gericht', v); return true; }, gehoer: v => { const x = ge().f[v.split(':')[0]]; if (x) gehoert.add(v + ':' + x.m); }, gealle: () => { alleL = true; },
     geurteil: v => { const [i, u] = v.split(':'); const e = urteile(i, +u); if (!e) { UI.open('gericht'); return true; } snd(e.q ? 'good' : 'dumpf'); recalc(); save(); erg = e; UI.open('gericht', 'e'); return true; },
     geamt: id => { const c = G.cit.find(c => c.id === +id); ge().r = frei(c) ? c.id : 0; alleL = false; if (frei(c)) { UI.toast(tr('{N} übernimmt das Richteramt und übt schon einen ernsten Blick.').replace('{N}', c.n), 'people'); snd('good'); } save(); UI.open('gericht'); return true; },
     gegef: v => { const [a, i] = v.split(':'); verhandle(a, i); },
