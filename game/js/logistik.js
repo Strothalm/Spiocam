@@ -2,13 +2,13 @@
 /* Logistikkarte: wer liefert was wohin. Vier Ebenen, die erst mit dem Reich dazukommen: das eigene Dorf, das Land, die Planeten, die Welten.
    Zwei Leinwaende: Der Hintergrund mit Land und Strecken wird nur bei Aenderungen gemalt, darueber wandern die Waren. Hier wird nichts entschieden, nur gezeigt. */
 const Logistik = (() => {
-  const { $, root, esc, ic, btn, VIEWS, A, fmtRate } = UI.kit, Q = Art.RAMP, V = Versorg, K = 6, no = s => `<b translate="no">${esc(s)}</b>`, setz = (s, o) => { s = tr(s); for (const k in o) s = s.replace('{' + k + '}', o[k]); return s; };
+  const { $, root, esc, ic, btn, VIEWS, A, fmtRate } = UI.kit, Q = Art.RAMP, F_ = Object.fromEntries(Object.entries(Q).map(([k, L]) => [k, L.map(c => `rgb(${c & 255},${c >> 8 & 255},${c >> 16 & 255})`)])), V = Versorg, K = 6, no = s => `<b translate="no">${esc(s)}</b>`, setz = (s, o) => { s = tr(s); for (const k in o) s = s.replace('{' + k + '}', o[k]); return s; };
   const zeit = s => s < 90 ? Math.max(0, Math.ceil(s)) + ' ' + tr('Sek.') : Math.ceil(s / 60) + ' ' + tr('Min.'), era = () => Math.max(0, G.age), dpr = () => Karte.dpr(), T0 = () => G.towns[0], tid = T => (T.m || 'erde');
   const lauft = b => isProd(b.t) && b.p && !b.off && !b.idle && !b.kap && workersOf(b).length > 0, spaet = () => G.age >= 5, titel = () => spaet() ? 'Logistik' : 'Warenwege';
   /* Zustand einer Strecke: Farbe, Strichmuster und Zeichen, damit niemand Farben unterscheiden muss */
   const ST = {
-    frei: { n: 'Frei', f: Q.gold[3], h: Q.gold[5], d: [] }, begl: { n: 'Begleitet', f: Q.teal[3], h: Q.teal[5], d: [], z: 'schild' }, ueb: { n: 'Überfallen', f: Q.red[3], h: Q.red[5], d: [9, 7], z: 'not' },
-    bel: { n: 'Belagert', f: Q.red[2], h: Q.red[4], d: [1, 9], z: 'feind' }, bes: { n: 'Besetzt', f: Q.metal[3], h: Q.metal[4], d: [1, 9], z: 'feind' }, fest: { n: 'Liefert laufend', f: Q.log[4], h: Q.log[5], d: [5, 5] },
+    frei: { n: 'Frei', f: F_.gold[3], h: F_.gold[5], d: [] }, begl: { n: 'Begleitet', f: F_.teal[3], h: F_.teal[5], d: [], z: 'schild' }, ueb: { n: 'Überfallen', f: F_.red[3], h: F_.red[5], d: [9, 7], z: 'not' },
+    bel: { n: 'Belagert', f: F_.red[2], h: F_.red[4], d: [1, 9], z: 'feind' }, bes: { n: 'Besetzt', f: F_.metal[3], h: F_.metal[4], d: [1, 9], z: 'feind' }, fest: { n: 'Liefert laufend', f: F_.log[4], h: F_.log[5], d: [5, 5] },
   };
 
   /* ---------- Welche Ebenen gibt es schon? ---------- */
@@ -47,7 +47,7 @@ const Logistik = (() => {
     const H = heimweg(T), k0 = b.id + ':' + b.x + ',' + b.y; if (H.weg.has(k0)) return H.weg.get(k0); const W = OM.w, s = BUILD[b.t].s, R = [vorTuer(b)]; for (let i = -1; i <= s; i++) R.push((b.y + s) * W + b.x + i, (b.y + i) * W + b.x - 1, (b.y + i) * W + b.x + s, (b.y - 1) * W + b.x + i, (b.y + s + 1) * W + b.x + i); const o = [], a = R.find(k => H.von.has(k)), mitte = [(b.x + s / 2) * 16, (b.y + s * .7) * 16], p = k => [(k % W) * 16 + 8, (k / W | 0) * 16 + 8];
     if (a !== undefined) for (let k = a; k !== -1; k = H.von.get(k)) o.push(k); const w = { k: o, p: [mitte, ...(o.length ? o.map(p) : [p(H.ziel)])] }; H.weg.set(k0, w); return w;
   }
-  let stadtId = -1; const hier = () => heim().find(T => T.id === stadtId) || heim().find(T => T === town()) || heim()[0];
+  let stadtId = -1; const hier = () => heim().find(T => T.id === stadtId) || heim().find(T => T === town()) || heim()[0] || T0();
   function dorf() {
     const T = hier(), S = []; for (const b of G.b) if ((b.c || 0) === T.id && lauft(b)) { const g = hausweg(b, T); S.push({ id: 'h' + b.id, b, p: g.p, k: g.k, st: 'frei', w: [[b.p, perMin(b)]], von: tr(buildName(b.t, b.l)), nach: T.n }); } S.sort((a, b) => a.b.y - b.b.y);
     return { S, N: [{ id: 't' + T.id, x: T.x * 16 + 8, y: (T.y + 2) * 16 + 8, n: T.n, T, eig: 1 }], F: [], T };
@@ -73,7 +73,7 @@ const Logistik = (() => {
     return { S, N, F };
   }
   const DATEN = { stadt: dorf, land, planeten, welten }; let eb = '', D_ = { S: [], N: [], F: [] };
-  function lade() { const L = ebenen(); if (!L.includes(eb)) eb = L.includes('land') ? 'land' : L[0]; D_ = DATEN[eb](); let hoch = 0; for (const s of D_.S) { s.v = wert(s.w); hoch = Math.max(hoch, s.v); } for (const s of D_.S) s.br = hoch ? Math.sqrt(s.v / hoch) : 0; return L; }
+  function lade() { const L = ebenen(); if (!L.includes(eb)) eb = L.includes('land') ? 'land' : L[0] || 'stadt'; D_ = DATEN[eb](); let hoch = 0; for (const s of D_.S) { s.v = wert(s.w); hoch = Math.max(hoch, s.v); } for (const s of D_.S) s.br = hoch ? Math.sqrt(s.v / hoch) : 0; return L; }
 
   /* ---------- Malen ---------- */
   const grund = document.createElement('canvas'), cv = document.createElement('canvas'), SI = {}; grund.id = 'logb'; cv.id = 'logc'; grund._fest = cv._fest = 1; cv.tabIndex = 0; cv.setAttribute('role', 'img'); let sel = null, raf = 0, sig = '', unfertig = 0, treffer = [], druck = null, kneif = 0; const finger = new Map();
@@ -94,37 +94,37 @@ const Logistik = (() => {
   function pfeil(c, S, f, fx, fy, u, br) { const a = auf(S, f - .02), b = auf(S, f + .02), w = Math.atan2(fy(b[1]) - fy(a[1]), fx(b[0]) - fx(a[0])), r = (5 + br * .6) * u; c.save(); c.translate(fx((a[0] + b[0]) / 2), fy((a[1] + b[1]) / 2)); c.rotate(w); c.beginPath(); c.moveTo(r, 0); c.lineTo(-r * .7, -r); c.lineTo(-r * .2, 0); c.lineTo(-r * .7, r); c.closePath(); c.fillStyle = '#fff3c8'; c.strokeStyle = '#2a130a'; c.lineWidth = 2 * u; c.stroke(); c.fill(); c.restore(); }
   const zeichenBild = z => z === 'schild' ? Sprites.icon('schild') : Karte.icons[z];
   function ring(c, x, y, r, u) { c.strokeStyle = '#2a130a'; c.lineWidth = 5 * u; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.strokeStyle = '#fff3c8'; c.lineWidth = 3 * u; c.stroke(); }
-  function hell(c, s, x, y, u) { c.font = 17 * u + 'px Jersey20,monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(s).width / 2 + 8 * u; x = Math.max(w + 8 * u, Math.min(c.canvas.width - w - 8 * u, x)); y = Math.min(c.canvas.height - 20 * u, y); c.lineJoin = 'round'; c.lineWidth = 5 * u; c.strokeStyle = Q.blue[0]; c.strokeText(s, x, y); c.fillStyle = Q.gold[5]; c.fillText(s, x, y); }
+  function hell(c, s, x, y, u) { c.font = 17 * u + 'px Jersey20,monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(s).width / 2 + 8 * u; x = Math.max(w + 8 * u, Math.min(c.canvas.width - w - 8 * u, x)); y = Math.min(c.canvas.height - 20 * u, y); c.lineJoin = 'round'; c.lineWidth = 5 * u; c.strokeStyle = F_.blue[0]; c.strokeText(s, x, y); c.fillStyle = F_.gold[5]; c.fillText(s, x, y); }
   function nacht(c, w, h, u) {
-    c.fillStyle = Q.blue[0]; c.fillRect(0, 0, w, h); const g = c.createRadialGradient(0, h / 2, 0, 0, h / 2, w * .9); g.addColorStop(0, eb === 'planeten' ? 'rgba(168,96,32,.5)' : 'rgba(87,44,90,.45)'); g.addColorStop(1, 'rgba(20,22,46,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let i = 0; i < 150; i++) { const a = Art.hash(i, 3, 7), b = Art.hash(i, 9, 2), s = Art.hash(i, 5, 5); c.fillStyle = s > .8 ? Q.gold[5] : s > .5 ? Q.blue[5] : Q.blue[3]; const q = (s > .93 ? 2 : 1) * u; c.fillRect(Math.round(a * w), Math.round(b * h), q, q); }
+    c.fillStyle = F_.blue[0]; c.fillRect(0, 0, w, h); const g = c.createRadialGradient(0, h / 2, 0, 0, h / 2, w * .9); g.addColorStop(0, eb === 'planeten' ? 'rgba(168,96,32,.5)' : 'rgba(87,44,90,.45)'); g.addColorStop(1, 'rgba(20,22,46,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let i = 0; i < 150; i++) { const a = Art.hash(i, 3, 7), b = Art.hash(i, 9, 2), s = Art.hash(i, 5, 5); c.fillStyle = s > .8 ? F_.gold[5] : s > .5 ? F_.blue[5] : F_.blue[3]; const q = (s > .93 ? 2 : 1) * u; c.fillRect(Math.round(a * w), Math.round(b * h), q, q); }
   }
-  const bahn = (c, w, h, u, x, y, R, q, hell) => { c.strokeStyle = hell ? Q.gold[3] : Q.blue[3]; c.globalAlpha = hell ? .75 : .5; c.lineWidth = 1.5 * u; c.setLineDash([2 * u, 5 * u]); c.beginPath(); c.ellipse(x * w, y * h, R * w, R * q * h, 0, 0, 7); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; };
+  const bahn = (c, w, h, u, x, y, R, q, hell) => { c.strokeStyle = hell ? F_.gold[3] : F_.blue[3]; c.globalAlpha = hell ? .75 : .5; c.lineWidth = 1.5 * u; c.setLineDash([2 * u, 5 * u]); c.beginPath(); c.ellipse(x * w, y * h, R * w, R * q * h, 0, 0, 7); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; };
   // Gewaehlt ist eine Strecke auch, wenn ihre Stadt, ihre Fracht oder ihre Ware gewaehlt ist
   const an = S => !!sel && (sel === S.id || !!(S.T && S.T.id && sel === 't' + S.T.id) || sel[0] === 'w' && D_.F.some(f => f.id === sel && f.s === S) || sel.startsWith('r:') && !!S.w[0] && sel === 'r:' + S.w[0][0] || !!S.T && sel === 'o' + tid(S.T));
   function malHimmel(c, w, h, u) {
     nacht(c, w, h, u); c.imageSmoothingEnabled = false; const k = Math.max(1, Math.round(Math.min(w / u / 620, h / u / 380) * 1.4)) * u, fx = x => x * w, fy = y => y * h;
     if (eb === 'planeten') {
-      const bei = [-.04, .5], r = p => Math.hypot(p[0] - bei[0], (p[1] - bei[1]) / 1.25); for (const p of [[.13, .66], [.23, .3], ERD, HI.mars, HI.astro, [.93, .74]]) bahn(c, w, h, u, ...bei, r(p), 1.25, D_.N.some(n => n.x === p[0])); bild(c, kugel('gold', 40, 0), bei[0] * w + 14 * u, bei[1] * h, k);
-      bild(c, kugel('rock', 6, 0), .13 * w, .66 * h, k); bild(c, kugel('sand', 11, 0), .23 * w, .3 * h, k); bild(c, kugel('hide', 17, 1), .93 * w, .74 * h, k);
+      const bei = [-.04, .5], r = p => Math.hypot(p[0] - bei[0], (p[1] - bei[1]) / 1.25); for (const p of [[.13, .66], [.23, .3], ERD, HI.mars, HI.astro, [.89, .76]]) bahn(c, w, h, u, ...bei, r(p), 1.25, D_.N.some(n => n.x === p[0])); bild(c, kugel('gold', 40, 0), bei[0] * w + 14 * u, bei[1] * h, k);
+      bild(c, kugel('rock', 6, 0), .13 * w, .66 * h, k); bild(c, kugel('sand', 11, 0), .23 * w, .3 * h, k); bild(c, kugel('hide', 17, 1), .89 * w, .76 * h, k);
       if (D_.N.some(n => n.d === 'astro')) { const R = r(HI.astro); for (let i = 0; i < 70; i++) { const a = -1.1 + i / 70 * 2.2 + Art.hash(i, 1, 1) * .02, q = R + (Art.hash(i, 2, 1) - .5) * .05; bild(c, kugel('astro', 1 + Math.floor(Art.hash(i, 4, 4) * 3), 0), (bei[0] + Math.cos(a) * q) * w, (bei[1] + Math.sin(a) * q * 1.25) * h, u); } }
     } else for (const R of [.22, .38]) bahn(c, w, h, u, .5, .5, R, R < .3 ? 1 : .92, 1);
     for (const S of D_.S) strich(c, S, fx, fy, u, 2 + S.br * 5, an(S)); for (const S of D_.S) { const Z = ST[S.st]; pfeil(c, S, .72, fx, fy, u, 2 + S.br * 3); if (Z.z) { const p = auf(S, .5); bild(c, zeichenBild(Z.z), p[0] * w, p[1] * h, u); } }
-    for (const n of D_.N) { const x = n.x * w, y = n.y * h; if (sel === n.id) ring(c, x, y, (n.g || 14) * k + 8 * u, u); if (n.id === 'tor') bild(c, Karte.icons.tor, x, y, k * 1.6); else if (n.d === 'astro') for (const [a, b, g] of [[-9, 3, 6], [5, -5, 8], [12, 7, 4]]) bild(c, kugel('astro', g, 0), x + a * k, y + b * k, k); else bild(c, kugel(n.id === 'erde' ? 'water' : n.rp || HI[n.d][3], n.g, 0), x, y, k); if (n.id === 'erde') for (let i = 0, z = Math.min(12, G.sats); i < z; i++) { const a = i / z * 6.283; c.fillStyle = Q.metal[5]; c.fillRect(Math.round(x + Math.cos(a) * 27 * k), Math.round(y + Math.sin(a) * 25 * k), 3 * u, 2 * u); } }
-    for (const n of D_.N) if (eb !== 'welten' || n.liefert || n.id === 'tor' || sel === n.id || D_.N.length < 8 && w > 420 * u) hell(c, tr(n.n), n.x * w, n.y * h + (n.g || 14) * k + 13 * u, u);
+    for (const n of D_.N) { const x = n.x * w, y = n.y * h; if (sel === n.id) ring(c, x, y, (n.g || 14) * k + 8 * u, u); if (n.id === 'tor') bild(c, Karte.icons.tor, x, y, k * 1.6); else if (n.d === 'astro') for (const [a, b, g] of [[-9, 3, 6], [5, -5, 8], [12, 7, 4]]) bild(c, kugel('astro', g, 0), x + a * k, y + b * k, k); else bild(c, kugel(n.id === 'erde' ? 'water' : n.rp || HI[n.d][3], n.g, 0), x, y, k); if (n.id === 'erde') for (let i = 0, z = Math.min(12, G.sats); i < z; i++) { const a = i / z * 6.283; c.fillStyle = F_.metal[5]; c.fillRect(Math.round(x + Math.cos(a) * 27 * k), Math.round(y + Math.sin(a) * 25 * k), 3 * u, 2 * u); } }
+    for (const n of D_.N) if (eb !== 'welten' || n.liefert || n.id === 'tor' || sel === n.id || D_.N.length < 8 && w > 420 * u) hell(c, tr(n.n), n.x * w, n.y * h + ((n.g || 14) * k + 13 * u) * (n.d === 'mond' ? -1 : 1), u);
   }
   function malLand(c, w, h, u) {
     const v = sicht(), offen = Karte.boden(c, karteM(), v.x, v.y, v.z); c.fillStyle = eb === 'land' ? 'rgba(233,207,152,.42)' : 'rgba(233,207,152,.3)'; c.fillRect(0, 0, w, h); c.imageSmoothingEnabled = false;
     if (eb === 'stadt') {   // Wegstuecke, die sich mehrere Haeuser teilen, werden dicker
       const T_ = new Map(); let hoch = 0; for (const S of D_.S) for (let i = 0; i + 1 < S.k.length; i++) { const k = S.k[i] + ',' + S.k[i + 1], n = (T_.get(k) || 0) + S.v; T_.set(k, n); hoch = Math.max(hoch, n); } const W = OM.w, P_ = k => [X((k % W) * 16 + 8), Y((k / W | 0) * 16 + 8)], E = [...T_].map(([k, n]) => { const [a, b] = k.split(',').map(Number); return [P_(a), P_(b), 1.5 + Math.sqrt(n / hoch) * 7]; }); c.lineCap = 'round';
-      for (const S of D_.S) E.push([[X(S.p[0][0]), Y(S.p[0][1])], [X(S.p[1][0]), Y(S.p[1][1])], 2]); for (const [f, d] of [['#2a130a', 3], [Q.gold[3], 0]]) { c.strokeStyle = f; for (const [a, b, n] of E) { c.lineWidth = (n + d) * u; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); } }
+      for (const S of D_.S) E.push([[X(S.p[0][0]), Y(S.p[0][1])], [X(S.p[1][0]), Y(S.p[1][1])], 2]); for (const [f, d] of [['#2a130a', 3], [F_.gold[3], 0]]) { c.strokeStyle = f; for (const [a, b, n] of E) { c.lineWidth = (n + d) * u; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); } }
       for (const S of D_.S) if (an(S)) { zug(c, S.p, X, Y); c.strokeStyle = '#2a130a'; c.lineWidth = 9 * u; c.stroke(); c.strokeStyle = '#fff3c8'; c.lineWidth = 5 * u; c.stroke(); ring(c, X(S.p[0][0]), Y(S.p[0][1]), 15 * u, u); }
     } else {
       for (const S of D_.S) strich(c, S, X, Y, u, 2.5 + S.br * 6, an(S)); for (const S of D_.S) { const Z = ST[S.st], L = lang(S); if (L[L.length - 1] / 16 * K * v.z > 90 * u) pfeil(c, S, .62, X, Y, u, 2 + S.br * 4); if (Z.z) { const p = auf(S, .5); bild(c, zeichenBild(Z.z), X(p[0]), Y(p[1]) - 4 * u, 1.3 * u); } }
-      for (const n of D_.N) { const x = X(n.x), y = Y(n.y) - 4 * u; if (sel === n.id) ring(c, x, y, 24 * u, u); bild(c, Karte.icons[n.dorf ? 'dorf' : 'burg'], x, y, 1.4 * u); if (n.st === 'bel' || n.st === 'bes') { c.strokeStyle = Q.red[3]; c.lineWidth = 3 * u; c.setLineDash([4 * u, 4 * u]); c.beginPath(); c.arc(x, y, 29 * u, 0, 7); c.stroke(); c.setLineDash([]); } }
+      for (const n of D_.N) { const x = X(n.x), y = Y(n.y) - 4 * u; if (sel === n.id) ring(c, x, y, 24 * u, u); bild(c, Karte.icons[n.dorf ? 'dorf' : 'burg'], x, y, 1.4 * u); if (n.st === 'bel' || n.st === 'bes') { c.strokeStyle = F_.red[3]; c.lineWidth = 3 * u; c.setLineDash([4 * u, 4 * u]); c.beginPath(); c.arc(x, y, 29 * u, 0, 7); c.stroke(); c.setLineDash([]); } }
     }
-    for (const n of D_.N) Karte.label(c, n.n, X(n.x), Y(n.y) + 30 * u, !n.dorf); return offen;
+    for (const n of D_.N) { const x = X(n.x), y = Y(n.y); if (x > 0 && y > 0 && x < w && y < h) Karte.label(c, n.n, x, y + 30 * u, !n.dorf); } return offen;
   }
-  function malGrund() { const c = grund.getContext('2d'), w = grund.width, h = grund.height, u = dpr(); c.setTransform(1, 0, 0, 1, 0, 0); unfertig = himmel() ? (malHimmel(c, w, h, u), 0) : malLand(c, w, h, u); Karte.kante(c); }
+  function malGrund() { const c = grund.getContext('2d'), w = grund.width, h = grund.height, u = dpr(); c.setTransform(1, 0, 0, 1, 0, 0); unfertig = himmel() ? (malHimmel(c, w, h, u), 0) : malLand(c, w, h, u); if (!himmel()) return Karte.kante(c); c.strokeStyle = F_.gold[2]; c.lineWidth = 2 * u; c.strokeRect(7 * u, 7 * u, w - 14 * u, h - 14 * u); }
   const stetig = (S, t) => { const L = lang(S), w = Math.max(7, eb === 'stadt' ? L[L.length - 1] / 34 : 9); return ((t / 1000 + strHash(S.id) % 97) / w) % 1; };
   function malPunkte(t) {
     const c = cv.getContext('2d'), u = dpr(); c.clearRect(0, 0, cv.width, cv.height); c.imageSmoothingEnabled = false; treffer = []; for (const n of D_.N) treffer.push({ id: n.id, x: X(n.x), y: Y(n.y), r: 24 * u }); let i = 0;
@@ -133,7 +133,8 @@ const Logistik = (() => {
   }
 
   /* ---------- Ausschnitt ---------- */
-  function passend() { const v = {}, L = D_.S.flatMap(s => s.p).concat(D_.N.map(n => [n.x, n.y])), a = i => L.reduce((m, p) => Math.min(m, p[i]), 1e9), b = i => L.reduce((m, p) => Math.max(m, p[i]), -1e9), x0 = a(0), x1 = b(0), y0 = a(1), y1 = b(1), u = dpr(), w = cv.width - 90 * u, h = cv.height - 90 * u; v.x = (x0 + x1) / 32 * K; v.y = (y0 + y1) / 32 * K; v.z = Karte.Z.map(z => z * u).filter(z => (x1 - x0) / 16 * K * z <= w && (y1 - y0) / 16 * K * z <= h).pop() || Karte.Z[0] * u; if (eb === 'stadt') v.z = Math.max(u, Math.min(3 * u, v.z)); return v; }
+  // Zuerst die eigenen Staedte. Doerfer liegen oft weit draussen, sie kommen mit dem Haus-Knopf dazu
+  function passend(ganz) { const v = {}, nah = !ganz && D_.S.some(s => s.T), L = D_.S.filter(s => !nah || s.T).flatMap(s => s.p).concat(D_.N.filter(n => !nah || n.T).map(n => [n.x, n.y])), a = i => L.reduce((m, p) => Math.min(m, p[i]), 1e9), b = i => L.reduce((m, p) => Math.max(m, p[i]), -1e9), x0 = a(0), x1 = b(0), y0 = a(1), y1 = b(1), u = dpr(), knapp = cv.width < 480 * u ? 50 * u : 0, w = cv.width - 90 * u - knapp, h = cv.height - 90 * u; v.x = (x0 + x1) / 32 * K; v.y = (y0 + y1) / 32 * K; v.z = Karte.Z.map(z => z * u).filter(z => (x1 - x0) / 16 * K * z <= w && (y1 - y0) / 16 * K * z <= h).pop() || Karte.Z[0] * u; if (eb === 'stadt') v.z = Math.max(u, Math.min((knapp ? 2 : 3) * u, v.z)); v.x -= knapp / 2 / v.z; return v; }
   function schluessel() { const v = himmel() ? 0 : sicht(); return eb + stadtId + cv.width + 'x' + cv.height + dpr() + '|' + (v ? [v.x | 0, v.y | 0, v.z, kartenStand(), G.b.length, OM.pt && OM.pt.size] : '') + '|' + sel + '|' + D_.S.map(s => s.id + s.st + Math.round(s.br * 9) + s.p.length).join() + '|' + D_.N.map(n => n.id + (n.post || '') + (n.st || '') + (n.liefert || '')).join() + G.sats + Opt.get('lang'); }
   const grenze = () => { const v = sicht(), [a, b, c, d] = Karte.rahmen(karteM()); v.x = Math.max(a, Math.min(c, v.x)); v.y = Math.max(b, Math.min(d, v.y)); };
   const zeig = e => { const r = cv.getBoundingClientRect(), s = cv.width / r.width; return [(e.clientX - r.left) * s, (e.clientY - r.top) * s, s]; };
@@ -155,9 +156,9 @@ const Logistik = (() => {
   const hoch = e => { if (!finger.delete(e.pointerId)) return; const d = druck; if (!finger.size) druck = null; if (d && d.weit <= 6 && e.type === 'pointerup') tippe(e); }; cv.addEventListener('pointerup', hoch); cv.addEventListener('pointercancel', hoch); cv.addEventListener('wheel', e => { if (himmel()) return; e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1, e); }, { passive: false });
   cv.addEventListener('keydown', e => { const p = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (himmel() || !p && e.key !== '+' && e.key !== '-') return; if (p) { const v = sicht(); v.x += p[0] * 60 * dpr() / v.z; v.y += p[1] * 60 * dpr() / v.z; grenze(); } else zoom(e.key === '+' ? 1 : -1); e.preventDefault(); e.stopPropagation(); });
   function tippe(e) {
-    const [x, y, s] = zeig(e); let id = null, bd = 1e9; for (const v of [1, 0]) { if (id) break; for (const o of treffer) if (!!o.v === !!v) { const d = Math.hypot(o.x - x, o.y - y); if (d < Math.max(o.r, 22 * s) && d < bd) { bd = d; id = o.id; } } }
+    const [x, y, s] = zeig(e); let id = null, bd = 1e9; for (const o of treffer) { const e = Math.hypot(o.x - x, o.y - y), d = o.v ? e * .6 : e; if (e < Math.max(o.r, 22 * s) && d < bd) { bd = d; id = o.id; } }
     if (!id) for (const S of D_.S) for (let i = 1; i < S.p.length; i++) { const a = X(S.p[i - 1][0]), b = Y(S.p[i - 1][1]), dx = X(S.p[i][0]) - a, dy = Y(S.p[i][1]) - b, f = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(a + dx * f - x, b + dy * f - y); if (d < 16 * s && d < bd) { bd = d; id = S.id; } }
-    sel = id === sel ? null : id; snd('click'); UI.redraw();
+    sel = id === sel ? null : id; snd('click'); UI.redraw(); heran();
   }
 
   /* ---------- Fenster ---------- */
@@ -185,7 +186,9 @@ const Logistik = (() => {
     if (n && n.o) { const x = D_.S.find(q => q.o === n.o); return kasten(esc(tr(n.n)), '', `<p>${n.o === 'exo' ? DEST.exo.d : weltOf(n.o).d || ''}</p>` + zeilen([n.T.length ? ['Städte', `<span class="pick">${n.T.map(T => btn('lgsel', 's' + T.id, no(T.n))).join('')}</span>`] : 0, x && x.leute ? ['Trupps', setz(x.leute === 1 ? '1 Person sammelt hier.' : '{N} Leute sammeln hier.', { N: x.leute })] : 0, x ? ['Menge pro Minute', mengen(x.w)] : 0]) + (n.liefert ? '' : '<p class="dim">Von hier kommt noch nichts. Schick einen Trupp hin oder gründe eine Stadt.</p>'), btn('open2', 'reich:trupp', n.liefert ? 'Zu den Trupps' : 'Trupp schicken', { c: n.liefert ? '' : 'go' })); }
     return '';
   }
-  let mehr = 0; const reihe = (id, i, t, u, st) => `<button class="lgz" data-a="lgsel" data-v="${esc(id)}" aria-pressed="${sel === id}">${ic(i)}<span class="grow"><b>${t}</b><small>${u}</small></span>${st && st !== 'fest' ? stand(st) : ''}</button>`;
+  // Auf dem Handy die Karte darunter heranrollen, aber so, dass vom Bild noch etwas zu sehen ist
+  const heran = () => { if (!sel || !root.classList.contains('w2')) return; requestAnimationFrame(() => { const k = $('.lgk'), b = $('.panel .body'), l = $('#logw'); if (!k || !b || !l) return; const r = b.getBoundingClientRect(), a = k.getBoundingClientRect(), m = l.getBoundingClientRect(), d = Math.min(a.bottom - r.bottom + 12, m.bottom - r.top - 210); if (d > 0 || a.bottom < r.top + 90) b.scrollTop += d; }); };
+  let mehr = 0; const reihe = (id, i, t, u, st) => `<button class="lgz" data-a="lgsel" data-v="${esc(id)}" aria-pressed="${sel === id}">${ic(i)}<span class="grow"><b>${t}</b><small>${u}</small></span>${st && st !== 'fest' && st !== 'frei' ? stand(st) : ''}</button>`;
   function liste() {
     let L = []; if (eb === 'stadt') { const o = new Map(); for (const s of D_.S) { const [r, n] = s.w[0], q = o.get(r) || { n: 0, m: 0 }; q.n++; q.m += n; o.set(r, q); } L = [...o].sort((a, b) => b[1].m / RES[b[0]].r - a[1].m / RES[a[0]].r).map(([r, q]) => reihe('r:' + r, r, tr(RES[r].n), `${fmtRate(q.m)}/min, ${q.n === 1 ? tr('1 Haus') : setz('{N} Häuser', { N: q.n })}`)); }
     else {
@@ -208,8 +211,8 @@ const Logistik = (() => {
       ${arten.length ? `<div class="ml">${arten.map(k => `<span class="lg"><canvas data-lo="${k}" width="56" height="22"></canvas>${tr(ST[k].n)}</span>`).join('')}<span class="lg">Dicker Strich: viel Ware</span></div>` : ''}`];
   };
   Object.assign(A, {
-    lgkarte: v => { if (+v === 2) UI.open('logistik'); else if (+v) Karte.verbinden(); else { A['k-modus'](0); UI.open('karte'); } return true; }, lgeb: v => { eb = v; sel = null; mehr = 0; }, lgmehr: () => { mehr = !mehr; }, lgzoom: v => { if (+v) zoom(+v); else { delete SI[blick()]; after(); } return true; },
-    lgsel: v => { sel = !v || sel === v ? null : v; if (sel && root.classList.contains('w2')) setTimeout(() => { const e = $('.lgk'); if (e) e.scrollIntoView({ block: 'nearest' }); }, 60); },
+    lgkarte: v => { if (+v === 2) UI.open('logistik'); else if (+v) Karte.verbinden(); else { A['k-modus'](0); UI.open('karte'); } return true; }, lgeb: v => { eb = v; sel = null; mehr = 0; }, lgmehr: () => { mehr = !mehr; }, lgzoom: v => { if (+v) zoom(+v); else { SI[blick()] = passend(1); grenze(); } return true; },
+    lgsel: v => { sel = !v || sel === v ? null : v; heran(); },
     lgbeg: v => { const w = V.wagen().find(w => w.id === +v), W = Krieg.bereit().slice(0, Militaer.GZ); if (!w || w.ue || !kannGeleit() || !W.length || Militaer.begleiter(w).length) return; for (const c of W) c.zg = 'w' + w.id; w.gl = W.length; snd('horn'); UI.toast(mit(W.length), 'schild'); save(); },
     lgdorf: v => { const d = dorfOrt(v); UI.close(); if (d) { const p = Dorf.platz(d); Karte.geh({ x: p.x, y: p.y + 30 }); } return true; }, 'k-linien': () => { Opt.set('strecken', zeigen() ? 0 : 1); },
   });
