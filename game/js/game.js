@@ -76,6 +76,7 @@ function nutzen(b) {
   const t = b.t, l = b.l, B = BUILD[t], o = [], z = (n, a, c, g) => { if (a !== c) o.push([n, a, c, g]); }, pc = x => String(Math.round(x * 1000) / 10).replace('.', DEC()) + ' %', nk = n => n < 10 ? n.toFixed(1).replace('.', DEC()) : fmt(n);
   if (B.pick) { const r = b.p || B.pick[0], q = perMin(b) || prodPerMin(t, l, r) * mult.p, f = prodPerMin(t, l + 1, r) / prodPerMin(t, l, r); z(RES[r].n + ' pro Minute', nk(q), nk(q * f)); z('Arbeitsplätze', slots(l), slots(l + 1), 1); }
   if (t === 'haus') { z('Platz für Bürger', homeCap(l), homeCap(l + 1), 1); z('Bewohner lernen schneller', '+' + l + ' %', '+' + (l + 1) + ' %'); }
+  if (B.eff || B.pe) nutzenListe(t, l + 1).forEach((n, i) => z('Wirkung', nutzenListe(t, l)[i], n));
   if (B.boost) z('Alle Betriebe', '+' + pc(B.boost * l), '+' + pc(B.boost * (l + 1)));
   if (t === 'markt') { const k = x => Math.round((.4 + .5 * (1 - Math.exp(-x / 14))) * 1000) / 10; z('Kurs beim Tauschen', String(k(l)).replace('.', DEC()) + ' %', String(k(l + 1)).replace('.', DEC()) + ' %'); }
   if (t === 'schule') z('Bürger lernen schneller', '+' + l * 10 + ' %', '+' + (l + 1) * 10 + ' %'); if (t === 'rampe') z('Platz für Satelliten', l * 2, l * 2 + 2);
