@@ -6,7 +6,7 @@
 const WEIT = 65536, SEITE = 64, GEBIET = 256;
 const gB = (m, i) => m.weit ? m.weit.g(i) : m.g[i], oB = (m, i) => m.weit ? m.weit.o(i) : m.o[i];
 // Was man sieht: Altes Pflaster ist in Stein- und Jungsteinzeit noch ganz von Gras ueberwachsen
-const gS = (m, i) => { const g = gB(m, i); return g === 26 && G && G.age < 2 && m === EARTH ? 3 : g; };
+const gS = (m, i) => { const g = gB(m, i); return g === 26 && G && m === EARTH && window.Tempel ? Tempel.decke(i % m.w, i / m.w | 0) : g; };
 // Ein Knoten ist weg bis t: merken, auch wenn seine Seite spaeter aus dem Speicher faellt
 const stirbt = (m, i, t) => { if (m.weit) m.weit.tote.set(i, t); };
 
@@ -146,8 +146,8 @@ const Gebiete = (() => {
     else if (r() < .44) { const b = ort(13, 8, 30, 20); if (b) { const [x, y] = b, I = Dorf.wuerfle(id, rx, ry), boden_ = (a, c) => a > 3 && c > 3 && land(a, c); nimm(x, y, 12); for (let b = -2; b <= 4; b++) for (let c = -4; c <= 4; c++) if (Math.hypot(c, b * 1.3 - 1) < 4.6) setz(x + c, y + 2 + b, { o: null }); R.df = { id: (erde ? '' : id) + '+' + rid, w: id, x, y, b: Dorf.plane(x, y, I, boden_, nr) }; } }
     // Ein Tempel
     if (erde && r() < .5) {
-      const b = ort(13, 7, 14, 18); if (b) { const [x, y] = b, art = r() * 9 | 0; nimm(x, y, 12); leer(x, y - 1, 9, 7); for (let b = -7; b <= 4; b++) for (let a = -8; a <= 8; a++) if (land(x + a, y + b) && Math.hypot(a / 5, (b - .5) / 3.4) < 1) setz(x + a, y + b, { g: 26 }); for (let b = -4; b <= -1; b++) for (let a = -4; a <= 4; a++) block(x + a, y + b);
-        const i = rid + '_' + lv + '_' + art; const bau = tempelArt(i); F({ t: 'tempel', i, id: 'tempel' + i, x: x * 16 + 8, y: y * 16 + 8, r: 30 }); for (const s of [-1, 1]) { D({ k: 'saeule', a: (bau + (s > 0 ? 1 : 0)) % 4, x: (x + s * 6) * 16 + 8, y: (y + 1) * 16 + 12 }); block(x + s * 6, y + 1); D({ k: 'feuerschale', a: bau, x: (x + s * 3) * 16 + 8, y: (y + 1) * 16 + 10 }); block(x + s * 3, y + 1); } }
+      const b = ort(13, 7, 14, 18); if (b) { const [x, y] = b, art = r() * 9 | 0; nimm(x, y, 12); leer(x, y - 1, 9, 7); const ug = bo(x, y + 6); for (let b = -7; b <= 4; b++) for (let a = -8; a <= 8; a++) if (land(x + a, y + b) && Math.hypot(a / 5, (b - .5) / 3.4) < 1) setz(x + a, y + b, { g: 26 }); for (let b = -4; b <= -1; b++) for (let a = -4; a <= 4; a++) block(x + a, y + b);
+        const i = rid + '_' + lv + '_' + art; const bau = tempelArt(i); F({ t: 'tempel', i, id: 'tempel' + i, x: x * 16 + 8, y: y * 16 + 8, r: 30, ug: ug > 1 && ug < 7 ? ug : 3 }); for (const s of [-1, 1]) { D({ ti: i, k: 'saeule', a: (bau + (s > 0 ? 1 : 0)) % 4, x: (x + s * 6) * 16 + 8, y: (y + 1) * 16 + 12 }); block(x + s * 6, y + 1); D({ ti: i, k: 'feuerschale', a: bau, x: (x + s * 3) * 16 + 8, y: (y + 1) * 16 + 10 }); block(x + s * 3, y + 1); } }
     }
     // Hoehlen
     for (let n = 0; n < (erde ? 5 : 3); n++) { const b = ort(10, 3, 10, 9); if (!b) continue; const [x, y] = b; nimm(x, y, 8); for (let q = -2; q <= 2; q++) for (let a = -2; a <= 2; a++) setz(x + a, y + q, { o: null }); for (let q = -1; q <= 0; q++) for (let a = -1; a <= 0; a++) block(x + a, y + q); F({ t: 'cave', x: x * 16, y: (y + 1) * 16, id: 1000 + (erde ? 0 : strHash(id) % 997 * 1e6 + 1e6) + nr * 8 + n, tx: x, ty: y }); }

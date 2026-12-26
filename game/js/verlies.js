@@ -176,7 +176,7 @@ const Verlies = (() => {
     },
     /* schluessel: wer am Ziel wartet (boss), hat den Schluessel. Damit n Schloesser oeffnen. bild [zu, auf], zu und hat Saetze, dank Saetze der Befreiten */
     schluessel: {
-      bau(B, o, s) { const n = o.n || 3; B.m.soll = n; if (s.a.s) B.m.mobs = B.m.mobs.filter(q => !q.chef); B.raeume(n).forEach((R, i) => { const a = () => sah(B.id).a['k' + i]; B.ding({ ...B.stelle(R, 3), fest: 1, r: 28, z: 1, l: o.l || 'Aufschließen', bild: () => [bn(o.bild[a() ? 1 : 0])[0], i], licht: () => a() ? 0 : .5, stumm: () => !!a(), tu(f) { if (!S().a.s) { snd('dumpf'); return UI.toast(o.zu, 'scroll'); } geloest('k' + i, f.x, f.y, 'klack'); if (o.dank) UI.toast(o.dank[i % o.dank.length], 'leute'); } }); }); },
+      bau(B, o, s) { const n = o.n || 3; B.m.soll = n; if (s.a.s) B.m.mobs = B.m.mobs.filter(q => !q.chef); B.raeume(n).forEach((R, i) => { const a = () => sah(B.id).a['k' + i]; B.ding({ ...B.stelle(R, 3), fest: 1, r: 28, z: 1, l: o.l || 'Öffnen', bild: () => [bn(o.bild[a() ? 1 : 0])[0], i], licht: () => a() ? 0 : .5, stumm: () => !!a(), tu(f) { if (!S().a.s) { snd('dumpf'); return UI.toast(o.zu, 'scroll'); } geloest('k' + i, f.x, f.y, 'klack'); if (o.dank) UI.toast(o.dank[i % o.dank.length], 'leute'); } }); }); },
       fertig: (s, o) => zaehl(s, 'k') >= (o.n || 3), tot(m, s, o) { if (m.chef && !s.a.s) { s.a.s = 1; snd('sieg'); puff(m.x, m.y, '#ffd45c', 40); UI.toast(o.hat, 'star'); } },
     },
     /* spiel: an jeder Stelle ein kleines Raetsel aus Spiel.ARTEN. spiele: [[Kennung, Werte, Titel], …], bild [aus, an], hell: Licht je geloester Stelle */

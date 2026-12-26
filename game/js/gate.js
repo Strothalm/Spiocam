@@ -258,7 +258,7 @@ const Gate = (() => {
   /* ---------- Benutzen ---------- */
   const NEAR = { ...Tempel.WAS, verlies: 'Hinein', vraus: 'Hinaus', vhort: 'Öffnen', vding: 'Nehmen', ...Grotte.WAS, stor: 'Tor', harfe: 'Wählen', hebel: 'Schild', npc: 'Reden', teil: 'Nehmen', schrein: 'Berühren', plan: 'Ausbauen', raum: 'Ansehen', lift: 'Aufzug', ruine: 'Ansehen', camp: 'Lager', wander: 'Reden', burg: 'Ansehen', dorf: 'Reden', aufgabe: 'Nehmen' };
   const hidden = f => f.t === 'aufgabe' ? Neben.weg(f) : f.t[0] === 'v' ? Verlies.versteckt(f) : Tempel.versteckt(f) || Grotte.versteckt(f) ? true : f.t === 'schrein' ? !!G.opened[f.id] : f.t === 'camp' ? true : f.t === 'ruine' ? T_().ring > 1 : f.t === 'burg' ? (Koenig.hol(f.kg) || {}).st !== 0 : false;
-  const label = f => f.t === 'aufgabe' ? Neben.label(f) : f.t === 'vding' ? f.l : f.t === 'tempel' && Tempel.frueh() ? 'Ansehen' : NEAR[f.t];
+  const label = f => f.t === 'aufgabe' ? Neben.label(f) : f.t === 'vding' ? f.l : f.t === 'tempel' && !Tempel.auf(f.i) ? 'Ansehen' : NEAR[f.t];
   function use(f) {
     if (!NEAR[f.t]) return false; if (dialing) return true; if (f.t === 'aufgabe') return Neben.use(f); if (Tempel.use(f) || Grotte.use(f) || Verlies.use(f)) return true;
     if (f.t === 'burg') { if ((Koenig.hol(f.kg) || {}).st !== 1) { snd('door'); UI.open('koenig', f.kg); } }

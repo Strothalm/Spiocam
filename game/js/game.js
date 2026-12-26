@@ -179,7 +179,7 @@ function advance(l) {
 }
 function refreshAge() {
   let a = zeitVon(G.line); recalc(); for (let e = Math.max(0, G.age); e < a; e++) if (fehlErf(e).length) a = e;   // auch die Erfindungen eines Zeitalters gehoeren dazu
-  if (a > G.age) { if (G.age < 2 && a > 1) UI.toast('Regen hat draußen einen Hügel freigespült. Darunter liegt ein alter Tempel!', 'star'); G.age = a; for (const b of G.b) if (b.t === 'zentrum') b.l = a + 1; Films.era(a); snd('era', a); rebuild(); }
+  if (a > G.age) { const vor = G.age; G.age = a; if (vor >= 0) Tempel.neueZeit(vor, a); for (const b of G.b) if (b.t === 'zentrum') b.l = a + 1; Films.era(a); snd('era', a); rebuild(); }
 }
 function buyTech(t) { if (G.tech[t.id] || G.line.wiss < t.e || t.e > zeitMax() || !pay(techCost(t))) return; G.tech[t.id] = 1; recalc(); P.hp = maxHp(); snd('level'); UI.toast('Erforscht: ' + t.n, 'wissen'); refreshAge(); }
 const gearMax = () => Math.min(G.line.hand, Math.max(0, G.age)) + 1;
