@@ -2,7 +2,7 @@
 /* Eigene Formen fuer die alten Berufe (Steinzeit bis Industriezeitalter), damit jeder Beruf eine eigene Gestalt hat.
    N[stufe][typ] malt in c (siehe forms.js) und liefert die Dachhoehe; was hier fehlt, malen weiter die aelteren Dateien. */
 (() => {
-  const { A, T } = Forms, { C, RAMP: Q, lev, hash, noise, Buf } = Art, INK = C('24141c'), F = Houses.F, { lit, box, cyl, busch, baum, hecke, kuppel, vieleck, wand, giebel, quer, turm, pforte, fen, esse, dach, tz, ts, tb, tl, tp } = T;
+  const { A, T } = Forms, { C, RAMP: Q, lev, hash, noise, Buf } = Art, INK = C('24141c'), F = Houses.F, { lit: lit0, box, cyl, busch, baum, hecke, kuppel, vieleck, wand, giebel, quer, turm, pforte, fen, esse, dach, tz, ts, tb, tl, tp } = T;
   const N = [{}, {}, {}, {}, {}, {}];
 
   /* ---------- Bausteine ---------- */
@@ -29,6 +29,9 @@
   const stamm = (c, x, y, w, r = 4) => { c.b.tex(x, y - r * 2, w, r * 2, Q.wood, (a, q) => .9 - q / r * .36 - (hash(a >> 3, q, 4) > .75 ? .16 : 0)); c.b.ell(x + w, y - r, r * .7, r, Q.log[4]).ell(x + w, y - r, r * .4, r * .55, Q.log[2]); };
   const haufen = (c, x, y, n, z = n, r = 4.2) => { for (let j = 0; j < z; j++) for (let i = 0; i < n - j; i++) { const u = x + (i - (n - j - 1) / 2) * r * 2, w = y - r - j * r * 1.7; c.b.ball(u, w, r + .4, r, Q.wood).ell(u, w, r - 1.2, r - 1.3, Q.log[4]).ell(u, w, 1.3, 1.3, Q.log[2]); } };
   const grund = (c, rp = Q.dirt, r = c.W / 2, h = 15) => c.b.ell(c.cx, c.base - h, r, h, rp[2]).ell(c.cx, c.base - h, r - 2, h - 1, rp[3]).ell(c.cx - 3, c.base - h - 1, r - 8, h - 4, rp[4]);
+  // Nachtlicht merkt sich, was dort gemalt war: was spaeter davor steht (Saeulen, Theke, Tiere), leuchtet nicht mit
+  const lit = (c, x, y, w, h, k = 0) => { const { b } = c; lit0(c, x, y, w, h, k); const r = b.win[b.win.length - 1], p = r.alt = []; for (let i = 0; i < r[2]; i++) for (let q = 0; q < r[3]; q++) p.push(b.get(r[0] + i, r[1] + q)); };
+  const blende = b => { const o = []; for (const r of b.win || []) { const [x, y, w, h, k] = r, p = r.alt; if (!p || p.every((v, i) => v === b.get(x + (i / h | 0), y + i % h))) { o.push([x, y, w, h, k]); continue; } let vor = []; for (let i = 0; i < w; i++) { const neu = []; for (let q = 0; q < h; q++) { if (p[i * h + q] !== b.get(x + i, y + q)) continue; const q0 = q; while (q < h && p[i * h + q] === b.get(x + i, y + q)) q++; const m = vor.find(v => v[1] === y + q0 && v[3] === q - q0); if (m) { m[2]++; neu.push(m); } else { const n = [x + i, y + q0, 1, q - q0, k]; o.push(n); neu.push(n); } } vor = neu; } } if (b.win) b.win = o; };
   const dunkel = (c, x, y, w, h, t = 0) => { c.b.rect(x, y, w, h, INK); if (t) lit(c, x + 2, y + 3, w - 4, h - 4, 0); };
   const speer = (c, x0, y0, x1, y1, m = Q.stone) => { c.b.line(x0, y0, x1, y1, Q.wood[4], 2); const d = Math.sign(x1 - x0); c.b.rect(x1 - 1, y1 - 3, 4, 4, m[4]).rect(x1 + d, y1 - 6, 2, 4, m[5]).rect(x1 - 1, y1 + 1, 4, 1, Q.straw[4]); };
   const geweih = (b, x, y, s = 1, rp = Q.sand) => { for (const d of [-1, 1]) { b.line(x + d * 2, y, x + d * 8 * s, y - 7 * s, rp[d < 0 ? 5 : 4], 2).line(x + d * 8 * s, y - 7 * s, x + d * 11 * s, y - 17 * s, rp[d < 0 ? 5 : 4], 2).line(x + d * 8 * s, y - 7 * s, x + d * 15 * s, y - 9 * s, rp[4], 2).line(x + d * 10 * s, y - 12 * s, x + d * 5 * s, y - 17 * s, rp[4]); } };
@@ -304,11 +307,11 @@
 
   /* ---------- Anmelden: neue Form vor die alte setzen ---------- */
   const EIGEN = ['kaserne', 'heiler', 'jahrmarkt', 'kegelbahn'];   // die laufen an Forms vorbei
-  const alt = {}; for (const t of new Set(N.flatMap(o => Object.keys(o)))) if (!EIGEN.includes(t)) { alt[t] = A[t]; A[t] = c => { const f = N[c.st][t], y = f ? f(c) : null; return y != null ? y : alt[t] ? alt[t](c) : null; }; }
+  const alt = {}; for (const t of new Set(N.flatMap(o => Object.keys(o)))) if (!EIGEN.includes(t)) { alt[t] = A[t]; A[t] = c => { const f = N[c.st][t], y = f ? f(c) : null; if (y != null) blende(c.b); return y != null ? y : alt[t] ? alt[t](c) : null; }; }
   const schnee = b => { for (let x = 0; x < b.w; x++) { let y = 0; while (y < b.h - 30 && b.get(x, y) >>> 24 !== 255) y++; if (y >= b.h - 30) continue; const n = 7 + noise(x * .18, 9) * 12; for (let i = 0; i < n; i++) if (b.get(x, y + i)) b.set(x, y + i, lev(Q.snow, .97 - i * .022 - x / b.w * .16 - (i > n - 2 ? .3 : 0), x, y + i, .4)); } };
   const bild = (t, f, st, sn, v) => {
     const M = Houses.M, TOP = Houses.TOP, FW = BUILD[t].s * 32, b = new Buf(FW + 2 * M, FW + TOP + 6), cx = M + FW / 2, base = TOP + FW - 3; b.fire = []; b.win = [];
-    const y = f({ b, L: M + 4, W: FW - 8, base, cx, v, st, h: 1, wr: Q.plaster, kr: Q.brick, ac: Q.red }), { win, fire, smoke } = b; if (sn === 3) schnee(b); b.outline(.4); b.shadow(cx + 4, base - 1, FW / 2 + 2, 5, 95);
+    const y = f({ b, L: M + 4, W: FW - 8, base, cx, v, st, h: 1, wr: Q.plaster, kr: Q.brick, ac: Q.red }); blende(b); const { win, fire, smoke } = b; if (sn === 3) schnee(b); b.outline(.4); b.shadow(cx + 4, base - 1, FW / 2 + 2, 5, 95);
     const g = new Buf(b.w, b.h); for (const [x, z, w, h] of win) g.tex(x, z, w, h, [Q.fallO[4], Q.gold[4], C('ffd98a')], (a, d) => .95 - d / h * .6); return { out: b.canvas(), fires: fire, smoke, roofY: Math.max(4, Math.round(y)), glow: win.length ? g.canvas() : null, wins: win };
   };
   const mk = Houses.make; Houses.make = (t, st, size, sn, v = 0) => { const f = EIGEN.includes(t) && st < 6 && N[st][t]; return f ? bild(t, f, st, sn, v) : mk(t, st, size, sn, v); };
