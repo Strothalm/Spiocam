@@ -182,7 +182,7 @@ function advance(l) {
 }
 function refreshAge() {
   let a = zeitVon(G.line); recalc(); for (let e = Math.max(0, G.age); e < a; e++) if (fehlErf(e).length) a = e;   // auch die Erfindungen eines Zeitalters gehoeren dazu
-  if (a > G.age) { if (G.age < 2 && a > 1) UI.toast('Regen hat draußen einen Hügel freigespült. Darunter liegt ein alter Tempel!', 'star'); G.age = a; for (const b of G.b) if (b.t === 'zentrum') b.l = a + 1; Films.era(a); snd('era', a); rebuild(); }
+  if (a > G.age) { const vor = G.age; G.age = a; if (vor >= 0) Tempel.neueZeit(vor, a); for (const b of G.b) if (b.t === 'zentrum') b.l = a + 1; Films.era(a); snd('era', a); rebuild(); }
 }
 function buyTech(t) { if (G.tech[t.id] || G.line.wiss < t.e || t.e > zeitMax() || !pay(techCost(t))) return; G.tech[t.id] = 1; recalc(); P.hp = maxHp(); snd('level'); UI.toast('Erforscht: ' + t.n, 'wissen'); refreshAge(); }
 const gearMax = () => Math.min(G.line.hand, Math.max(0, G.age)) + 1;
@@ -512,7 +512,7 @@ function laufe(x, y, use = null, n = 0) {
   P.path = w.weg; if (w.da) P.use = use; else { P.path = w.weg.slice(0, Math.max(1, w.weg.length * .8 | 0)); P.fern = { x, y, m: M, use, n }; } return true;
 }
 function animals() {
-  if ((spawnT += 1) % 50) return; if (M !== EARTH) return wildnis(); landstrichHier(); M.mobs = M.mobs.filter(m => { const d = Math.hypot(m.x - P.x, m.y - P.y); return m.ow || m.feind && !(m.wd && d > 900) || d < 420 && !(m.an > 45 && d > 110); }); if (M.mobs.length > 8) return;
+  if ((spawnT += 1) % 50) return; landstrichHier(); if (M !== EARTH) return wildnis(); M.mobs = M.mobs.filter(m => { const d = Math.hypot(m.x - P.x, m.y - P.y); return m.ow || m.feind && !(m.wd && d > 900) || d < 420 && !(m.an > 45 && d > 110); }); if (M.mobs.length > 8) return;
   const a = Math.random() * 6.283, r = 190 + Math.random() * 120, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, tx = x >> 4, ty = y >> 4; if (solid(tx, ty) || G.towns.some(t => t.m === 'erde' && Math.hypot(tx - t.x, ty - t.y) < 10) || Koenig.nah(tx, ty, 13)) return; const g = gB(M, ty * WORLD + tx), wk = Arten.wild(g, Math.min(...G.towns.filter(t => t.m === 'erde').map(t => Math.hypot(tx - t.x, ty - t.y)))); if (wk) return M.mobs.push(mkMob(wk, x, y, Math.max(0, Math.min(G.age, G.gear.weapon) - (Math.random() < .5 ? 1 : 0))));
   M.mobs.push(mkMob(g === 6 ? 'wolf' : g !== 2 && G.gear.weapon && Math.random() < .14 ? 'eber' : g === 4 && Math.random() < .55 ? 'hirsch' : Math.random() < .3 ? 'hirsch' : 'hase', x, y, g === 6 ? 1 : 0)); const nm = M.mobs[M.mobs.length - 1]; if (nm.k === 'eber') { nm.lv = 1; nm.hp = nm.max = MOBINFO.eber.hp * 15; }
 }
