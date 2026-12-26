@@ -17,7 +17,7 @@ const Nature = (() => {
   const SK = new Int32Array(4096).fill(-1), SV = new Float32Array(4096);
   const slow = (x, y) => { const a = x >> 2, b = y >> 2, i = (b & 63) << 6 | (a & 63), k = (b & 32767) << 16 | (a & 65535); if (SK[i] !== k) { SK[i] = k; SV[i] = noise(a * .14, b * .14); } return SV[i]; };
   function color(g, x, y, s, age) {
-    const n = slow(x, y), f = noise(x * .16 + 40, y * .16), sp = hash(x, y, 3);
+    const n = slow(x, y), f = noise(x * .16 + 40, y * .16), sp = hash(x, y, 3); if (g > 59) return Biome.farbe(g, x, y, s, n, f, sp);
     switch (g) {
       case 0: return lev(s === 3 ? Q.water : Q.water, .08 + n * .3 + f * .08, x, y, .7);
       case 1: if (s === 3) return lev(Q.waterW, .42 + n * .4 + (Math.abs(noise(x * .05, y * .09) - .5) < .012 ? .4 : 0), x, y, .5); return lev(Q.water, .4 + n * .22 + f * .12, x, y, .7);
@@ -128,6 +128,7 @@ const Nature = (() => {
       else if (g === 37 && q > .9) b.ball(a, c, 4, 4, Q.metal).ball(a, c, 2, 2, [q > .95 ? Q.red[4] : Q.teal[4]]);
       else if (g === 38 && q > .75) { b.set(a, c, Q.white[5]).set(a - 1, c, Q.purple[4]).set(a + 1, c, Q.purple[4]).set(a, c - 1, Q.purple[4]).set(a, c + 1, Q.purple[4]); }
     }
+    else if (g > 59) Biome.decal(b, px, py, g, s, k);
     else if ((g === 8 || g === 9) && k(1) > .88) { const rp = g === 8 ? Q.moon : Q.mars, r = 6 + k(2) * 7, a = px + 16, c = py + 16; for (let y = -r | 0; y <= r; y++) for (let x = -r - 3 | 0; x <= r + 3; x++) { const q = Math.hypot(x / 1.25, y) / r; if (q > 1) continue; b.set(a + x, c + y, q > .78 ? (y > r * .1 ? rp[5] : rp[1]) : lev(rp, .18 + (y / r + 1) * .16, x, y)); } }
     else if (g === 11 && k(1) > .8) { const a = px + 8 + k(2) * 12 | 0, c = py + 20; for (let i = 0; i < 3; i++) { const h = 5 + k(i + 3) * 7 | 0; b.rect(a + i * 4, c - h, 1, h, Q.teal[4]); b.rect(a + i * 4 - 1, c - h - 2, 3, 2, i % 2 ? C('ff8fb8') : C('ffe08a')); } }
   }
@@ -184,7 +185,7 @@ const Nature = (() => {
     else { b.tex(cx - 9, 62, 18, 9, Q.metal, (x, y) => .8 - x * .03 - (y === 0 ? -.15 : 0)); b.tex(cx - 3, 12, 6, 52, Q.metal, x => .85 - x * .1); for (let i = 0; i < 3 + v % 2; i++) { const y = 18 + i * 11, w = 20 - i * 3; b.tex(cx - w, y, w * 2, 3, Q.metal, (x, q) => .7 - q * .15); for (const s of [-1, 1]) b.ball(cx + s * w, y + 1, 3, 3, i & 1 ? Q.teal : Q.gold); } b.ball(cx, 10, 5, 5, Q.red); }
     b.outline(.48); return b.shadow(cx + 4, 71, 20, 5);
   }
-  const tree = (biome, v, s) => biome > 2 ? fremd(biome, v) : biome === 1 ? pine(v + 1, s, true) : biome === 2 ? (v % 3 === 0 ? palm(v) : cactus(v)) : v > 5 ? pine(v, s) : leafy(v + 3, s, TREE_COL[s][v % 4], [0, 1, 2, 0][v % 4]);
+  const tree = (biome, v, s) => biome > 9 ? Biome.baum(biome, v, s) : biome > 2 ? fremd(biome, v) : biome === 1 ? pine(v + 1, s, true) : biome === 2 ? (v % 3 === 0 ? palm(v) : cactus(v)) : v > 5 ? pine(v, s) : leafy(v + 3, s, TREE_COL[s][v % 4], [0, 1, 2, 0][v % 4]);
 
   /* ---------- Steine und Erze ---------- */
   function boulder(rp, s, seed = 1, big = 1) {

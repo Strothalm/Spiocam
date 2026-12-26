@@ -177,6 +177,7 @@ const View = (() => {
       else if (n.k === 'baum') { const im = Sprites.tree(S === 3 && (n.v === 5 || n.v === 6) ? 0 : n.v || 0, (x * 7 + y * 13) % 8, S); add(y * 16 + 14, dTree, im, x + sh / 16, y); list[list.length - 1].al = fogged(x * T + 16, y * T + 26, 22, 66); }
       else { const im = Sprites.node(n.k === 'erzstein' ? 'E' + n.res : n.k, S, (x * 5 + y * 3) & 1); add(y * 16 + 14, dImg, im, x * T + 16 - (im.width >> 1) + sh, y * T + T - im.height + 2); if (n.k === 'rune') light(x * T + 16, y * T + 8, 58, COOL, .9, .14); else if (NODES[n.k].tier > 7) light(x * T + 16, y * T + 10, 48, COOL, .55); }
     }
+    if (M.weit) Biome.liste(add, see, cx, tm, dt, light, nightV, X0, Y0, X1, Y1, low);
     if (M.zu && M.tor) { const im = Tempel.torbild(), q = M.tor[1]; add(q[1] * 16 + 15, dImg, im, q[0] * T + 16 - (im.width >> 1), q[1] * T + T - im.height); }
     if (M === OM) for (const p of M.putz || []) if (see(p[0] * T - 16, p[1] * T - 30, 64, 66)) add(p[1] * 16 + 13, dPutz, p);
     for (const d of M.deco || []) if (see(d.x * 2 - 150, d.y * 2 - 290, 300, 330)) add(d.y - 2, dDeco, d); for (const n of M.folk || []) if (see(n.x * 2 - 14, n.y * 2 - 40, 28, 44)) add(n.y, dFolk, n); if (M.lights && dkMap()) for (const l of M.lights) light(l.x * 2, l.y * 2, l.r, l.c || WARM, l.a || 1, .06);
@@ -187,7 +188,7 @@ const View = (() => {
     list.sort((a, b) => a.y - b.y); for (const e of list) e.f(e.a, e.b, e.c, e.al == null ? 1 : e.al), e.al = null;
     if (P.target) { const x = P.target[0] * T, y = P.target[1] * T; cx.fillStyle = '#ffe9b0'; for (const [a, b, c, d] of [[0, 0, 9, 2], [0, 0, 2, 9], [23, 0, 9, 2], [30, 0, 2, 9], [0, 30, 9, 2], [0, 23, 2, 9], [23, 30, 9, 2], [30, 23, 2, 9]]) cx.fillRect(x + a, y + b, c, d); }
     if (M.shots) for (const s of M.shots) { const x = s.x * 2 | 0, y = s.y * 2 | 0; cx.fillStyle = s.c; for (let i = 0; i < 4; i++) cx.fillRect(x - s.vx * i * .012 | 0, y - s.vy * i * .012 | 0, 4 - (i >> 1), 4 - (i >> 1)); cx.fillStyle = '#fff3c0'; cx.fillRect(x + 1, y + 1, 2, 2); light(x, y, 40, s.own ? WARM : FIRE, .8, .2); }
-    Tempel.oben(cx, tm, light, FIRE); Verlies.oben(cx, tm);
+    Tempel.oben(cx, tm, light, FIRE); Verlies.oben(cx, tm); Biome.oben(cx, tm, ox, oy, VW, VH, nightV, low);
     for (const p of parts) { cx.fillStyle = p.c; cx.fillRect(p.x * 2 | 0, p.y * 2 | 0, 3, 3); }
     if (M === EARTH && Opt.get('weather')) weather(w); lighting(w); { const f = !build && nearFeature(); if (f && Gate.label(f)) mark(f); } if (M === EARTH) fireflies(); { const q = !build && (Not.zeiger() || Neben.zeiger() || Agenten.zeiger() || Tutor.target() || Anfang.ziel()); if (q) guide(q.x, q.y); }
     if (build) { const s = BUILD[build.t].s, ok = canPlace(build.t, build.x, build.y, build.move, build.T), h = Sprites.house(build.t, build.move ? build.move.l : 1, S, build.move ? build.move.v : 0); cx.strokeStyle = 'rgba(255,233,176,.7)'; cx.lineWidth = 2; cx.setLineDash([8, 8]); cx.beginPath(); cx.arc(build.T.x * T + 16, build.T.y * T + 16, townR(build.T) * T + 16, 0, 7); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = .82; cx.drawImage(h.out, build.x * T - 8, build.y * T - 64); cx.globalAlpha = 1; cx.fillStyle = ok ? 'rgba(170,200,60,.42)' : 'rgba(214,52,30,.5)'; cx.fillRect(build.x * T, build.y * T, s * T, s * T); }
