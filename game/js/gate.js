@@ -16,7 +16,7 @@ const Gate = (() => {
 
   /* ---------- Karten ---------- */
   function mapOf(id) {
-    if (id === 'erde') return EARTH; let m = worlds.get(id); if (!m) { { const A = WEIT / 2 - 64; m = weite(genWelt(G.seed, id, W(id), townsOn(id).map(t => ({ x: t.x - A, y: t.y - A })).filter(t => t.x > -20 && t.y > -20 && t.x < 148 && t.y < 148)), G.seed, id, weltBoden(G.seed, id)); } if (W(id).free) m.frei_ = 1; for (const k of [...worlds.keys()]) if (worlds.size > 3 && worlds.get(k) !== M && worlds.get(k) !== OM) worlds.delete(k); } worlds.delete(id); worlds.set(id, m); return m;
+    if (id === 'erde') return EARTH; let m = worlds.get(id); if (!m) { { const A = WEIT / 2 - 64; m = weite(genWelt(G.seed, id, W(id), townsOn(id).map(t => ({ x: t.x - A, y: t.y - A })).filter(t => t.x > -20 && t.y > -20 && t.x < 148 && t.y < 148)), G.seed, id, weltBoden(G.seed, id)); } if (W(id).free) m.frei_ = 1; for (const k of [...worlds.keys()]) if (worlds.size > 3 && worlds.get(k) !== M && worlds.get(k) !== OM) worlds.delete(k); Sprache.welt(m); } worlds.delete(id); worlds.set(id, m); return m;
   }
   function bunker() { const s = JSON.stringify(T_().rooms); if (!bunkerMap || bunkerMap.sig !== s) { bunkerMap = genBunker(T_().rooms); bunkerMap.sig = s; } return bunkerMap; }
   function toBunker(gate) { if (!best('bunker')) return; for (const r in RACES) if (RACES[r].ship && relLv(r) === 3 && !T_().ships[RACES[r].ship]) T_().ships[RACES[r].ship] = 1; const m = bunker(); UI.close(); enter(m, gate ? m.gx * 16 + 8 : m.sx, gate ? (m.gy + 2) * 16 : m.sy); snd('door'); }
@@ -110,10 +110,10 @@ const Gate = (() => {
   function scan() { const n = room('archiv') * 2, l = T_().rnd; l.splice(0, l.length, ...l.filter(x => !W(x).free || townsOn(x).length || T_().sq.some(s => s.w === x))); if (l.filter(x => !W(x).free).length >= n) return UI.toast('Alle Sternkarten sind gerade in Gebrauch. Hilf erst einer dieser Welten.'); if (!pay({ wissen: amount('wissen', 3, G.age) })) return UI.toast('Dafür fehlt Wissen.', 'wissen'); l.push('x' + (G.seed % 997) + '_' + T_().rndN++); snd('good'); }
 
   /* ---------- Voelker ---------- */
-  function addRel(r, n) { if (n < 0) { const v = relLv(r); T_().rel[r] = Math.max(0, relOf(r) + n); if (relLv(r) < v) { recalc(); UI.toast(`${RACES[r].n}: ${RELN[relLv(r)]}`, 'home'); } return; } const a = relLv(r), cap = room('halle') ? 100 : 84; T_().rel[r] = Math.max(0, Math.max(relOf(r), Math.min(cap, relOf(r) + n * (1 + .15 * room('halle'))))); const b = relLv(r); if (b > a) { recalc(); UI.toast(`${RACES[r].n}: ${RELN[b]}`, 'star'); snd('good'); if (b === 3) { if (RACES[r].ship) T_().ships[RACES[r].ship] = 1; Films.play('bund', { race: r }); } } }
-  const giftCost = (r, x) => ({ [x]: amount(x, (1.5 + relOf(r) / 22) * Math.sqrt(timeFactor(G.age)), G.age) });
-  function gift(r, x) { if (relOf(r) >= 84 && !room('halle')) return UI.toast('Für ein Bündnis braucht ihr die Halle der Völker im Torbunker.'); if (relOf(r) >= 100 || !pay(giftCost(r, x))) return; addRel(r, RACES[r].want.includes(x) ? 6 : 2.5); snd('good'); }
-  function meet(r) { const q = MEET[r], R = RACES[r], pick = n => () => { T_().met[r] = 1; addRel(r, n); UI.say({ w: R.lead, x: r, t: [MEETT[r]] }); }; UI.say({ w: R.lead, x: r, t: [`${R.d}`, 'Ein Gesandter kommt auf dich zu. Was sagst du?'], pick: [[q[0], pick(q[1])], [q[2], pick(q[3])]] }); }
+  function addRel(r, n) { if (n < 0) { const v = relLv(r); T_().rel[r] = Math.max(0, relOf(r) + n); if (relLv(r) < v) { recalc(); UI.toast(`${RACES[r].n}: ${RELN[relLv(r)]}`, 'home'); } return; } const a = relLv(r), cap = room('halle') ? 100 : 84; T_().rel[r] = Math.max(0, Math.max(relOf(r), Math.min(cap, relOf(r) + n * Sprache.naehe(r) * (1 + .15 * room('halle'))))); const b = relLv(r); if (b > a) { recalc(); UI.toast(`${RACES[r].n}: ${RELN[b]}`, 'star'); snd('good'); if (b === 3) { if (RACES[r].ship) T_().ships[RACES[r].ship] = 1; Films.play('bund', { race: r }); } } }
+  const giftCost = (r, x) => ({ [x]: amount(x, Sprache.kurs(r) * (1.5 + relOf(r) / 22) * Math.sqrt(timeFactor(G.age)), G.age) });
+  function gift(r, x) { if (relOf(r) >= 84 && !room('halle')) return UI.toast('Für ein Bündnis braucht ihr die Halle der Völker im Torbunker.'); if (relOf(r) >= 100 || !pay(giftCost(r, x))) return; addRel(r, RACES[r].want.includes(x) ? 6 : 2.5); Sprache.geschenkt(r); snd('good'); }
+  function meet(r) { const q = MEET[r], R = RACES[r], pick = n => () => { T_().met[r] = 1; Sprache.treffen(r); addRel(r, n); UI.say({ w: R.lead, x: r, t: [MEETT[r]] }); }; UI.say({ w: R.lead, x: r, t: [Sprache.ERST[r]], pick: [[q[0], pick(q[1])], [q[2], pick(q[3])]] }); }
 
   /* ---------- Bunker, Labor, Werft ---------- */
   const digCost = () => ({ ...matCost(Math.max(4.4, G.age - .5), 2, 'ruine', 4) });
@@ -260,14 +260,14 @@ const Gate = (() => {
   const hidden = f => f.t === 'aufgabe' ? Neben.weg(f) : Tempel.versteckt(f) || Grotte.versteckt(f) ? true : f.t === 'schrein' ? !!G.opened[f.id] : f.t === 'camp' ? true : f.t === 'ruine' ? T_().ring > 1 : f.t === 'burg' ? (Koenig.hol(f.kg) || {}).st !== 0 : false;
   const label = f => f.t === 'aufgabe' ? Neben.label(f) : f.t === 'tempel' && Tempel.frueh() ? 'Ansehen' : NEAR[f.t];
   function use(f) {
-    if (!NEAR[f.t]) return false; if (dialing) return true; if (f.t === 'aufgabe') return Neben.use(f); if (Tempel.use(f) || Grotte.use(f)) return true;
+    if (!NEAR[f.t]) return false; if (dialing) return true; if (f.los) { f.los(f); return true; } if (f.t === 'aufgabe') return Neben.use(f); if (Tempel.use(f) || Grotte.use(f)) return true;
     if (f.t === 'burg') { if ((Koenig.hol(f.kg) || {}).st !== 1) { snd('door'); UI.open('koenig', f.kg); } }
     else if (f.t === 'dorf') { snd('door'); UI.open('dorf', f.df); }
     else if (f.t === 'wander') Wander.talk(f.g);
     else if (f.t === 'stor') { if (M.welt) dial('bunker'); else UI.open('reich', 'tor'); }
     else if (f.t === 'hebel') schildZu();
     else if (f.t === 'harfe') { snd('gate'); UI.open('reich', 'tor'); }
-    else if (f.t === 'npc') { if (!T_().met[f.race]) meet(f.race); else UI.open('reich', 'volk'); }
+    else if (f.t === 'npc') { if (!T_().met[f.race]) meet(f.race); else Sprache.rede(f.race); }
     else if (f.t === 'teil') { progress(M.id, f.i); M.f = M.f.filter(x => x !== f); burst(f.x, f.y - 6, '#8fe0d0', 20); snd('good'); if (!W(M.id).free) UI.toast(`${done(M.id)} von ${goal(M.id)} Teilen gefunden`, 'relikt'); }
     else if (f.t === 'schrein') { G.opened[f.id] = 1; const n = 2 + rnd(3) + (M.lv > 8 ? 2 : 0); gain('relikt', n); gain('wissen', amount('wissen', 2, G.age)); float(f.x, f.y - 20, '+' + n, 'relikt'); burst(f.x, f.y - 12, '#8fe0d0', 26); snd('good'); }
     else if (f.t === 'plan' || f.t === 'raum') UI.open('raum', f.room);
@@ -316,6 +316,6 @@ const Gate = (() => {
   const pan = () => M.gate && (dialing || M.gate.on > .3) && Math.abs(P.x - M.gx * 16 - 8) < 90 && P.y - M.gy * 16 < 110 && P.y > M.gy * 16 - 20 ? 46 : 0;
   // Begleiter auf der Heimatwelt, wenn es gegen einen Koenig geht
   const gefolge = L => { if (M.home) mates = L.map((c, i) => ({ c, x: P.x + (i % 2 ? 14 : -14), y: P.y + 10 + i * 4, cd: 1, fr: 0, d: 0 })); };
-  return { alarm, bunkerZiel, bunkerAngriff, wachen: guards, raidJetzt: () => raid && !raid.gate ? raid : null, test: { fern: n => fernAlarm(n, () => verlust(1, G.towns[0], n)), raid: () => raid }, fuehrt: () => !!(raid && raid.gate && raid.ruf == null), torFremd, torRuf, schildZu, shot, damage, gefolge, eigene, heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, adresse, adrErr, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, alarm, torJetzt: n => torAlarm(n || 5), raidNow: () => { T_().raidT = 0; } };
+  return { NEAR, alarm, bunkerZiel, bunkerAngriff, wachen: guards, raidJetzt: () => raid && !raid.gate ? raid : null, test: { fern: n => fernAlarm(n, () => verlust(1, G.towns[0], n)), raid: () => raid }, fuehrt: () => !!(raid && raid.gate && raid.ruf == null), torFremd, torRuf, schildZu, shot, damage, gefolge, eigene, heimflug, ueberfall, abgleich, pan, init, spare, eff, room, roomMax, economy, folkOf, hidden, label, use, arrive, gun, aim, fire, kill, down, ai, update, tick, mapOf, bunker, toBunker, surface, foundErr, found, travel, ORD, sqMax, sqSize, men, team, teamMax, force, squadNew, squadSize, squadEnd, teamSize, placeName, places, sqRes, ordOk, squadGo, squadOrder, gather, buildT, fightT, W, goal, done, addrOk, blocked: blocked_, known, adresse, adrErr, dial, scan, relOf, relLv, addRel, giftCost, gift, digCost, dig, buildRoom, invent, buildShip, power, sortie, prog, quest, liberate, boss, freeWorld, mates: () => mates, dialing: () => dialing, addTown, townSpot, alarm, torJetzt: n => torAlarm(n || 5), raidNow: () => { T_().raidT = 0; } };
 })();
 window.Gate = Gate;

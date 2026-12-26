@@ -19,7 +19,7 @@ const Dorf = (() => {
   const weltVon = i => i.split('+')[0] || 'erde', lage = i => i.split('+')[1].split('_').map(Number), era = () => Math.max(0, G.age);
   function wuerfle(w, rx, ry) {
     const r = rng((G.seed + strHash('dorf' + w + rx + '_' + ry)) >>> 0), eins = L => L[r() * L.length | 0], W = w === 'erde' ? null : weltOf(w), k = eins(W ? ['holz', 'stein', 'erz', 'erz', 'jaeger', 'bauern'] : Object.keys(ART)), n = eins(REICHE.a) + eins(ENDE);
-    const o = { k, n: n.replace(/(.)\1\1/, '$1$1'), alt: eins(ALT), l: Figures.randomLook(r, true), i: r() * 97 | 0 }; if (W) { if (W.race && r() < .6) o.race = W.race; if (k === 'erz') o.w = [...new Set([...W.res, 'sonnenerz'])]; } return o;
+    const o = { k, n: n.replace(/(.)\1\1/, '$1$1'), alt: eins(ALT), l: Figures.randomLook(r, true), i: r() * 97 | 0 }; if (W) { if (W.race && r() < .6) o.race = W.race; if (k === 'erz') o.w = [...new Set([...W.res, 'sonnenerz'])]; Sprache.dorf(o, w, rx, ry); } return o;
   }
   const info = i => { const k = i + G.seed; if (!infos.has(k)) infos.set(k, wuerfle(weltVon(i), ...lage(i))); return infos.get(k); };
   const plane = (x, y, I, boden, nr) => Koenig.plane(x, y, 9, boden, () => true, nr, ART[I.k].b, 9);
@@ -52,12 +52,13 @@ const Dorf = (() => {
   const gabe = i => { const r = wunsch(i)[0]; return { [r]: amount(r, 1.2, era()) }; };
 
   function wirtschaft(m) { for (const i of mitarbeiter()) if (!Militaer.dorfZu(i)) gain(ware(i), proMin(i) * m); }
+  const art = (k, I) => I && I.A ? I.A.n : era() < ART[k].ab ? ART[k].f : ART[k].n;
   const gesehen = i => !!G.opened['df' + i];
-  function tick() { if (!M.home) return; for (const d of alle()) if (!gesehen(d.id) && Math.hypot(platz(d).x - P.x, platz(d).y - P.y) < 300) { G.opened['df' + d.id] = 1; const I = info(d.id); UI.toast(tr('{S}, ein {A}').replace('{S}', I.n).replace('{A}', tr(era() < ART[I.k].ab ? ART[I.k].f : ART[I.k].n)), 'home'); snd('talk'); } }
+  function tick() { if (!M.home) return; for (const d of alle()) if (!gesehen(d.id) && Math.hypot(platz(d).x - P.x, platz(d).y - P.y) < 300) { G.opened['df' + d.id] = 1; const I = info(d.id); UI.toast(tr('{S}, ein {A}').replace('{S}', I.n).replace('{A}', tr(art(I.k, I))), 'home'); snd('talk'); } }
   const init = () => { G.df = G.df || {}; };
   // Naechstes Dorf in der Naehe eines Punktes (Kacheln)
   const naechstes = (x, y, r = 1e9) => alle().map(d => [d, Math.hypot(d.x - x, d.y - y)]).filter(q => q[1] < r).sort((a, b) => a[1] - b[1]).map(q => q[0])[0];
-  return { ART, art: k => era() < ART[k].ab ? ART[k].f : ART[k].n, wuerfle, info, plane, st, nimm, alle, hier, mitarbeiter, kennung, haeuser, platz, waren, ware, proMin, preis, lehre, lehrMax, warum, heuern, teile, schenke, gabe, plus, wirtschaft, gesehen, tick, init, naechstes, weltVon, lage };
+  return { ART, art, wuerfle, info, plane, st, nimm, alle, hier, mitarbeiter, kennung, haeuser, platz, waren, ware, proMin, preis, lehre, lehrMax, warum, heuern, teile, schenke, gabe, plus, wirtschaft, gesehen, tick, init, naechstes, weltVon, lage };
 })();
 window.Dorf = Dorf;
 
@@ -71,8 +72,8 @@ window.Dorf = Dorf;
 (() => {
   const { esc, ic, btn, cost, VIEWS, A } = UI.kit, bar = f => `<span class="bar"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%"></i></span>`;
   VIEWS.dorf = i => {
-    if (!i) return null; const I = Dorf.info(i), A_ = Dorf.ART[I.k], s = Dorf.st(i), w = Dorf.warum(i), K = Koenig.herrVon(Dorf.weltVon(i), ...Dorf.lage(i)), L = Dorf.waren(i), r = Dorf.ware(i), alt = I.race ? RACES[I.race].n : I.alt;
-    return [I.n, `<div class="card"><div class="row">${I.race ? `<img class="port" src="${WArt.portUrl(I.race)}" alt="">` : `<img class="port" src="${Portrait.url(Math.min(Math.max(0, G.age), 1 + s.t), I.l, { mood: 0 })}" alt="">`}<div class="grow"><h3>${Dorf.art(I.k)}</h3><span class="dim">${esc(tr(alt))}</span></div></div><p>„${G.age < 3 ? tr('Wir gehören niemandem. Nur einander, und manchmal dem Wetter.') : tr(A_.von).replace('{K}', tr(K.w))}“</p><p class="dim">${G.age < A_.ab ? 'Ein Feuer, ein paar Leute und viele neugierige Augen.' : A_.d}</p><p>Vertrauen: ${Math.floor(s.v)} von 100</p>${bar(s.v / 100)}</div>${w ? `<p class="no">${w}</p>` : ''}
+    if (!i) return null; const I = Dorf.info(i), A_ = I.A || Dorf.ART[I.k], s = Dorf.st(i), w = Dorf.warum(i), K = Koenig.herrVon(Dorf.weltVon(i), ...Dorf.lage(i)), L = Dorf.waren(i), r = Dorf.ware(i), alt = I.race ? `${I.alt} (${tr(RACES[I.race].n)})` : I.alt;
+    return [I.n, `<div class="card"><div class="row">${I.race ? `<img class="port" src="${WArt.portUrl(I.race)}" alt="">` : `<img class="port" src="${Portrait.url(Math.min(Math.max(0, G.age), 1 + s.t), I.l, { mood: 0 })}" alt="">`}<div class="grow"><h3>${Dorf.art(I.k, I)}</h3><span class="dim">${esc(tr(alt))}</span></div></div><p>„${G.age < 3 ? tr('Wir gehören niemandem. Nur einander, und manchmal dem Wetter.') : tr(A_.von).replace('{K}', tr(K.w))}“</p><p class="dim">${G.age < A_.ab ? 'Ein Feuer, ein paar Leute und viele neugierige Augen.' : A_.d}</p><p>Vertrauen: ${Math.floor(s.v)} von 100</p>${bar(s.v / 100)}</div>${I.ort ? Sprache.ortsschild(I.race, I.ort) : ''}${w ? `<p class="no">${w}</p>` : ''}
       ${s.a ? `<div class="sec"><h3>Arbeitet mit dir</h3><p class="ok">${ic(r)} ${tr('Liefert dir {N} {R} pro Minute').replace('{N}', UI.kit.fmtRate(Dorf.proMin(i))).replace('{R}', tr(RES[r].n))}</p>${L.length > 1 ? `<div class="pick">${L.map(q => btn('dfware', i + ':' + q, ic(q) + RES[q].n, { c: q === r ? 'on' : '', on: q === r })).join('')}</div>` : ''}<p class="dim">Mehr Vertrauen und mehr Wissen bringen mehr Ertrag.</p>${s.v < 100 ? cost(Dorf.gabe(i)) + btn('dfgabe', i, 'Etwas schenken', { dis: !!w || !can(Dorf.gabe(i)) }) + '<span class="dim">+6 Vertrauen</span>' : ''}</div>`
         : `<div class="sec"><h3>Zusammenarbeiten</h3><p>${G.age < 3 ? 'Die Leute hier bleiben gern für sich. Aber sie arbeiten mit dir, wenn du ihnen gibst, was ihnen fehlt.' : 'Die Leute hier haben keinen König mehr und wollen auch keinen. Aber sie arbeiten gern mit dir, wenn du ihnen gibst, was ihnen fehlt.'}</p><p>${ic(L[0])} ${tr('Dafür liefern sie laufend: ')}${tr(RES[L[0]].n)}</p>${cost(Dorf.preis(i))}${btn('dfheuer', i, 'Material geben und zusammenarbeiten', { c: 'go', dis: !!w || !can(Dorf.preis(i)) })}</div>`}
       <div class="sec"><h3>Wissen teilen</h3><p>${tr('Stand des Dorfes: {A} von 5').replace('{A}', s.t)}</p>${s.t >= 5 ? '<p class="ok">Sie können alles, was du ihnen beibringen kannst.</p>' : s.t >= Dorf.lehrMax() ? (G.age < 5 ? UI.kit.spaeter() : '<p class="dim">Mehr könnt ihr ihnen nicht beibringen.</p>') : `<p>Zeig ihnen, wie ihr baut und arbeitet. Ihre Häuser werden besser, sie liefern mehr und lernen neue Waren.</p>${cost(Dorf.lehre(i))}${btn('dfwissen', i, 'Wissen teilen', { c: 'go', dis: !!w || !can(Dorf.lehre(i)) })}<span class="dim">+15 Vertrauen</span>`}</div>${UI.kit.dorfMehr ? UI.kit.dorfMehr(i) : ''}`];
