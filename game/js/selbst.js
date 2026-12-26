@@ -2,7 +2,7 @@
 /* Von allein: alles, was dir Arbeit abnimmt. Die Geschichte fuehrt es Schritt fuer Schritt ein, das Fenster "Reich, Von allein" zeigt, was schon laeuft.
    G.se = { vo Vorratsmeister, we Werkleiter, da: [[von, nach]] Dauerauftraege auf dem Markt } */
 const Selbst = (() => {
-  const { btn, ic, esc, A } = UI.kit, se = () => G.se || (G.se = { vo: 0, we: 0, da: [] }), alt = () => Math.max(0, G.age), betriebe = () => G.b.filter(b => isProd(b.t) && !b.kap && workersOf(b).length), trupps = o => G.gt.sq.filter(s => Gate.men(s).length && (!o || s.o === o));
+  const { btn, ic, esc, A } = UI.kit, se = () => G.se || (G.se = { vo: 0, we: 0, da: [] }), alt = () => Math.max(0, G.age), betriebe = () => G.b.filter(b => isProd(b.t) && imDienst(b) && workersOf(b).length), trupps = o => G.gt.sq.filter(s => Gate.men(s).length && (!o || s.o === o));
   const N = 'Von allein', im = q => `#sheet ${q}`, nav = v => `[data-nav=${v}]`;
   /* id, ab Zeitalter, Titel, was es bringt, so geht es, laeuft?, Stand, zeig: [Fenster, Satz, was leuchtet] */
   const S = [

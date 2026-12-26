@@ -76,16 +76,18 @@ const Sound = (() => {
   // Bei einer Fanfare tritt die Musik zurueck und kommt danach wieder
   const leiser = (t, d) => { if (d < 1) return; still = Math.max(still, t + d - .4); levels(); setTimeout(levels, d * 1000); };
   Object.assign(FX, Fanfaren({ AC: () => AC, ziel: () => [sfx, hall], rausch: () => noiseB, leiser, wenig: () => !!(window.View && View.low && View.low()) }));
+  // Eigene Laute am Regler "Stimmen": f(Zeit, { tone, hiss })
+  function laut(f) { if (Opt.get('mute') || !Opt.get('spr') || !wake()) return; try { f(AC.currentTime + .001, { tone: (...a) => tone(vox, ...a), hiss: (...a) => hiss(vox, ...a) }); } catch (e) { /* Ton darf nie das Spiel stoeren */ } }
   function play(k, a) { if (Opt.get('mute') || !Opt.get('sfx') || !FX[k] || !wake()) return; const t = AC.currentTime; if (last[k] && t - last[k] < .045) return; last[k] = t; try { FX[k](t + .001, a); } catch (e) { /* Ton darf nie das Spiel stoeren */ } }
   let ambT = 0;
   function tick(dt) { // welche Musik passt gerade?
     if (!AC) return; const k = !started ? 'titel' : scene ? scene.film === 'erwachen' || scene.film === 'jahr' ? 'torfilm' : 'film' : M.ship ? 'raum' : M.mobs.some(m => m.feind && m.angry && Math.hypot(m.x - P.x, m.y - P.y) < 260) ? 'kampf' : M.depth ? 'hoehle' : M.id === 'bunker' ? 'bunker' : M === EARTH ? 'era:' + Math.max(0, G.age) : 'welt'; if (k === mode) last.w = 0; else if ((last.w = (last.w || 0) + dt) > (k === 'kampf' ? .5 : 2.5) || mode === '') { mode = k; last.w = 0; }
-    if ((ambT -= dt) < 0 && G) { ambT = 1; const out = M && M.home, w = M === EARTH ? Season.weather() : { k: 0, a: 0 }; windG.gain.setTargetAtTime(out ? .035 + (w.k ? w.a * (w.k === 2 ? .3 : .13) : 0) : .02, AC.currentTime, 1.2); if (out && !w.k && View.night() < .3 && Math.random() < .2) for (let i = 0, f = 2200 + Math.random() * 1400; i < 3; i++) tone(amb, f * (1 + (i & 1) * .12), AC.currentTime + i * .11, .09, 'sine', .018); if (View.night() > .6 && out && Season.now() < 2) for (let i = 0; i < 4; i++) tone(amb, 4300, AC.currentTime + i * .06, .03, 'sine', .009); if (out && started && Math.hypot(P.x / 16 - town().x, P.y / 16 - town().y) < 8) for (let i = 0; i < 3; i++) hiss(amb, AC.currentTime + Math.random(), .03, .1, 'bandpass', 1500 + Math.random() * 2000); }
+    if ((ambT -= dt) < 0 && G) { ambT = 1; const out = M && M.home && Sprache.voegel(), w = M === EARTH ? Season.weather() : { k: 0, a: 0 }; windG.gain.setTargetAtTime(out ? .035 + (w.k ? w.a * (w.k === 2 ? .3 : .13) : 0) : .02, AC.currentTime, 1.2); if (out && !w.k && View.night() < .3 && Math.random() < .2) for (let i = 0, f = 2200 + Math.random() * 1400; i < 3; i++) tone(amb, f * (1 + (i & 1) * .12), AC.currentTime + i * .11, .09, 'sine', .018); if (View.night() > .6 && out && Season.now() < 2) for (let i = 0; i < 4; i++) tone(amb, 4300, AC.currentTime + i * .06, .03, 'sine', .009); if (out && started && Math.hypot(P.x / 16 - town().x, P.y / 16 - town().y) < 8) for (let i = 0; i < 3; i++) hiss(amb, AC.currentTime + Math.random(), .03, .1, 'bandpass', 1500 + Math.random() * 2000); }
   }
   Opt.on(levels); document.addEventListener('visibilitychange', levels); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => wake(), { passive: true });
   const duck = an => { leise = an; levels(); };
   // Sprachaufnahme abspielen. ok() sagt nach dem Entpacken, ob sie noch gebraucht wird
   async function sprich(daten, ok) { if (!wake()) return null; const b = await AC.decodeAudioData(daten.slice(0)).catch(() => AC.decodeAudioData(Stimme.alsCaf(daten))); if (!ok()) return null; const q = AC.createBufferSource(); q.buffer = b; q.connect(vox); q.start(); return q; }
-  return { play, tick, sprich, duck, mode: () => mode, state: () => AC && AC.state };
+  return { play, laut, tick, sprich, duck, mode: () => mode, state: () => AC && AC.state };
 })();
 const snd = (k, a) => Sound.play(k, a);

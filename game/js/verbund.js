@@ -26,7 +26,7 @@ const Verbund = (() => {
   function warum(a, b) {
     if (!a || !b || a === b) return 'Wähle zwei verschiedene Gebäude.'; if (hat(a, b)) return 'Die beiden sind schon verbunden.'; if (!offen()) return 'Das geht erst ab der Jungsteinzeit.';
     if (stadt(a) !== stadt(b)) { if (a.t !== 'zentrum' || b.t !== 'zentrum') return 'Zwei Städte verbindest du über ihre Zentren.'; if ((a.m || 'erde') !== (b.m || 'erde')) return 'Zwischen zwei Welten gibt es keine Straße.'; }
-    for (const q of [a, b]) if (von(q).length >= viele(q)) return tr('{G} hat schon genug Verbindungen.').replace('{G}', tr(buildName(q.t, q.l))); return null;
+    for (const q of [a, b]) if (von(q).length >= viele(q)) return tr('{G} hat schon genug Verbindungen.').replace('{G}', tr(buildName(q.t, q.l, q.ae))); return null;
   }
   const weit = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y), preis = (a, b) => disc(matCost(era(), stadt(a) === stadt(b) ? .02 + weit(a, b) * .0025 : .3 + Math.min(1, weit(a, b) * .002), 'weg' + era(), 2));
   function verbinde(a, b, still) {
@@ -45,7 +45,7 @@ const Verbund = (() => {
   /* ---------- Vorteil je Gebaeude, hoechstens einmal je Sekunde neu gerechnet ---------- */
   let werte = new Map(), wann = -9, fuer = null;
   function plus(b) {
-    if (!G.vbd || !G.vbd.length) return 0; if (fuer !== G || Math.abs(G.time - wann) > 1) { fuer = G; wann = G.time; werte = new Map(); const H = new Map(G.b.map(b => [b.id, b])); for (const l of G.vbd) { const a = H.get(l.a), c = H.get(l.b), n = a && c && !a.kap && !c.kap && nutzen(a, c); if (n) { werte.set(l.a, (werte.get(l.a) || 0) + n.a); werte.set(l.b, (werte.get(l.b) || 0) + n.b); } } }
+    if (!G.vbd || !G.vbd.length) return 0; if (fuer !== G || Math.abs(G.time - wann) > 1) { fuer = G; wann = G.time; werte = new Map(); const H = new Map(G.b.map(b => [b.id, b])); for (const l of G.vbd) { const a = H.get(l.a), c = H.get(l.b), n = a && c && imDienst(a) && imDienst(c) && nutzen(a, c); if (n) { werte.set(l.a, (werte.get(l.a) || 0) + n.a); werte.set(l.b, (werte.get(l.b) || 0) + n.b); } } }
     return Math.min(HOECH, werte.get(b.id) || 0);
   }
   const faktor = b => 1 + plus(b), handel = T => T && T.id && L().some(l => l.w && [l.a, l.b].some(i => { const b = haus(i); return b && stadt(b) === T.id; }));

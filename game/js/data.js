@@ -136,7 +136,7 @@ const BUILD = {
   chipfab: { line: 'hand', u: 6, s: 3, w: .5, max: s => 1 + (s > 7), pick: ['kabel', 'chips', 'solar', 'quanten'], f: .6, names: ['Elektronikwerk', 'Chipfabrik', 'Halbleiterwerk', 'Quantenfabrik'], d: 'Kabel, Chips, Solarzellen und Quantenchips.' },
   beschl: { line: 'hand', u: 8, s: 3, w: .6, max: s => 1 + (s > 9), pick: ['plasma', 'anti', 'warp'], f: .6, names: ['Teilchenbeschleuniger', 'Antimateriewerk', 'Warpschmiede'], d: 'Plasma, Antimaterie und Warpkerne.' },
   wissen: { line: 'wiss', u: 0, s: 3, w: .5, max: () => 1, pick: ['wissen'], f: .8, names: ['Schamane', 'Ältestenrat', 'Schreibstube', 'Bibliothek', 'Kloster', 'Universität', 'Forschungszentrum', 'Raumlabor', 'KI-Labor', 'Quantenlabor', 'Sternwarte', 'Weltgeist'], d: 'Erzeugt Wissen für neue Entwicklungen.' },
-  schule: { line: 'wiss', u: 2, s: 3, w: .4, max: () => 1, names: ['Lehrhütte', 'Schule', 'Klosterschule', 'Gymnasium', 'Akademie', 'Hochschule', 'Lernzentrum'], d: 'Bürger lernen ihren Beruf 10 % schneller pro Stufe.' },
+  schule: { line: 'wiss', u: 2, s: 3, w: .4, max: () => 1, eff: { w: .004 }, names: ['Lehrhütte', 'Schule', 'Klosterschule', 'Gymnasium', 'Akademie', 'Hochschule', 'Lernzentrum'], d: 'Bürger lernen ihren Beruf 10 % schneller pro Stufe.' },
   kraftwerk: { line: 'ener', u: 5, s: 3, w: .6, max: () => 1, boost: .02, names: ['Kohlekraftwerk', 'Atomkraftwerk', 'Solarkraftwerk', 'Verbundnetz'], d: 'Strom für alle: +2 % Produktion pro Stufe.' },
   fusion: { line: 'ener', u: 8, s: 3, w: .8, max: () => 1, boost: .03, names: ['Fusionsreaktor', 'Plasmakern', 'Kunstsonne'], d: 'Sonnenfeuer im Kessel: +3 % Produktion pro Stufe.' },
   dyson: { line: 'ener', u: 9, s: 3, w: 1.1, max: () => 1, boost: .04, names: ['Dyson-Kontrolle'], d: 'Startet Spiegel um die Sonne: +4 % Produktion pro Stufe.' },
@@ -230,8 +230,11 @@ const postMax = (d, z) => Math.max(0, Math.min(11, z) - DEST[d].e + 1) * LV;
 const postCost = (d, l) => matCost(lvEra(DEST[d].e, l), .6, d + l);
 const postProd = (d, l, i) => l ? .35 * rate(lvEra(DEST[d].e, l)) * RES[DEST[d].res[i]].r : 0;
 const satCost = n => matCost(7 + n / 10, .7, 'sat' + n);
-const buildName = (t, l) => { const n = BUILD[t].names; return n[Math.min(n.length - 1, t === 'zentrum' ? l - 1 : Math.floor((l - 1) / LV))]; };
-const buildStyle = (t, l) => Math.min(11, t === 'zentrum' ? l - 1 : BUILD[t].maxL ? globalThis.WORKSHOP_STYLE || 0 : Math.floor(lvEra(BUILD[t].u, l) + 1e-9));
+// ae = Zeitalter, in dem das Haus gebaut wurde: Es sieht nie aelter aus und heisst nie aelter als die Zeit seines Baus. Kosten und Wirkung haengen nur an der Stufe.
+const buildName = (t, l, ae = 0) => { const n = BUILD[t].names; return n[Math.min(n.length - 1, t === 'zentrum' ? l - 1 : Math.max(Math.floor((l - 1) / LV), ae - BUILD[t].u))]; };
+const buildStyle = (t, l, ae = 0) => Math.min(11, t === 'zentrum' ? l - 1 : BUILD[t].maxL ? globalThis.WORKSHOP_STYLE || 0 : Math.max(ae, Math.floor(lvEra(BUILD[t].u, l) + 1e-9)));
+// Baustelle: b.bz = Bauarbeit, die noch fehlt (Sekunden), b.bg = Bauarbeit gesamt. Erst ein fertiges, heiles Haus ist im Dienst.
+const rohbau = b => b.bz > 0, imDienst = b => !b.kap && !(b.bz > 0);
 const NAMES = 'Ada Aino Alma Arne Askan Bela Bero Birk Brida Cleo Dario Dela Edda Eik Elif Enno Fara Finja Freya Gero Gisa Hanno Hedda Ida Ilay Inka Jaro Jella Juna Kaja Kian Kora Lasse Leni Levi Lia Lono Mats Mera Milo Mina Nala Neo Nilo Nora Odo Oona Orla Pia Quentin Rana Remy Rika Runa Samu Selma Skadi Smilla Sota Suri Tarek Tilda Timo Tove Ulla Uma Vito Wanda Wim Yara Yuna Zoe'.split(' ');
 
 function fmt(n) {

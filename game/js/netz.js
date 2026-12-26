@@ -71,7 +71,7 @@ const Netz = (() => {
   function doppelt() {
     const da = new Map(), weg = new Set(); for (const b of G.b) for (let y = 0; y < BUILD[b.t].s; y++) for (let x = 0; x < BUILD[b.t].s; x++) { const k = (b.m || '') + ':' + (b.x + x) + ',' + (b.y + y), o = da.get(k); if (!o) da.set(k, b); else if (o !== b && !weg.has(o)) weg.add(b); }
     if (weg.size) { HOERT.dop(); ev({ a: 'dop' }); }
-    for (const b of weg) if (b.t !== 'zentrum') { const c = levelCost(b.t, b.l); demolish(b); for (const r in c) G.res[r] = (G.res[r] || 0) + c[r] - Math.floor(c[r] / 2); }
+    for (const b of weg) if (rohbau(b)) Bauzeit.abbruch(b); else if (b.t !== 'zentrum') { const c = levelCost(b.t, b.l); demolish(b); for (const r in c) G.res[r] = (G.res[r] || 0) + c[r] - Math.floor(c[r] / 2); }
   }
 
   /* ---------- Karten: wer ist wo? ---------- */
@@ -113,6 +113,7 @@ const Netz = (() => {
   const treffer = (m, d, vx = 0, vy = 0) => { m.hurt = .12; m.fl = .12; ev({ a: 'tr', nr: m.nr, d, vx: r1(vx), vy: r1(vy) }, { an: m.ow }); };
   const tot = m => { if (m.nr) ev({ a: 'tot', nr: m.nr }, { k: M.nk }); }, knotenWeg = (m, i, dead) => { if (an) ev({ a: 'kn', k: m.nk, i, d: Math.min(1e15, Math.round(dead)) }, m === EARTH ? {} : { k: m.nk }); }, truhe = f => ev({ a: 'ki', x: f.x, y: f.y }, { k: M.nk }), schuss = (x, y, a, sp, o) => { if (an && hier().length) ev({ a: 'sch', x: r1(x), y: r1(y), w: Math.round(a * 100) / 100, sp, c: o.c, f: o.own ? 0 : [o.m.k, o.m.lv] }, { k: M.nk }); };
   const HOERT = {
+    bau: (d, q) => Bauzeit.hoer(d, q),
     film: (d, q) => { if (d.s) seher.set(q.id, { k: d.k, v: d.s === 2 }); else seher.delete(q.id); }, rede: d => UI.rede(d.k, d.i), torfilm: () => Films.play('erwachen'),
     dop: () => UI.toast('Zwei haben zugleich auf denselben Fleck gebaut. Das ältere Haus bleibt, das Material für das andere kommt zurück.', 'build'),
     tr: (d) => { const m = M.mobs.find(m => m.nr === d.nr && !m.ow); if (!m || !(d.d > 0)) return; m.hp -= d.d; m.hurt = m.boss || MOBINFO[m.k].boss ? 0 : .15; m.fl = .12; m.angry = 1; if (d.vx || d.vy) { m.vx = d.vx; m.vy = d.vy; } if (m.hp <= 0) killMob(m); },
@@ -180,10 +181,10 @@ const Netz = (() => {
   function zeile(n, s) { chat.push([n, s]); if (chat.length > 60) chat.shift(); const l = UI.kit.$('#plog'); if (l) { l.innerHTML = verlauf(); l.scrollTop = 1e6; } const c = UI.kit.$('#chat'); if (!c) return; const d = document.createElement('p'); if (n) { const b = document.createElement('b'); b.textContent = n + ': '; d.append(b); } else d.className = 'dim'; d.translate = false; d.append(s); c.append(d); while (c.children.length > 6) c.firstChild.remove(); setTimeout(() => d.remove(), 14000); }
   const verlauf = () => chat.slice(-30).map(([n, s]) => n ? `<p translate="no"><b>${UI.kit.esc(n)}:</b> ${UI.kit.esc(s)}</p>` : `<p class="dim" translate="no">${UI.kit.esc(s)}</p>`).join('');
   const sag = s => { if (s) los({ t: 'chat', s }); };
-  function wo(q) { const k = q.k || 'erde'; if (k === 'erde') { const T = q.x != null && G.towns.filter(t => t.m === 'erde').sort((a, b) => Math.hypot(a.x * 16 - q.x, a.y * 16 - q.y) - Math.hypot(b.x * 16 - q.x, b.y * 16 - q.y))[0]; return T && Math.hypot(T.x * 16 - q.x, T.y * 16 - q.y) < 500 ? T.n : tr('Unterwegs'); } if (k === 'bunker') return tr('Torbunker'); const [a, b, c] = k.split('.'); return a === 'hoehle' ? tr('Höhle') + ' ' + c : a === 'raum' ? tr((SECTORS.find(s => s.id === b) || {}).n || 'Weltraum') : a === 'ziel' ? tr(DEST[b] ? DEST[b].n : b) : tr(weltOf(k).n); }
+  function wo(q) { const k = q.k || 'erde'; if (k === 'erde') { const T = q.x != null && G.towns.filter(t => t.m === 'erde').sort((a, b) => Math.hypot(a.x * 16 - q.x, a.y * 16 - q.y) - Math.hypot(b.x * 16 - q.x, b.y * 16 - q.y))[0]; return T && Math.hypot(T.x * 16 - q.x, T.y * 16 - q.y) < 500 ? T.n : tr('Unterwegs'); } if (k === 'bunker') return tr('Torbunker'); const [a, b, c] = k.split('.'); return a === 'verlies' ? tr((Verlies.ART[b.split('-')[0]] || {}).n || 'Unterwegs') : a === 'tempel' ? tr('Tempel') : a === 'hoehle' ? tr('Höhle') + ' ' + c : a === 'raum' ? tr((SECTORS.find(s => s.id === b) || {}).n || 'Weltraum') : a === 'ziel' ? tr(DEST[b] ? DEST[b].n : b) : tr(weltOf(k).n); }
   function zu_(i) {   // zu einem Mitspieler springen
     const q = leute.get(i); if (!q || q.x == null) return UI.toast('Gerade unterwegs. Versuch es gleich noch mal.'); UI.close(); const k = q.k, x = q.zx, y = q.zy + 6, [a, b, c] = k.split('.'); if (k === M.nk && !M.ship) { P.x = x; P.y = y; stop(); unstick(); cam.x = x; cam.y = y; View.fade(); return; } if (M.ship) return UI.toast('Erst musst du wieder landen.');
-    if (k === 'erde') enter(EARTH, x, y); else if (k === 'bunker') { Gate.toBunker(); } else if (a === 'hoehle') { const f = hoehleVon(+b); if (!f) return; P.cave = f; toCave(+c); if (M.nk === k) { P.x = x; P.y = y; unstick(); } } else if (a === 'raum') return UI.toast('Dorthin kommst du nur mit dem Schiff.'); else enter(a === 'ziel' ? genPlanet(G.seed, b) : Gate.mapOf(k), x, y);
+    if (k === 'erde') enter(EARTH, x, y); else if (k === 'bunker') { Gate.toBunker(); } else if (a === 'hoehle') { const f = hoehleVon(+b); if (!f) return; P.cave = f; toCave(+c); if (M.nk === k) { P.x = x; P.y = y; unstick(); } } else if (a === 'verlies' || a === 'tempel') return UI.toast('Dort musst du selbst durch den Eingang gehen.'); else if (a === 'raum') return UI.toast('Dorthin kommst du nur mit dem Schiff.'); else enter(a === 'ziel' ? genPlanet(G.seed, b) : Gate.mapOf(k), x, y);
   }
   if (an) {
     setInterval(abgleich, 350); setInterval(() => { if (spielt && !getrennt) los({ t: 'ich', d: persoenlich() }); }, 8000);

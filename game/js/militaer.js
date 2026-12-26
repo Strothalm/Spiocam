@@ -146,7 +146,7 @@ const Militaer = (() => {
   }
   const film = (f, d) => { if (f === 'grsieg' || f === 'grfall') setTimeout(() => Films.play(f, d), 900); };
   // Die Angreifer stehen mitten in der Stadt: es trifft Haeuser und Menschen
-  function wueten(T) { const a = G.hr.an || {}; if (Math.random() < .55 && (a.op || 0) < 3 + (era() >> 2)) { a.op = (a.op || 0) + 1; Not.opfer(T, a.lu ? 'luft' : 'raub'); } else { const L = G.b.filter(b => (b.c || 0) === T.id && !b.kap && !['zentrum', 'bunker', 'tor', 'galaxis', 'dyson'].includes(b.t)); if (L.length > 2) { const b = eins(L), x = (b.x + BUILD[b.t].s / 2) * 16, y = (b.y + BUILD[b.t].s) * 16; b.kap = 1; burst(x, y - 10, '#ff9a3c', 40); snd('dumpf'); recalc(); rebuild(); } } }
+  function wueten(T) { const a = G.hr.an || {}; if (Math.random() < .55 && (a.op || 0) < 3 + (era() >> 2)) { a.op = (a.op || 0) + 1; Not.opfer(T, a.lu ? 'luft' : 'raub'); } else { const L = G.b.filter(b => (b.c || 0) === T.id && imDienst(b) && !['zentrum', 'bunker', 'tor', 'galaxis', 'dyson'].includes(b.t)); if (L.length > 2) { const b = eins(L), x = (b.x + BUILD[b.t].s / 2) * 16, y = (b.y + BUILD[b.t].s) * 16; b.kap = 1; burst(x, y - 10, '#ff9a3c', 40); snd('dumpf'); recalc(); rebuild(); } } }
 
   /* ---------- Regie: vollkommen zufaellig, nur beim Leiter ---------- */
   function regie() {
@@ -190,7 +190,7 @@ const Militaer = (() => {
     if (Math.random() < p) { if (q.a === 'kund') { m.sw[q.z] = Math.round(G.time + 900); melde('kund', { S, N: Koenig.wachen(q.z) }); } else if (q.a === 'sab') { m.sw[q.z] = Math.round(G.time + 900); const a = G.hr.an; if (a && a.id === q.z && !a.da && !a.gr) { G.hr.an = null; } melde('sabgut', { S }); } else { k.r = Math.min(100, (k.r || 0) + 12); melde('geru', { S }); } G.st.spion = (G.st.spion || 0) + 1; }
     else if (!hat('tarn') && Math.random() < (hat('dienst') ? .3 : .5)) { m.sn = Math.max(0, m.sn - 1); m.sg[q.z] = (m.sg[q.z] || 0) + 1; G.pol.ruf = Math.max(0, G.pol.ruf - 2); melde('spfang', { S }); } else melde('spleer', { S }); save();
   }
-  const kerker = () => G.b.filter(b => b.t === 'kerker' && !b.kap).reduce((n, b) => Math.max(n, b.l), 0), gfPlatz = () => kerker() ? 2 + Math.ceil(kerker() / 2) : 0;
+  const kerker = () => G.b.filter(b => b.t === 'kerker' && imDienst(b)).reduce((n, b) => Math.max(n, b.l), 0), gfPlatz = () => kerker() ? 2 + Math.ceil(kerker() / 2) : 0;
   function fang(id, sicher) { if (!hat('verhoer') || gfPlatz() <= ml().gf.length || !sicher && Math.random() > .45) return false; ml().gf.push({ id: G.nid++, n: eins(NAMES), h: rnd(4), kg: id || 0, t: Math.round(G.time) }); return true; }
   const gf = id => ml().gf.find(g => g.id === +id), gfWeg = g => { ml().gf = ml().gf.filter(x => x !== g); };
   const KER = {

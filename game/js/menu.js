@@ -9,7 +9,7 @@ const Menu = (() => {
   const lockOf = (i, n) => Figures.LOCK[i] && Figures.LOCK[i][n];
   function open_(i, n) {
     const k = lockOf(i, n); if (k == null || DEV) return true; if (!started || !G) return false; if (typeof k === 'number') return G.age >= k;
-    const [a, b] = k.split(':'), T = G.gt || {}; return a === 'tor' ? T.ring >= 2 : a === 'bunker' ? G.b.some(x => x.t === 'bunker') : a === 'welt' ? Object.values(T.w || {}).some(w => w.free) : a === 'frei' ? !!(T.w && T.w[b] && T.w[b].free) : a === 'bund' ? ((T.rel || {})[b] || 0) >= RELV[3] : false;
+    const [a, b] = k.split(':'), T = G.gt || {}; return a === 'tor' ? T.ring >= 2 : a === 'bunker' ? G.b.some(x => x.t === 'bunker' && !rohbau(x)) : a === 'welt' ? Object.values(T.w || {}).some(w => w.free) : a === 'frei' ? !!(T.w && T.w[b] && T.w[b].free) : a === 'bund' ? ((T.rel || {})[b] || 0) >= RELV[3] : false;
   }
   function hint(k) {   // noch nichts von den Toren verraten, solange sie nicht gefunden sind
     if (typeof k === 'number') return started && k <= G.age + 2 ? tr('ab ') + tr(ERAS[k].n) : 'kommt viel später'; if (!started || !G.gt || G.gt.ring < 2) return 'kommt später in der Geschichte';

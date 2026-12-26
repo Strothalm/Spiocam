@@ -92,7 +92,7 @@ function genPlanet(seed, d) {
   m.f.push({ t: D.via === 'tor' ? 'gate' : 'rocket', k: d, x: c * 16 + 8, y: c * 16 + 8 }); let t = 0;
   while (t < 5) { const x = r() * W | 0, y = r() * W | 0, i = y * W + x; if (ok[i] && !m.o[i] && Math.hypot(x - c, y - c) > 12) { m.f.push({ t: 'chest', x: x * 16 + 8, y: y * 16 + 14, id: `p${d}.${t}` }); t++; } }
   for (let i = 0; i < 14;) { const x = r() * W | 0, y = r() * W | 0; if (ok[y * W + x] && Math.hypot(x - c, y - c) > 10) { m.mobs.push(mkMob(i % 3 ? 'alien' : 'golem', x * 16 + 8, y * 16 + 8, D.lv)); i++; } }
-  m.lv = D.lv; m.sx = c * 16 + 8; m.sy = c * 16 + 26; m.res = D.res[0]; m.name = D.n; m.dark = d === 'exo' ? .25 : d === 'astro' ? .3 : 0;
+  if (typeof FernVerlies !== 'undefined') FernVerlies.planet(m, d, c); m.lv = D.lv; m.sx = c * 16 + 8; m.sy = c * 16 + 26; m.res = D.res[0]; m.name = D.n; m.dark = d === 'exo' ? .25 : d === 'astro' ? .3 : 0;
   return m;
 }
 const MOBINFO = { hase: { hp: .6, sp: 46, flee: 1 }, hirsch: { hp: 1.4, sp: 52, flee: 1 }, wolf: { hp: 1.2, sp: 40, dmg: 1 }, maus: { hp: .6, sp: 44, dmg: .7, fly: 1 }, schleim: { hp: 1, sp: 24, dmg: 1 }, spinne: { hp: 1, sp: 40, dmg: 1 }, golem: { hp: 2.2, sp: 20, dmg: 1.6 }, alien: { hp: 1, sp: 36, dmg: 1 } };

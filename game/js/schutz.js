@@ -49,7 +49,7 @@ const Schutz = (() => {
     for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const v = D_(X + a, Y + c); if (v < 0 || a && c && (D_(X + a, Y) < 0 || D_(X, Y + c) < 0)) continue; if (v < b) { b = v; z = [a, c]; } } if (!z) return null; const x = (f.x0 + X + z[0]) * 16 + 8 - m.x, y = (f.y0 + Y + z[1]) * 16 + 9 - m.y, q = Math.hypot(x, y) || 1; return [x / q, y / q];
   }
   function beginn(T, lv) { const h = T.mw ? 26 * kr(1, T.mw, lv) * (1 + schirmKr(T) * .6) : 0; K = { T, lv, max: h, hp: Array(SEK).fill(h), weg: new Set() }; }
-  const schirmB = T => G.b.find(b => b.t === 'schirm' && (b.c || 0) === T.id && !b.kap), schirmKr = T => { const b = schirmB(T); return b ? kr(9, b.l) : 0; }, ende = () => { K = null; };
+  const schirmB = T => G.b.find(b => b.t === 'schirm' && (b.c || 0) === T.id && imDienst(b)), schirmKr = T => { const b = schirmB(T); return b ? kr(9, b.l) : 0; }, ende = () => { K = null; };
   const sektor = (T, x, y) => { let a = Math.atan2(y - T.y * 16 - 8, x - T.x * 16 - 8); if (a < 0) a += 6.2832; return Math.min(SEK - 1, a / 6.2832 * SEK | 0); };
   /* Ein Raeuber will nach (vx, vy). true = er haengt an der Mauer und reisst daran */
   function halt(m, dt, vx, vy, T) {
@@ -61,8 +61,8 @@ const Schutz = (() => {
   function update(dt) {
     blitze = blitze.filter(b => (b.t -= dt) > 0); if (M !== OM) return; for (const m of M.mobs) if (m.lahm > 0) m.lahm -= dt; const F = M.mobs.filter(m => m.feind && !m.ow); if (!F.length) return; const weit = K ? Math.max(1, radius(K.T) / 13.5) : 1.2;   // grosse Staedte: Tuerme reichen weiter
     for (const b of G.b) {
-      const A = TURM[b.t]; if (!A || b.kap || !onMap(b)) continue; const RW = A.r * weit; const c = (cd.get(b.id) || 0) - dt; if (c > 0) { cd.set(b.id, c); continue; } const x = b.x * 16 + 16, y = b.y * 16 + (b.t === 'wache' ? -6 : b.t === 'blitz' ? -18 : 4); let t = null, bd = RW; for (const m of F) if (m.hp > 0) { const q = Math.hypot(m.x - x, m.y - y); if (q < bd && !(b.t === 'schleuder' && q < 44)) { bd = q; t = m; } }
-      if (!t) { cd.set(b.id, .2); continue; } cd.set(b.id, A.cd * (.92 + Math.random() * .16)); const p = A.d * kr(BUILD[b.t].u, b.l, Math.max(0, t.lv)), st = buildStyle(b.t, b.l), wk = Math.atan2(t.y - 6 - y, t.x - x);
+      const A = TURM[b.t]; if (!A || !imDienst(b) || !onMap(b)) continue; const RW = A.r * weit; const c = (cd.get(b.id) || 0) - dt; if (c > 0) { cd.set(b.id, c); continue; } const x = b.x * 16 + 16, y = b.y * 16 + (b.t === 'wache' ? -6 : b.t === 'blitz' ? -18 : 4); let t = null, bd = RW; for (const m of F) if (m.hp > 0) { const q = Math.hypot(m.x - x, m.y - y); if (q < bd && !(b.t === 'schleuder' && q < 44)) { bd = q; t = m; } }
+      if (!t) { cd.set(b.id, .2); continue; } cd.set(b.id, A.cd * (.92 + Math.random() * .16)); const p = A.d * kr(BUILD[b.t].u, b.l, Math.max(0, t.lv)), st = buildStyle(b.t, b.l, b.ae), wk = Math.atan2(t.y - 6 - y, t.x - x);
       if (b.t === 'blitz') { let von = { x, y }, L = []; for (let i = 0; i < 3 + (b.l > 12); i++) { let z = null, zd = i ? 80 : RW; for (const m of F) if (!L.includes(m) && m.hp > 0) { const q = Math.hypot(m.x - von.x, m.y - von.y); if (q < zd) { zd = q; z = m; } } if (!z) break; L.push(z); blitze.push({ x: von.x, y: von.y, u: z.x, v: z.y - 7, t: .22 }); von = z; } for (const m of L) { m.lahm = 1.1; Gate.damage(m, m.max * p); } snd('fire'); }
       else { const flug = b.t === 'schleuder'; Gate.shot(x, y, wk, flug ? 215 : 260, { own: 1, d: t.max * p, c: st > 8 ? '#9fe8ff' : st > 4 ? '#ffd06a' : flug ? '#cbb8a0' : '#e8d0a0', ...(flug ? { gross: 38 + b.l * .4, gr: 3 } : {}) }); if (flug) snd(st > 3 ? 'dumpf' : 'schwung'); else if (st > 4) snd('fire'); }
     }
@@ -70,11 +70,11 @@ const Schutz = (() => {
 
   /* ---------- Wie gut ist die Stadt geschuetzt? In Angreifern gemessen ---------- */
   function wert(T) {
-    const R = [], B = t => G.b.filter(b => b.t === t && (b.c || 0) === T.id && !b.kap); for (const t in TURM) { const L = B(t); if (L.length) R.push([buildName(t, Math.max(...L.map(b => b.l))) + (L.length > 1 ? ' ×' + L.length : ''), L.reduce((s, b) => s + TURM[t].n * kr(BUILD[t].u, b.l), 0)]); }
-    if (T.mw) R.push([teilName('mw', T.mw), 2 * kr(1, T.mw)]); if (T.fg) R.push([teilName('fg', T.fg), 1.5 * kr(1, T.fg)]); const s = schirmKr(T); if (s) R.push([buildName('schirm', schirmB(T).l), 3 * s]); const w = Gate.wachen(T); if (w) R.push(['Trupps, die hier wachen', w * 2]); const sw = Militaer.wacheWert(T); if (sw) R.push(['Stadtwache und Posten', sw]); if (!T.id) { const k = Krieg.bereit().length; if (k) R.push(['Soldaten', Math.min(8, k * .6)]); } R.push(['Du und deine Leute', 1.5]);
+    const R = [], B = t => G.b.filter(b => b.t === t && (b.c || 0) === T.id && imDienst(b)); for (const t in TURM) { const L = B(t); if (L.length) R.push([buildName(t, Math.max(...L.map(b => b.l))) + (L.length > 1 ? ' ×' + L.length : ''), L.reduce((s, b) => s + TURM[t].n * kr(BUILD[t].u, b.l), 0)]); }
+    if (T.mw) R.push([teilName('mw', T.mw), 2 * kr(1, T.mw)]); if (T.fg) R.push([teilName('fg', T.fg), 1.5 * kr(1, T.fg)]); const s = schirmKr(T); if (s) R.push([buildName('schirm', schirmB(T).l, schirmB(T).ae), 3 * s]); const w = Gate.wachen(T); if (w) R.push(['Trupps, die hier wachen', w * 2]); const sw = Militaer.wacheWert(T); if (sw) R.push(['Stadtwache und Posten', sw]); if (!T.id) { const k = Krieg.bereit().length; if (k) R.push(['Soldaten', Math.min(8, k * .6)]); } R.push(['Du und deine Leute', 1.5]);
     return { n: R.reduce((s, r) => s + r[1], 0), R };
   }
-  const zahl = () => Math.round((3 + era() * .75) * (1 + Math.min(.35, (G.gt.rz || 0) * .02))), glockeB = T => G.b.find(b => b.t === 'glocke' && (b.c || 0) === T.id && !b.kap), vorlauf = T => { const b = glockeB(T); return 22 + (b ? Math.round(10 * kr(1, b.l) + 4) : 0); };
+  const zahl = () => Math.round((3 + era() * .75) * (1 + Math.min(.35, (G.gt.rz || 0) * .02))), glockeB = T => G.b.find(b => b.t === 'glocke' && (b.c || 0) === T.id && imDienst(b)), vorlauf = T => { const b = glockeB(T); return 22 + (b ? Math.round(10 * kr(1, b.l) + 4) : 0); };
   const WO = ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'], richtung = a => WO[(Math.round(a / 6.2832 * 8) % 8 + 8) % 8];
 
   /* ---------- Alarm schlagen ---------- */

@@ -39,7 +39,7 @@ const Verlies = (() => {
   function gebiet({ id, W: w, rid, ort, leer, block, nimm, F, lv }) {
     const L = arten(id, w); if (!L.length) return; for (let i = 0, n = Math.min(3, L.length + 1); i < n; i++) {
       const b = ort(12, 5, 12, 16); if (!b || b[2] < .9) continue; const [x, y] = b, platz = (id === 'erde' ? '' : id + '-') + rid + '_' + i, A = wahl(L, platz), [f, t] = A.fuss; if (typeof G !== 'undefined' && G && G.b.some(q => (q.m || 'erde') === id && q.x > x - 9 && q.x < x + 6 && q.y > y - 9 && q.y < y + 3)) continue;
-      nimm(x, y, 11); leer(x, y - 1, f + 4, t + 2); for (let q = -t; q <= -1; q++) for (let a = -f; a <= f; a++) block(x + a, y + q); F(ort_(A, platz, x, y, { lv: Math.max(A.lv, Math.min(A.lv + 2, lv)) }));
+      nimm(x, y, 11); leer(x, y - 1, f + 4, t + 2); for (let q = -t; q <= -1; q++) for (let a = -f; a <= f; a++) block(x + a, y + q); F(ort_(A, platz, x, y, { lv: A.wo ? lv : Math.max(A.lv, Math.min(A.lv + 2, lv)) }));
     }
   }
   // Feste Orte im Kernland der Erde. Sie werden einmal gesucht und gemerkt, weil dort schon Haeuser und Koenigreiche stehen koennen
@@ -222,7 +222,7 @@ const Verlies = (() => {
   }
   function hort(f) {
     const A = M.art, s = S(), neu = !hat(A.k), id = strHash(M.verlies); if (s.o) return; s.o = 1; const a = alter(), L = { wissen: amount('wissen', neu ? 7 : 4, a) }; for (const r of Object.keys(MATS[a]).filter(r => G.seen[r]).sort((p, q) => hash(strHash(p), id) - hash(strHash(q), id)).slice(0, 3)) L[r] = amount(r, neu ? 4 : 3, a);
-    for (const r in L) gain(r, L[r], true); if (neu && A.klein) { recalc(); P.hp = maxHp(); } G.st.verlies = (G.st.verlies || 0) + 1; snd('truheauf', 1); burst(f.x, f.y - 16, '#ffd45c', 50); if (A.t.ja) UI.toast(A.t.ja, 'star');
+    if (A.lohn) Object.assign(L, A.lohn(M.vf, neu, a)); for (const r in L) gain(r, L[r], true); if (neu && A.klein) { recalc(); P.hp = maxHp(); } G.st.verlies = (G.st.verlies || 0) + 1; snd('truheauf', 1); burst(f.x, f.y - 16, '#ffd45c', 50); if (A.t.ja) UI.toast(A.t.ja, 'star');
     Fund.zeige({ truhe: L, kopf: 'Truhe geöffnet', n: Object.keys(L).map(r => tr(RES[r].n)).join(', ') }); if (neu && A.klein) Fund.zeige({ bild: 'v:' + A.k, kopf: 'Ein Andenken', n: A.klein.n, d: tr(A.klein.i) + ' ' + wirkung(A.klein.eff), lied: 'neu' }); save();
   }
   const EFF = { p: '{N} % Produktion', g: '{N} % Ertrag beim Abbau', s: '{N} % Lauftempo', h: '{N} Leben', w: '{N} % Wissen', c: '{N} % günstiger bauen', n: '{N} % Nahrung', a: '{N} % Schaden', l: '{N} % Licht in der Tiefe' };

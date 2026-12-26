@@ -6,8 +6,8 @@ const Not = (() => {
   const { Buf, RAMP: Q, hash } = Art, rnd = n => Math.random() * n | 0, eins = L => L[rnd(L.length)], era = () => Math.max(0, G.age), an = () => G && G.nf ? G.nf.an : [], aus = () => Opt.get('not') === 0;
   const init = () => { const z = G.nf = G.nf || {}; if (z.t == null) z.t = 240; z.an = z.an || []; z.tot = z.tot || []; z.k = z.k || {}; z.g = z.g || 0; if (z.alt == null) z.alt = 2400; job = mit = null; uhrE && (uhrE.hidden = true); uhrT = ''; };
   let job = null, mit = null, takt = 0, trT = 0;
-  const T0 = () => G.towns[0], heiler = () => { const b = G.b.filter(b => b.t === 'heiler' && !b.kap).sort((a, b) => b.l - a.l)[0]; return b ? b.l : 0; }, wehr = () => { const b = G.b.find(b => b.t === 'wehr' && !b.kap); return b ? b.l : 0; };
-  const vorn = b => ({ x: (b.x + BUILD[b.t].s / 2) * 16, y: (b.y + BUILD[b.t].s) * 16 + 7 }), zuHause = b => !b.m && !(b.c || 0) && !b.kap;
+  const T0 = () => G.towns[0], heiler = () => { const b = G.b.filter(b => b.t === 'heiler' && imDienst(b)).sort((a, b) => b.l - a.l)[0]; return b ? b.l : 0; }, wehr = () => { const b = G.b.find(b => b.t === 'wehr' && imDienst(b)); return b ? b.l : 0; };
+  const vorn = b => ({ x: (b.x + BUILD[b.t].s / 2) * 16, y: (b.y + BUILD[b.t].s) * 16 + 7 }), zuHause = b => !b.m && !(b.c || 0) && imDienst(b);
 
   /* ---------- Arten ---------- */
   // ab: moeglich?, neu(a): fuellt den Notfall, t: Zeile oben, l: Taste, s: erste Erklaerung, w: Ursache auf dem Stein, gut: Satz bei Rettung, zeit: Sekunden
@@ -40,7 +40,7 @@ const Not = (() => {
   function weg(a) { G.nf.an = an().filter(x => x !== a); if (job && job.id === a.id) job = null; if (mit && mit.id === a.id) mit = null; M.mobs = M.mobs.filter(m => m.nf !== a.id || m.ow); }
   function gut(a) { if (!an().includes(a)) return; weg(a); G.nf.g++; const n = amount('wissen', 1.4, era()); gain('wissen', n, true); Wander.bond(4); snd('sieg'); burst(P.x, P.y - 14, '#ffd45c', 30); UI.toast(`${tr(A[a.k].gut)} +${fmt(n)} ${tr('Wissen')}`, 'star'); save(); }
   function schief(a) {   // nur beim Leiter: die Zeit ist um
-    weg(a); const b = a.b && G.b.find(b => b.id === a.b); if (b && (a.k === 'brand' || a.k === 'leck')) { b.kap = 1; recalc(); UI.toast(tr('Zu spät: {H} ist schwer beschädigt.').replace('{H}', tr(buildName(b.t, b.l))), 'home'); } const c = G.cit.find(c => c.id === a.c); if (c && !((a.k === 'brand' || a.k === 'leck') && Math.random() < .45)) opfer(null, a.k, c); save();
+    weg(a); const b = a.b && G.b.find(b => b.id === a.b); if (b && (a.k === 'brand' || a.k === 'leck')) { b.kap = 1; recalc(); UI.toast(tr('Zu spät: {H} ist schwer beschädigt.').replace('{H}', tr(buildName(b.t, b.l, b.ae))), 'home'); } const c = G.cit.find(c => c.id === a.c); if (c && !((a.k === 'brand' || a.k === 'leck') && Math.random() < .45)) opfer(null, a.k, c); save();
   }
 
   /* ---------- Tod ---------- */
