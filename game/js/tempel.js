@@ -171,7 +171,7 @@ const Tempel = (() => {
     if (f.k === 'brunnen') { snd('good'); P.hp = maxHp(); if (neu) gib('wissen', 1.5, 0); return UI.toast('Das Wasser ist kalt und klar. Du bist wieder bei Kräften.', 'star'); }
     snd('good'); const L = Object.keys(MATS[a]).filter(r => G.seen[r]), h = strHash(f.id + G.seed), zwei = k => { for (let i = 0; i < 2 && L.length; i++) gib(L[(h + i * 3) % L.length], k, i + 1); };
     if (f.k === 'kreis') { gib('wissen', 6, 0); UI.toast('Um Mittag wirft kein Stein einen Schatten auf den anderen. Jemand hat hier sehr genau gerechnet.', 'wissen'); }
-    else if (f.k === 'statue') { gib('wissen', 3, 0); UI.toast(frueh() ? tr('Handabdrücke, Hirsche und viele Punkte. Jemand wollte, dass man sich an ihn erinnert.') : tr('Auf dem Sockel steht: ') + '„' + tr(SPRUCH[f.i % SPRUCH.length]) + '“', 'scroll'); }
+    else if (f.k === 'statue') { if (neu) gib('wissen', 3, 0); if (Sprache.fund(f, neu)) return; UI.toast(frueh() ? tr('Handabdrücke, Hirsche und viele Punkte. Jemand wollte, dass man sich an ihn erinnert.') : tr('Auf dem Sockel steht: ') + '„' + tr(SPRUCH[f.i % SPRUCH.length]) + '“', 'scroll'); }
     else if (f.k === 'grab') { gib('wissen', 2, 0); zwei(4); UI.toast('Ein altes Hügelgrab. Vor dem Eingang liegen Gaben, die niemand mehr braucht.', 'star'); }
     else if (f.k === 'karren') { zwei(3.5); UI.toast(frueh() ? 'Eine kalte Feuerstelle und vergessene Vorräte. Hier haben Jäger geschlafen.' : 'Ein umgekippter Karren. Vom Besitzer fehlt jede Spur, von der Ladung nicht.', 'star'); }
   }

@@ -171,7 +171,8 @@ const Gebiete = (() => {
     }
     for (let n = 0; n < 12; n++) { const b = ort(5, 1, 6, 6); if (!b) continue; nimm(b[0], b[1], 3); setz(b[0], b[1], { o: null }); F({ t: 'chest', x: b[0] * 16 + 8, y: b[1] * 16 + 14, id: 'f' + (erde ? '' : id) + rid + '.' + n }); }
     // Wegweiser zeigen zum naechsten Koenigreich
-    const Kg = R.kg || (() => { const q = Koenig.regiert(id, rx, ry); return q && { id: (erde ? '' : id) + '~' + q[0] + '_' + q[1], x: q[0] * 256 + 128, y: q[1] * 256 + 128 }; })(); if (Kg) for (let n = 0; n < (R.kg ? 5 : 2); n++) { const b = ort(6, 1, 6, 8); if (!b) continue; nimm(b[0], b[1], 3); setz(b[0], b[1], { o: null }); block(b[0], b[1] - 1); F({ t: 'fund', k: 'weiser', id: 'weiser' + rid + '.' + n, i: n, kg: Kg.id, zx: Kg.x, zy: Kg.y, x: b[0] * 16 + 8, y: b[1] * 16 + 8, r: 24 }); }
+    const Kg = R.kg || (() => { const q = Koenig.regiert(id, rx, ry); return q && { id: (erde ? '' : id) + '~' + q[0] + '_' + q[1], x: q[0] * 256 + 128, y: q[1] * 256 + 128 }; })(); if (Kg) for (let n = 0; n < (R.kg ? 5 : 2); n++) { const b = ort(6, 1, 6, 8); if (!b || !erde && !W.race && !W.stadt) continue; nimm(b[0], b[1], 3); setz(b[0], b[1], { o: null }); block(b[0], b[1] - 1); F({ t: 'fund', k: 'weiser', id: 'weiser' + rid + '.' + n, i: n, kg: Kg.id, zx: Kg.x, zy: Kg.y, x: b[0] * 16 + 8, y: b[1] * 16 + 8, r: 24 }); }
+    if (typeof Verlies !== 'undefined') Verlies.gebiet({ id, W, rid, ort, leer, block, nimm, F, lv });
     delete R.weg; return R;
   }
   return { mache };
