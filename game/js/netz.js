@@ -75,7 +75,7 @@ const Netz = (() => {
   }
 
   /* ---------- Karten: wer ist wo? ---------- */
-  const karteVon = m => m === EARTH ? 'erde' : m.id === 'bunker' ? 'bunker' : m.tempel != null ? 'tempel.' + m.tempel : m.sector ? 'raum.' + m.sector : m.depth ? `hoehle.${P.cave ? P.cave.id : 0}.${m.depth}` : m.welt ? m.id : 'ziel.' + m.kind;
+  const karteVon = m => m === EARTH ? 'erde' : m.id === 'bunker' ? 'bunker' : m.tempel != null ? 'tempel.' + m.tempel : m.verlies ? 'verlies.' + m.verlies : m.sector ? 'raum.' + m.sector : m.depth ? `hoehle.${P.cave ? P.cave.id : 0}.${m.depth}` : m.welt ? m.id : 'ziel.' + m.kind;
   const ort = i => i === id ? M && M.nk : (leute.get(i) || {}).k, da = k => [...leute.values()].filter(q => q.k === k), hier = () => an && spielt && M ? da(M.nk).filter(q => q.id !== id && q.x != null) : [];
   const wirtVon = k => { const l = da(k); return l.length ? l.reduce((a, b) => a.e < b.e ? a : b).id : 0; }, wirt = () => !an || !!M && wirtVon(M.nk) === id, wartet = () => !!wartK;
   function betrete(m) { if (!an) return; m.nk = karteVon(m); m.mobs = m.mobs.filter(x => !x.ow); if (!spielt) return; wartK = m.nk; fernT = 0; los({ t: 'karte', k: m.nk }); }
