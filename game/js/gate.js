@@ -16,7 +16,7 @@ const Gate = (() => {
 
   /* ---------- Karten ---------- */
   function mapOf(id) {
-    if (id === 'erde') return EARTH; let m = worlds.get(id); if (!m) { { const A = WEIT / 2 - 64; m = weite(genWelt(G.seed, id, W(id), townsOn(id).map(t => ({ x: t.x - A, y: t.y - A })).filter(t => t.x > -20 && t.y > -20 && t.x < 148 && t.y < 148)), G.seed, id, weltBoden(G.seed, id)); } if (W(id).free) m.frei_ = 1; for (const k of [...worlds.keys()]) if (worlds.size > 3 && worlds.get(k) !== M && worlds.get(k) !== OM) worlds.delete(k); Sprache.welt(m); } worlds.delete(id); worlds.set(id, m); return m;
+    if (id === 'erde') return EARTH; if (DEST[id]) return FernVerlies.ziel(id); let m = worlds.get(id); if (!m) { { const A = WEIT / 2 - 64; m = weite(genWelt(G.seed, id, W(id), townsOn(id).map(t => ({ x: t.x - A, y: t.y - A })).filter(t => t.x > -20 && t.y > -20 && t.x < 148 && t.y < 148)), G.seed, id, weltBoden(G.seed, id)); } if (W(id).free) m.frei_ = 1; for (const k of [...worlds.keys()]) if (worlds.size > 3 && worlds.get(k) !== M && worlds.get(k) !== OM) worlds.delete(k); Sprache.welt(m); FernVerlies.welt(m); } worlds.delete(id); worlds.set(id, m); return m;
   }
   function bunker() { const s = JSON.stringify(T_().rooms); if (!bunkerMap || bunkerMap.sig !== s) { bunkerMap = genBunker(T_().rooms); bunkerMap.sig = s; } return bunkerMap; }
   function toBunker(gate) { if (!best('bunker')) return; for (const r in RACES) if (RACES[r].ship && relLv(r) === 3 && !T_().ships[RACES[r].ship]) T_().ships[RACES[r].ship] = 1; const m = bunker(); UI.close(); enter(m, gate ? m.gx * 16 + 8 : m.sx, gate ? (m.gy + 2) * 16 : m.sy); snd('door'); }
