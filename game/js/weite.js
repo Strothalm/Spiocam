@@ -47,7 +47,7 @@ function weltBoden(seed, id) {
     const X = x - A, Y = y - A, d = Math.hypot(X - 64, Y - 64), rand = Math.max(Math.abs(X - 64), Math.abs(Y - 64)) - (WEIT / 2 - 60), k = Math.max(0, Math.min(1, (d - 60) / 60)), wl = B.wl + (Math.min(B.wl, .33) - B.wl) * k;
     const h = n(X / 13, Y / 13) + (n(X / 47 + 80, Y / 47 + 80) - .5) * .35 * k - (rand > 0 ? rand * .05 : 0); if (h < wl) return B.w;
     let C = B; if (V.length && d > 150) { const a = gr(X / 190 + 60, Y / 190 + 60) + (n2(X / 9, Y / 9) - .5) * .08; if (a > .62) C = V[0]; else if (a < .37 && V[1]) C = V[1]; }
-    const u = n2(X / 11, Y / 11) > .58 ? C.b : C.a; return C === B && B.nn && d > 96 ? Biome.fremd(B, u, gn(X / 150 + 60, Y / 150 + 60) + (n2(X / 5 + 40, Y / 5) - .5) * .07) : u;
+    const u = n2(X / 11, Y / 11) > .58 ? C.b : C.a; return C === B && B.nn && d + (gn(X / 24 + 9, Y / 24) - .5) * 70 > 118 ? Biome.fremd(B, u, gn(X / 150 + 60, Y / 150 + 60) + (n2(X / 5 + 40, Y / 5) - .5) * .07) : u;
   };
 }
 /* Was auf einer Kachel waechst. p und q sind feste Zufallszahlen dieser Kachel */

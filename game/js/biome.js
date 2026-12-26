@@ -60,12 +60,12 @@ const Biome = (() => {
       case 69: { const u = Math.sin(y * .42 + An(x * .024 + 40, y * .024) * 17); return lev(R.stufe, .5 + n * .2 + (u > .86 ? -.2 : u * .05) + (f - .5) * .1, x, y, .3); }
       case 68: { const q = becken(x / T, y / T); return q > .76 ? lev(R.quell, .62 + n * .3, x, y, .5) : q > .73 ? lev(R.quell, .84, x, y, .5) : q > .71 ? Q.gold[3 + (sp > .5)] : lev(Q.fallO, .4 + f * .3, x, y, .5); }
       case 70: { const e = An(x * .06, y * .05 + 20); return lev(R.schwefel, .34 + n * .4 + (f - .5) * .24 + (Math.abs(e - .5) < .012 ? -.3 : 0) + (sp > .98 ? .2 : 0), x, y, .35); }
-      case 71: { const r = Math.floor(y / 14), X = x + (r & 1) * 8, c = Math.floor(X / 16), a = (X % 16 + 16) % 16, b = (y % 14 + 14) % 14, h = hash(c, r, 5), k = Math.min(a, 16 - a), rand = b < 1 || a < 1 || b < 4 && k < 4 - b; return lev(R.basalt, rand ? .06 : b < 3 ? .74 : .3 + h * .3 + n * .1, x, y, .3); }
+      case 71: { const w = 20, h = 15, r = Math.floor(y / h), X = x + (r & 1) * w / 2, c = Math.floor(X / w), a = (X % w + w) % w, b = (y % h + h) % h, k = Math.abs(a - w / 2), z = b < 5 && k > b * 2, R_ = z ? r - 1 : r, C_ = z ? (a < w / 2 ? c - 1 : c) + (r & 1 ? 0 : 1) : c, t = hash(C_, R_, 5), rand = z ? k - b * 2 < 2 : b < 5 ? k - b * 2 > -2 : a < 1; return lev(R.basalt, rand ? .05 : (b < 5 && !z || z && k - b * 2 < 4 ? .06 : 0) + .24 + t * .42 + n * .1, x, y, .3); }
       case 72: { const e = An(x * .08 + 14, y * .08); return e > .66 && sp > .6 ? lev(Q.teal, .8, x, y, .5) : lev(R.leucht, .12 + n * .36 + (f - .5) * .3 + (sp > .99 ? .6 : 0), x, y, .3); }
-      case 73: { const u = Math.sin(y * .22 + x * .05 + An(x * .012, y * .016) * 22); return lev(R.duene, .46 + n * .16 + u * .14 + (u > .9 ? .12 : 0), x, y, .5); }
+      case 73: { const u = Math.sin(y * .22 + x * .05 + An(x * .012, y * .016) * 22); return lev(R.duene, .46 + n * .16 + u * .1 + (u > .9 ? .1 : 0), x, y, .5); }
       case 74: { const c = Math.abs(An(x * .05 + 50, y * .05) - .5); return lev(R.reif, .56 + n * .28 + (c < .01 ? .2 : 0) + (sp > .985 ? .22 : 0), x, y, .4); }
       case 75: return lev(R.ranke, .2 + n * .36 + (f - .5) * .3 + (sp > .97 ? .22 : 0), x, y, .3);
-      case 76: { const a = An(x * .03 + 7, y * .03) * 6.283, u = Math.cos(a) * x + Math.sin(a) * y, k = (u % 40 + 40) % 40; return lev(R.glas, .36 + n * .3 + (k < 2 ? .42 : k < 4 ? -.14 : 0) + (sp > .992 ? .5 : 0), x, y, .3); }
+      case 76: { const w = 44, X_ = x + An(x * .013, y * .015) * 150, y_ = y; y += An(x * .014 + 50, y * .012 + 9) * 150; const X = X_ + Math.floor(y / w) * 17, a = (X % w + w) % w, b = (y % w + w) % w, l = hash(Math.floor(X / w), Math.floor(y / w), 5), u = l > .5 ? a - b : a + b - w, t = hash(Math.floor(X / w), Math.floor(y / w), u > 0 ? 6 : 7); return lev(R.glas, Math.abs(u) < 1.3 ? .8 : a < 1 || b < 1 ? .6 : .3 + t * .24 + n * .22 + (t > .8 && (a + b) % 17 < 2 ? .24 : 0), x, y_, .4); }
     }
     return Q.dirt[2];
   }
@@ -243,8 +243,20 @@ const Biome = (() => {
   for (let i = Sprites.GROUND.length; i < 60; i++) Sprites.GROUND[i] = '#33261f';
   Sprites.GROUND.push(...[R.sumpf[2], R.nass[2], R.birke[4], R.savanne[4], R.dschungel[2], R.tundra[3], R.feuer[2], R.canyon[3], R.quell[4], R.stufe[4], R.schwefel[4], R.basalt[2], R.leucht[2], R.duene[4], R.reif[4], R.ranke[2], R.glas[3]].map(css));
   const NAMEN = { 60: 'Sumpf', 61: 'Flaches Moorwasser', 62: 'Birkenwald', 63: 'Savanne', 64: 'Dschungel', 65: 'Tundra', 66: 'Feuerland', 67: 'Canyon', 68: 'Heiße Quelle', 69: 'Canyon' }; for (const g in FREMD) NAMEN[g] = FREMD[g][0];
+  // kleine Baumzeichen fuer die Karte: mk(Name, Breite, Hoehe, malen(Farbe, x, y, b, h))
+  function zeichen(mk) {
+    const I = '#2a130a', S_ = '#2a130a55', stamm = (p, x, y, h, c = '#7f4a22') => { p(S_, x - 2, y + h, 8, 1); p(I, x - 1, y, 4, h); p(c, x, y, 2, h - 1); };
+    mk('bi10', 13, 13, p => { stamm(p, 5, 7, 5); p(I, 2, 0, 9, 2); p(I, 0, 2, 13, 7); p('#7d8f2c', 2, 1, 9, 6); p('#b3bd4e', 3, 1, 5, 2); for (const x of [1, 3, 6, 9, 11]) p('#5d7322', x, 4, 1, 6); });
+    mk('bi11', 9, 14, p => { p(S_, 2, 13, 7, 1); p(I, 3, 6, 4, 7); p('#fff6e2', 4, 6, 2, 6); p(I, 4, 8, 1, 1); p(I, 5, 11, 1, 1); p(I, 1, 0, 7, 8); p('#a9b648', 2, 1, 5, 6); p('#d6d870', 2, 1, 3, 2); });
+    mk('bi12', 17, 11, p => { p(S_, 5, 10, 8, 1); p(I, 7, 5, 3, 5); p(I, 4, 3, 2, 3); p(I, 11, 3, 2, 3); p(I, 1, 1, 15, 4); p(I, 4, 0, 9, 1); p('#7f8f2e', 2, 2, 13, 2); p('#b9bd52', 4, 1, 8, 1); });
+    mk('bi13', 15, 15, p => { stamm(p, 6, 7, 7); p(I, 1, 1, 13, 8); p(I, 4, 0, 7, 1); p('#3f7a3a', 2, 2, 11, 6); p('#73ad4c', 3, 2, 6, 2); p('#245a34', 8, 5, 5, 3); p('#3f7a3a', 3, 9, 1, 3); p('#3f7a3a', 11, 9, 1, 2); });
+    mk('bi14', 13, 9, p => { p(S_, 1, 8, 9, 1); p(I, 2, 5, 3, 3); p(I, 3, 0, 10, 6); p('#4d6a2b', 4, 1, 8, 2); p('#7d9440', 5, 1, 4, 1); p('#4d6a2b', 4, 4, 5, 1); });
+    mk('bi15', 11, 13, p => { p(S_, 2, 12, 8, 1); p(I, 4, 1, 3, 11); p(I, 1, 3, 1, 3); p(I, 2, 5, 3, 1); p(I, 9, 2, 1, 4); p(I, 6, 6, 3, 1); p('#8fae3a', 2, 11, 2, 1); p('#8fae3a', 8, 11, 2, 1); });
+    mk('bi16', 13, 13, p => { stamm(p, 5, 5, 7, '#a07a3c'); p(I, 1, 6, 5, 2); p(I, 8, 4, 3, 2); for (const [x, y] of [[0, 2], [4, 0], [8, 1]]) { p(I, x, y, 5, 5); p('#6ea353', x + 1, y + 1, 3, 3); p('#b8d47c', x + 1, y + 1, 2, 1); } });
+    const kr = (n, a, b, c) => mk(n, 11, 13, p => { stamm(p, 4, 6, 6); p(I, 1, 1, 9, 7); p(b, 2, 2, 7, 5); p(c, 2, 2, 4, 2); p(a, 6, 5, 3, 2); }); kr('bi17', '#a86a14', '#dba02c', '#f8dc7c'); kr('bi18', '#2c5a58', '#3f8a86', '#a6f0d8'); kr('bi19', '#8fa0b4', '#c8d4dc', '#ffffff'); kr('bi20', '#3a6a22', '#5f942c', '#f0a0a8'); kr('bi21', '#4c8a78', '#84c0a4', '#f0fff0');
+  }
   // wilde Tiere je Boden, siehe Arten.wild
   const TIER = { 60: ['schlange', 'echse'], 61: ['schlange'], 62: ['baer', 'wolf'], 63: ['schlange', 'skorpion'], 64: ['schlange', 'echse'], 65: ['wolf', 'eisbaer'], 66: ['echse', 'skorpion'], 67: ['skorpion', 'schlange'], 68: ['echse'], 69: ['skorpion', 'schlange'] }, tier = g => TIER[g] && TIER[g][Math.random() * TIER[g].length | 0];
-  return { NEU, boden, klima, sicht, farbe, decal, baum, bild, PFL, liste, oben, fremd, baumVon, NAMEN, SATZ, tier, WUCHS };
+  return { NEU, boden, klima, sicht, farbe, decal, baum, bild, PFL, liste, oben, fremd, baumVon, NAMEN, SATZ, tier, zeichen, WUCHS };
 })();
 window.Biome = Biome;
