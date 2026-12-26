@@ -8,7 +8,7 @@ const Agenten = (() => {
 
   /* ---------- Weg: jede Haltestelle ist ein Haus, dazwischen laeuft er ausserhalb der Mauern ---------- */
   const wege = new Map();
-  const haeuser = T => G.b.filter(b => (b.c || 0) === T.id && !b.kap && BUILD[b.t]).sort((a, b) => a.id - b.id);
+  const haeuser = T => G.b.filter(b => (b.c || 0) === T.id && imDienst(b) && BUILD[b.t]).sort((a, b) => a.id - b.id);
   function vor(b) { const s = BUILD[b.t].s, x = b.x + (s >> 1), y = b.y + s; for (const [a, c] of [[0, 0], [1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1], [2, 0], [-2, 0], [0, 2], [2, 1], [-2, 1]]) if (!solid(x + a, y + c)) return [x + a, y + c]; return null; }
   function suche(a, z) {
     const W = M.w, s = a[1] * W + a[0], e = z[1] * W + z[0], von = new Map([[s, -1]]), Q = [s]; for (let i = 0; i < Q.length && i < 5000; i++) { const c = Q[i]; if (c === e) { const P_ = []; for (let k = c; k !== -1; k = von.get(k)) P_.push([(k % W) * 16 + 8, (k / W | 0) * 16 + 9]); return P_.reverse(); } const x = c % W, y = c / W | 0; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = c + v * W + u; if (!von.has(k) && !solid(x + u, y + v)) { von.set(k, c); Q.push(k); } } } return null;
@@ -30,7 +30,7 @@ const Agenten = (() => {
   const wachsam = () => Math.min(.94, .12 + (sicht() ? .06 : 0) + .13 * Militaer.spFrei() + (best('spaeh') ? .14 + best('spaeh') * .004 : 0) + Politik.eff('spion') + (Militaer.hat('verhoer') ? .05 : 0) + (Militaer.hat('wachki') ? .5 : 0));
   function ende(q) {
     const T = stadt(q.T), K = wer(q); weg(q); if (!T) return; if (Math.random() < wachsam()) { if (Militaer.fang(q.kg, 1)) return Militaer.melde('spion', { K }); return Militaer.melde('spionlauf', { K }); }
-    const b = G.b.filter(b => (b.c || 0) === T.id && !b.kap && !['zentrum', 'bunker', 'tor', 'galaxis', 'dyson'].includes(b.t)); if (q.kg && Math.random() < .45 && b.length > 3) { const z = eins(b); z.kap = 1; recalc(); rebuild(); return Militaer.melde('sabo', { S: T.n, B: buildName(z.t, z.l) }, 't' + T.id); }
+    const b = G.b.filter(b => (b.c || 0) === T.id && imDienst(b) && !['zentrum', 'bunker', 'tor', 'galaxis', 'dyson'].includes(b.t)); if (q.kg && Math.random() < .45 && b.length > 3) { const z = eins(b); z.kap = 1; recalc(); rebuild(); return Militaer.melde('sabo', { S: T.n, B: buildName(z.t, z.l, z.ae) }, 't' + T.id); }
     const n = Math.round(have('wissen') * (q.kg ? .06 : .03)); G.res.wissen = have('wissen') - n; Militaer.melde('spionweg', { K, N: fmt(n) });
   }
   function leite() { for (const q of [...L()]) if (!stadt(q.T)) weg(q); else if (G.time >= q.t) ende(q); }

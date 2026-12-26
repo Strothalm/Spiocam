@@ -4,7 +4,7 @@
 const Logistik = (() => {
   const { $, root, esc, ic, btn, VIEWS, A, fmtRate } = UI.kit, Q = Art.RAMP, F_ = Object.fromEntries(Object.entries(Q).map(([k, L]) => [k, L.map(c => `rgb(${c & 255},${c >> 8 & 255},${c >> 16 & 255})`)])), V = Versorg, K = 6, no = s => `<b translate="no">${esc(s)}</b>`, setz = (s, o) => { s = tr(s); for (const k in o) s = s.replace('{' + k + '}', o[k]); return s; };
   const zeit = s => s < 90 ? Math.max(0, Math.ceil(s)) + ' ' + tr('Sek.') : Math.ceil(s / 60) + ' ' + tr('Min.'), era = () => Math.max(0, G.age), dpr = () => Karte.dpr(), T0 = () => G.towns[0], tid = T => (T.m || 'erde');
-  const lauft = b => isProd(b.t) && b.p && !b.off && !b.idle && !b.kap && workersOf(b).length > 0, spaet = () => G.age >= 5, titel = () => spaet() ? 'Logistik' : 'Warenwege';
+  const lauft = b => isProd(b.t) && b.p && !b.off && !b.idle && imDienst(b) && workersOf(b).length > 0, spaet = () => G.age >= 5, titel = () => spaet() ? 'Logistik' : 'Warenwege';
   /* Zustand einer Strecke: Farbe, Strichmuster und Zeichen, damit niemand Farben unterscheiden muss */
   const ST = {
     frei: { n: 'Frei', f: F_.gold[3], h: F_.gold[5], d: [] }, begl: { n: 'Begleitet', f: F_.teal[3], h: F_.teal[5], d: [], z: 'schild' }, ueb: { n: 'Überfallen', f: F_.red[3], h: F_.red[5], d: [9, 7], z: 'not' },
@@ -49,7 +49,7 @@ const Logistik = (() => {
   }
   let stadtId = -1; const hier = () => heim().find(T => T.id === stadtId) || heim().find(T => T === town()) || heim()[0] || T0();
   function dorf() {
-    const T = hier(), S = []; for (const b of G.b) if ((b.c || 0) === T.id && lauft(b)) { const g = hausweg(b, T); S.push({ id: 'h' + b.id, b, p: g.p, k: g.k, st: 'frei', w: [[b.p, perMin(b)]], von: tr(buildName(b.t, b.l)), nach: T.n }); } S.sort((a, b) => a.b.y - b.b.y);
+    const T = hier(), S = []; for (const b of G.b) if ((b.c || 0) === T.id && lauft(b)) { const g = hausweg(b, T); S.push({ id: 'h' + b.id, b, p: g.p, k: g.k, st: 'frei', w: [[b.p, perMin(b)]], von: tr(buildName(b.t, b.l, b.ae)), nach: T.n }); } S.sort((a, b) => a.b.y - b.b.y);
     return { S, N: [{ id: 't' + T.id, x: T.x * 16 + 8, y: (T.y + 2) * 16 + 8, n: T.n, T, eig: 1 }], F: [], T };
   }
 
@@ -174,7 +174,7 @@ const Logistik = (() => {
     s = s || stadtS(T, []); const W = wagen(T), n = W.reduce((n, w) => n + Militaer.begleiter(w).length, 0); return kasten(`${no(T.n)} → ${no(T0().n)}`, s.st, zeilen([['Menge pro Minute', mengen(s.w) || tr('Hier arbeitet noch niemand.')], ['Fahrzeit', zeit(V.dauer(T))], ['Unterwegs', W.length ? W.length === 1 ? tr('1 Fracht') : setz('{N} Frachten', { N: W.length }) : tr('Gerade keine Fracht')], V.voll(T.lg) >= 1 ? ['Wartet auf Abfahrt', ladung(T.lg)] : 0, kannGeleit() && W.length ? ['Begleitung', mit(n)] : 0, T.bl ? ['Nahrung dort', `<span class="no">${setz('reicht noch {N}', { N: zeit(V.reicht(T) * 60) })}</span>`] : 0]) + (T.bes || T.bl ? `<p class="no">${T.bes ? 'Feinde halten die Stadt besetzt. Von dort kommt nichts an.' : 'Feinde haben die Stadt umstellt. Von dort kommt nichts an.'}</p>` : ''),
       btn('mlhin', 't' + T.id, 'Hingehen', { c: 'go' }) + (kannGeleit() ? btn('open2', 'militaer:frachten', 'Begleitung einstellen') : ''));
   }
-  const braucht = r => { const o = new Set(); for (const b of G.b) if (isProd(b.t) && b.p && RECIPES[b.p] && RECIPES[b.p][r] && workersOf(b).length) o.add(tr(buildName(b.t, b.l))); return [...o].slice(0, 5).join(', '); };
+  const braucht = r => { const o = new Set(); for (const b of G.b) if (isProd(b.t) && b.p && RECIPES[b.p] && RECIPES[b.p][r] && workersOf(b).length) o.add(tr(buildName(b.t, b.l, b.ae))); return [...o].slice(0, 5).join(', '); };
   function hausK(s) { const b = s.b, r = b.p, v = braucht(r); return kasten(esc(s.von), '', zeilen([['Wohin', tr('In den Vorrat im Zentrum')], ['Menge pro Minute', mengen(s.w)], ['Weg', setz('{N} Schritte', { N: Math.round(lang(s).slice(-1)[0] / 16) })], ['Leute', setz('{A} von {B}', { A: workersOf(b).length, B: slots(b.l) })], v ? ['Wird gebraucht von', esc(v)] : 0]), btn('showb', b.id, 'Hingehen', { c: 'go' }) + btn('lgsel', 'r:' + r, setz('Alle mit {W}', { W: tr(RES[r].n) }))); }
   function wareK(r) { const L = D_.S.filter(s => s.w[0][0] === r), m = L.reduce((n, s) => n + s.w[0][1], 0), v = braucht(r); return L.length ? kasten(esc(tr(RES[r].n)), '', zeilen([['Woher', `<span class="pick">${L.slice(0, 10).map(s => btn('lgsel', s.id, `${esc(s.von)}: ${fmtRate(s.w[0][1])}`)).join('')}</span>`], ['Wohin', tr('In den Vorrat im Zentrum')], ['Menge pro Minute', fmtRate(m)], v ? ['Wird gebraucht von', esc(v)] : 0]), '') : ''; }
   const rampe = () => { const b = G.b.find(b => b.t === 'rampe'); return b ? btn('showb', b.id, 'Zur Startrampe', { c: 'go' }) : ''; };
@@ -198,7 +198,7 @@ const Logistik = (() => {
     const n = 8; return L.length ? `<div class="lgl">${L.slice(0, mehr ? 99 : n).join('')}</div>${L.length > n ? btn('lgmehr', '', mehr ? 'Weniger zeigen' : setz('Alle {N} zeigen', { N: L.length })) : ''}` : '';
   }
   const LEER = {
-    stadt: () => `<div class="card"><p>Noch liefert hier niemand etwas. Sobald Bürger in einem Betrieb arbeiten, siehst du ihre Waren auf den Wegen.</p><div class="row wrap">${G.b.some(b => isProd(b.t)) ? btn('open2', 'leute:arbeit', 'Arbeit verteilen', { c: 'go' }) : btn('open', 'bauen', 'Betrieb bauen', { c: 'go' })}</div></div>`, land: () => '',
+    stadt: () => `<div class="card"><p>Noch liefert hier niemand etwas. Sobald Bürger in einem Betrieb arbeiten, siehst du ihre Waren auf den Wegen.</p><div class="row wrap">${G.b.some(b => isProd(b.t) && !rohbau(b)) ? btn('open2', 'leute:arbeit', 'Arbeit verteilen', { c: 'go' }) : btn('open', 'bauen', 'Betrieb bauen', { c: 'go' })}</div></div>`, land: () => '',
     planeten: () => `<div class="card"><p>Noch gibt es keinen Außenposten. Flieg mit einer Rakete los und gründe dort einen. Dann siehst du hier, was er liefert.</p><div class="row wrap">${rampe() || btn('open', 'bauen', 'Bauen')}</div></div>`, welten: () => `<div class="card"><p>Von den fremden Welten kommt noch nichts an. Schick einen Trupp zum Sammeln oder gründe dort eine Stadt.</p><div class="row wrap">${btn('open2', 'reich:trupp', 'Zu den Trupps', { c: 'go' })}</div></div>`,
   };
   // Die Reihe ganz oben, gemeinsam mit der Landkarte: 0 Entdecken, 1 Verbinden, 2 Logistik

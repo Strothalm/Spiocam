@@ -22,7 +22,7 @@ const Freizeit = (() => {
   }
   const pluesch = i => { const z = st(), n = !z.pl[i]; z.pl[i] = (z.pl[i] || 0) + 1; if (n) recalc(); };
   function spiele(k) { UI.close(); Spiel.los({ titel: Automaten.NAME[k], phasen: [{ k }], zu: 'Aufhören', fertig: () => {} }); }
-  function zeig(nr) { UI.close(); const b = G.b.find(b => b.t === 'buehne'); Spiel.los({ titel: Automaten.STUECK[nr].n, phasen: [{ k: 'vorstellung', nr, st: b ? buildStyle('buehne', b.l) : 5 }], zu: 'Aufhören', fertig: () => { if (st().gl < G.time + 240) { st().gl = G.time + 240; recalc(); UI.toast('Gute Laune! Alle Betriebe schaffen 4 Minuten lang 8 % mehr.', 'star'); } } }); }
+  function zeig(nr) { UI.close(); const b = G.b.find(b => b.t === 'buehne'); Spiel.los({ titel: Automaten.STUECK[nr].n, phasen: [{ k: 'vorstellung', nr, st: b ? buildStyle('buehne', b.l, b.ae) : 5 }], zu: 'Aufhören', fertig: () => { if (st().gl < G.time + 240) { st().gl = G.time + 240; recalc(); UI.toast('Gute Laune! Alle Betriebe schaffen 4 Minuten lang 8 % mehr.', 'star'); } } }); }
 
   /* ---------- Angebote im Einkaufszentrum ---------- */
   const FEN = 300; function angebote() {
@@ -34,7 +34,7 @@ const Freizeit = (() => {
   /* ---------- Besucher: wer Feierabend hat, geht hin. Alles haengt nur an der Spielzeit, darum sehen alle dasselbe. ---------- */
   const offen = b => !b.kap && (b.m || 'erde') === M.id;
   function listen(add, see) {
-    if (M !== OM || !G.cit.length) return; for (const b of G.b) if (BUILD[b.t].frei && offen(b)) {
+    if (M !== OM || !G.cit.length) return; for (const b of G.b) if (BUILD[b.t].frei && !rohbau(b) && offen(b)) {
       const X = b.x * 16, Y = (b.y + 3) * 16; if (!see(X * 2 - 120, Y * 2 - 160, 340, 220)) continue; const nacht = View.night() > .85, n = Math.min(View.crowd() / 4 | 0, 7, 2 + (G.cit.length >> 2)) * (nacht ? .4 : 1);
       for (let i = 0; i < n; i++) { const P_ = 46 + i * 5.3, t = G.time + b.id * 7.3 + i * 17.9, u = t % P_, k = Math.floor(t / P_), c = G.cit[(k * 31 + i * 7 + b.id) % G.cit.length], zx = X - 6 + ((i * 17 + k * 7) % 60), s = (i + k) & 1 ? 1 : -1, y = Y + 5 + (i * 5 + k) % 15; let x = zx, mv = 0, d = 1; if (u < 5) { x = zx - s * (5 - u) * 13; mv = 1; d = s > 0 ? 2 : 3; } else if (u > P_ - 5) { x = zx - s * (u - P_ + 5) * 13; mv = 1; d = s > 0 ? 3 : 2; } else d = Math.floor(u / 6 + i) % 4 === 3 ? 0 : 1; add(y, gast, { x, y, mv, d, c, fr: G.time * 7 | 0, h: !mv && Math.sin(G.time * 6 + i * 2) > .75 && (u / 3 | 0) % 3 === 0 ? 3 : 0, a: u < 1 ? u : u > P_ - 1 ? P_ - u : 1 }); }
     }

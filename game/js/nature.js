@@ -11,8 +11,16 @@ const Nature = (() => {
   const BRONZE = C('ba7424');
   const GRASS = [Q.grassS, Q.grassU, Q.grassH, Q.grassW];
   const TRITT = ['4a2a18', '6b4022', '8a5a30', 'a87440', 'c08c52', 'd6a86a'].map(h => C(h));
-  const PATHS = [Q.dirt, Q.dirt, Q.dirt, Q.rock, Q.stone, Q.stone, Q.slate, Q.slate, Q.rock, Q.rock, Q.marble, Q.marble];
-  const cobble = (x, y, sx, sy) => { const r = Math.floor(y / sy), o = (r & 1) * (sx >> 1), c = Math.floor((x + o) / sx), a = ((x + o) % sx + sx) % sx, b = ((y % sy) + sy) % sy, h = hash(c, r, 5); return (a === 0 || b === 0) ? .12 : (a === 1 || b === 1 ? .82 : .45 + h * .3); };
+  const PATHS = [Q.dirt, Q.dirt, Q.dirt, Q.rock, Q.stone, Q.stone, Q.slate, Q.slate, Q.stone, Q.stone, Q.marble, Q.marble];
+  // Pflaster aus unregelmaessigen Steinen: jeder Stein waechst um einen verrueckten Mittelpunkt. FG = Abstand zur Fuge, FH = Eigenart des Steins
+  let FG = 0, FH = 0;
+  const steine = (x, y, sx, sy) => { const cx = Math.floor(x / sx), cy = Math.floor(y / sy); let a = 1e9, b = 1e9, h = 0; for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) { const u = (i + .5 + (hash(i, j, 21) - .5) * .7) * sx - x, v = ((j + .5 + (hash(i, j, 22) - .5) * .7) * sy - y) * sx / sy, d = Math.sqrt(u * u + v * v); if (d < a) { b = a; a = d; h = i * 7 + j * 131; } else if (d < b) b = d; } FG = b - a; FH = hash(h, 0, 5); };
+  const pflaster = (x, y, age, n, f) => {
+    if (age < 5) { steine(x, y, age < 4 ? 15 : 9, age < 4 ? 11 : 7); return FG < (age < 4 ? 1.7 : 2.1) ? .35 + n * .06 : .47 + FH * .13 + n * .1 + (FG < 3.4 ? -.03 : 0); }
+    if (age < 6) { const r = Math.floor(y / 7), o = (r & 1) * 6, a = ((x + o) % 13 + 13) % 13, b = (y % 7 + 7) % 7; return a === 0 || b === 0 ? .38 : .47 + hash(Math.floor((x + o) / 13), r, 5) * .12 + n * .1; }
+    if (age < 8) { const g = hash(x >> 6, y >> 5, 8) > .9 && (x & 63) > 9 && (x & 63) < 52 && (y & 31) > 5 && (y & 31) < 25; return (g ? .28 : .37) + f * .08 + n * .05 + (Math.abs(noise(x * .035 + 11, y * .05) - .5) < .004 ? -.12 : 0); }
+    return (age < 10 ? .6 : .5) + n * .1 + f * .04 - (x % 64 === 0 || y % 64 === 0 ? .12 : 0) + (hash(x >> 6, y >> 6, 5) - .5) * .06;
+  };
   // langsames Rauschen aendert sich kaum: nur alle 4 Bildpunkte neu rechnen
   const SK = new Int32Array(4096).fill(-1), SV = new Float32Array(4096);
   const slow = (x, y) => { const a = x >> 2, b = y >> 2, i = (b & 63) << 6 | (a & 63), k = (b & 32767) << 16 | (a & 65535); if (SK[i] !== k) { SK[i] = k; SV[i] = noise(a * .14, b * .14); } return SV[i]; };
@@ -53,21 +61,26 @@ const Nature = (() => {
       case 37: { const a = (x % 48 + 48) % 48, b = (y % 32 + 32) % 32, h = hash(Math.floor(x / 48), Math.floor(y / 32), 5), nt = (a === 4 || a === 43) && (b === 4 || b === 27); return lev(Q.metal, nt ? .85 : a < 1 || b < 1 ? .06 : a === 1 || b === 1 ? .62 : .3 + h * .14 + n * .16 + (h > .86 && (a + b >> 2) % 3 === 0 ? .14 : 0), x, y, .3); }
       case 38: return sp > .994 ? C('fff0c0') : sp > .985 ? C('b48ad0') : lev(STERN, .22 + n * .5 + (f - .5) * .2, x, y, .3);
       case 39: { const c = Math.abs(noise(x * .04 + n, y * .1) - .5); return lev(TINTE, .1 + n * .3 + (c < .015 ? .34 : 0) + f * .08, x, y, .5); }
-      case PATH: { const r = PATHS[age]; let v = age < 3 ? .27 + n * .24 + (f - .5) * .3 + (sp > .96 ? .2 : 0) : age < 5 ? cobble(x, y, 9, 7) : age < 6 ? cobble(x, y, 12, 6) : age < 8 ? (y % 32 === 0 || x % 32 === 0 ? .2 : .36 + f * .1) : (x % 64 < 2 || y % 64 < 2 ? .3 : (x + y & 63) < 2 && (x >> 6) + (y >> 6) & 1 ? .4 : ((x >> 5) + (y >> 5) & 1 ? .5 : .6) + n * .1 - (x % 32 === 0 || y % 32 === 0 ? .1 : 0)); const c = lev(r, v, x, y, .4); return s === 3 && f > .56 ? lev(Q.snow, .5 + n * .3, x, y) : age > 9 && x % 16 === 0 && y % 16 < 8 ? C('7fe0c0') : c; }
+      case PATH: { const r = PATHS[age]; const v = age < 3 ? .27 + n * .24 + (f - .5) * .3 + (sp > .96 ? .2 : 0) : pflaster(x, y, age, n, f); const c = lev(r, v, x, y, .3); return age > 9 && x % 16 === 0 && y % 16 < 8 ? C('7fe0c0') : c; }
       default: { const h = hash(x, y, 9); return h > .9985 ? C('ffe9b0') : h > .997 ? C('8f98b8') : C('0d0a16'); }
     }
   }
   // Wegbelag. t = Abstand zum Rand: ausgetretene Mitte, dunklerer Saum, ab der Antike eine Bordsteinkante
   function weg(x, y, s, age, t) {
     const n = slow(x, y), f = noise(x * .16 + 40, y * .16), sp = hash(x, y, 3), r = PATHS[age]; let c;
-    if (age < 3) { const m = Math.min(1, t / 11); c = lev(TRITT, .3 + m * .3 + n * .16 + (f - .5) * .22 + (sp > .975 ? .2 : sp < .02 ? -.18 : 0), x, y, .35); if (t < 3 && hash(x >> 1, y >> 1, 6) > .62) c = lev(GRASS[s], .3 + n * .3, x, y, .3); }
-    else { const k = age < 6 ? 5 : 4, e = t < k && t >= 0; if (e) { const b = Math.floor((x + y) / (age < 6 ? 9 : 16)), v = hash(b, x - y >> 5, 4); c = lev(r, (t < 1 ? .2 : t > k - 1 ? .16 : .62 + v * .2) - ((x + y) % (age < 6 ? 9 : 16) === 0 ? .4 : 0), x, y, .3); } else c = color(PATH, x, y, s, age); }
-    return s === 3 && (f > .6 || t < 3 && f > .4) ? lev(Q.snow, .5 + n * .3, x, y) : c;
+    if (age < 3) {   // Trampelpfad: in der Mitte blanke Erde, zum Rand hin frisst sich das Gras hinein
+      const m = Math.min(1, t / 7), g = noise(x * .3, y * .3), i = noise(x * .07 + 31, y * .07);
+      if (g > .3 + t * .13 || t < 9 && i > .7 && g > .5) c = lev(GRASS[s], .3 + n * .28 + (f - .5) * .16, x, y, .3);
+      else c = lev(TRITT, .34 + m * .22 + n * .16 + (f - .5) * .2 + (sp > .98 ? .2 : sp < .02 ? -.18 : 0), x, y, .35);
+    } else if (age < 5) {   // Pflaster ohne Bordstein: am Rand fehlen Steine, Gras waechst in den Fugen
+      c = color(PATH, x, y, s, age); if (t < 6 && noise(x * .2 + 60, y * .2) > .42 + t * .09) c = lev(GRASS[s], .3 + n * .28, x, y, .3); else if (t < 1.5) c = lev(r, .3, x, y, .3);
+    } else { const k = age < 6 ? 4 : 3; if (t < k && t >= 0) c = lev(r, (t < 1 ? .24 : t > k - 1 ? .28 : .58 + n * .1) - ((x + y) % 24 === 0 ? .14 : 0), x, y, .3); else c = color(PATH, x, y, s, age); }
+    return s === 3 && f > .55 + Math.min(12, t) * .022 ? lev(Q.snow, .5 + n * .3, x, y) : c;
   }
     // malt ein Bodenstueck von 8 x 8 Kacheln; paths(k) sagt, ob dort ein Weg liegt
   function* chunkJob(m, cx, cy, s, age, paths, tuer) {
     const W = CP + 12, ox = cx * CP - 6, oy = cy * CP - 6, b = new Buf(CP, CP), mw = m.w, mh = m.h, TM = new Uint8Array(W * W);
-    const at = (a, c) => { a = a < 0 ? 0 : a >= mw ? mw - 1 : a; c = c < 0 ? 0 : c >= mh ? mh - 1 : c; const g = gS(m, c * mw + a); return s === 3 && g > 29 ? WINTER[g] || g : g; }, belegt = (a, c) => paths && paths.has(c * mw + a), WT = new Float32Array(W * W).fill(-99), hw = age < 1 ? 11.5 : age < 3 ? 12.5 : 14.5, zack = age < 3 ? 1 : age < 6 ? .22 : 0;
+    const at = (a, c) => { a = a < 0 ? 0 : a >= mw ? mw - 1 : a; c = c < 0 ? 0 : c >= mh ? mh - 1 : c; const g = gS(m, c * mw + a); return s === 3 && g > 29 ? WINTER[g] || g : g; }, belegt = (a, c) => paths && paths.has(c * mw + a), WT = new Float32Array(W * W).fill(-99), hw = [7, 8, 9, 12, 12, 13][age] || 14.5, zack = age < 3 ? .8 : age < 5 ? .4 : age < 6 ? .15 : 0, irr = age < 3 ? 15 : age < 5 ? 6 : 0;   // irr: so weit schlaengelt sich der Weg
     // gleiche Kacheln rundum? Dann entfaellt die Kantenrechnung.
     for (let ty = -1; ty <= CH; ty++) { yield; for (let tx = -1; tx <= CH; tx++) {
       const gx = cx * CH + tx, gy = cy * CH + ty, g = at(gx, gy); let same = true; for (let q = -1; q <= 1 && same; q++) for (let w = -1; w <= 1; w++) if (at(gx + w, gy + q) !== g) { same = false; break; }
@@ -78,7 +91,7 @@ const Nature = (() => {
         TM[y * W + x] = at(Math.floor(wx / T), Math.floor(wy / T));
       }
       const L = paths ? Wege.teile(paths, tuer, mw, gx, gy) : []; if (!L.length) continue;
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const ax = x + ox, ay = y + oy, i = y * W + x, d = Wege.tiefe(L, ax, ay, hw) + ((noise(ax * .06, ay * .06 + 20) - .5) * 9 + (noise(ax * .22 + 9, ay * .22) - .5) * 5) * zack; WT[i] = d; if (d > 0 && TM[i] > 1 && TM[i] !== 12) TM[i] = PATH; }
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const ax = x + ox, ay = y + oy, i = y * W + x, d = Wege.tiefe(L, irr ? ax + (noise(ax * .024 + 3, ay * .024) - .5) * irr : ax, irr ? ay + (noise(ax * .024, ay * .024 + 60) - .5) * irr : ay, hw) + ((noise(ax * .06, ay * .06 + 20) - .5) * 9 + (noise(ax * .22 + 9, ay * .22) - .5) * 5) * zack; WT[i] = d; if (d > 0 && TM[i] > 1 && TM[i] !== 12) TM[i] = PATH; }
     } }
     const top = GRASS[s];
     for (let y = 0; y < CP; y++) { if (y % 24 === 0) yield; for (let x = 0; x < CP; x++) {
@@ -89,10 +102,10 @@ const Nature = (() => {
         const gu = TM[i - W * up];
         if (g < 2 || g === 39) c = up <= 3 ? (gu === 2 ? Q.sand[1] : gu === 5 ? Q.rock[1] : lev(Q.dirt, up === 1 ? .3 : .42 + hash(ax, ay, 2) * .2, ax, ay)) : up === 4 ? dark(c, .62) : up === 5 && s !== 3 ? Q.water[5] : mixc(c, Q.water[4], .4);
         else if (g === 12) c = mixc(color(gu, ax, ay - up, s, age), C('0d0a16'), .35 + up * .1);
-        else c = dark(c, up < 3 ? .72 : .86);
+        else c = g === PATH && age < 5 ? (up < 2 ? dark(c, .86) : c) : dark(c, up < 3 ? .72 : .86);
       } else {
         const dn = HGT[TM[i + W]], l = HGT[TM[i - 1]], r = HGT[TM[i + 1]], u = HGT[TM[i - W]];
-        if (g > 1 && g !== 12) { if (dn < h || r < h) c = dark(c, .74); else if (u < h || l < h) c = g === 3 || g === 4 ? top[5] : mixc(c, C('fff2cc'), .4); }
+        if (g > 1 && g !== 12) { if (age < 5 && (g === 3 || g === 4) && (TM[i + W] === PATH || TM[i + 1] === PATH || TM[i - 1] === PATH || TM[i - W] === PATH)) { if (hash(ax, ay, 4) > .6) c = top[1]; } else if (dn < h || r < h) c = dark(c, .74); else if (u < h || l < h) c = g === 3 || g === 4 ? top[5] : mixc(c, C('fff2cc'), .4); }
         else if (g < 2 && s !== 3) { let nr = 0; for (const d of [2, 4]) if (HGT[TM[i - d]] > 0 || HGT[TM[i + d]] > 0 || HGT[TM[i + W * d]] > 0) { nr = d; break; } if (nr === 2) c = mixc(c, Q.water[5], .6); else if (nr === 4) c = mixc(c, Q.water[4], .45); }
       }
       b.d[y * CP + x] = c;

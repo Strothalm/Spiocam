@@ -6,8 +6,8 @@ const Stuben = (() => {
   const R = {}, LEBEN = {}, GAST = {}, WARTE = 150, era = () => Math.max(0, G.age);
   const vt = () => { const z = G.vt = G.vt || {}; for (const k of ['t', 'b', 'br', 'hi', 'ge']) z[k] = z[k] || {}; return z; };
   const stelle = (t, ...L) => { (R[t] = R[t] || []).push(...L); };
-  const liste = b => !b || b.kg || b.kap ? [] : (R[b.t] || []).filter(s => !s.wann || s.wann(b, buildStyle(b.t, b.l)));
-  const ort = (b, s) => { const st = buildStyle(b.t, b.l), p = s.wo ? s.wo(st) : [s.x, s.y]; return { x: b.x * 16 + (8 + p[0]) / 2, y: b.y * 16 + (13 + p[1]) / 2 }; };
+  const liste = b => !b || b.kg || !imDienst(b) ? [] : (R[b.t] || []).filter(s => !s.wann || s.wann(b, buildStyle(b.t, b.l, b.ae)));
+  const ort = (b, s) => { const st = buildStyle(b.t, b.l, b.ae), p = s.wo ? s.wo(st) : [s.x, s.y]; return { x: b.x * 16 + (8 + p[0]) / 2, y: b.y * 16 + (13 + p[1]) / 2 }; };
   // der Platz, vor dem man gerade steht
   let merk = null, merkT = -1;
   function nah() { if (merkT === G.time && merk && merk.x === P.x && merk.y === P.y) return merk.s; let o = null, bd = 13; const b = !build && M === OM && P.in; if (b) for (const s of liste(b)) { const q = ort(b, s), d = Math.hypot(q.x - P.x, q.y - P.y); if (d < bd) { bd = d; o = s; } } merk = { x: P.x, y: P.y, s: o }; merkT = G.time; return o; }
@@ -31,7 +31,7 @@ const Stuben = (() => {
   const raute = z => { const x = Math.round(z.x * 2), y = Math.round(z.y * 2 + Math.sin(z.t * 3.4 + z.x) * 2.4), n = z.an ? 6 : 4; cx.globalAlpha = z.a * (z.an ? 1 : .8); for (let i = -n - 2; i <= n + 2; i++) { const w = n + 2 - Math.abs(i); cx.fillStyle = '#1c0d0a'; cx.fillRect(x - w, y + i, w * 2 + 1, 1); } for (let i = -n; i <= n; i++) { const w = n - Math.abs(i); cx.fillStyle = z.an ? i < 0 ? '#fff3b0' : '#f3b93a' : i < 0 ? '#ffe9b8' : '#d08a34'; cx.fillRect(x - w, y + i, w * 2 + 1, 1); } cx.globalAlpha = 1; };
   function listen(add, see, c, t, dt) {
     Tiere.listen(add, see, c); cx = c; if (M !== OM) return; const b = P.in; if (b && b === letzt) sicht = Math.min(1, sicht + dt * 4); else { sicht = 0; letzt = b; } if (!b) return; const X = b.x * 16, Y = b.y * 16;
-    if (LEBEN[b.t]) LEBEN[b.t]({ add: (y, f) => add(Y + (13 + y) / 2, f), c, X: X * 2 + 8, Y: Y * 2 + 13, b, a: sicht, t: G.time, tm: t, st: buildStyle(b.t, b.l) });
+    if (LEBEN[b.t]) LEBEN[b.t]({ add: (y, f) => add(Y + (13 + y) / 2, f), c, X: X * 2 + 8, Y: Y * 2 + 13, b, a: sicht, t: G.time, tm: t, st: buildStyle(b.t, b.l, b.ae) });
     // Gast Nummer i wechselt nur zwischen seinen eigenen Plaetzen, so sitzen nie zwei aufeinander
     const L = GAST[b.t], n = L && !b.kap ? Math.min(L.length, 1 + (G.cit.length >> 2)) : 0; for (let i = 0; i < n; i++) { const k = Math.floor((G.time + i * 23 + b.id * 7) / 70), Z = L.filter((_, j) => j % n === i), [x, y, d] = Z[k % Z.length], C_ = G.cit[(k * 31 + i * 13 + b.id) % G.cit.length]; if (!C_) continue; const h = Math.sin(G.time * 5 + i * 2.4) > .82 && (G.time / 4 + i | 0) % 3 === 0 ? 2 : 0; add(Y + (13 + y) / 2, gast, { x: X + (8 + x) / 2, y: Y + (13 + y) / 2, d, c: C_, h, a: sicht }); }
     const an = nah(); for (const s of liste(b)) { const z = zeichen(b, s); add(Y + BUILD[b.t].s * 16 + 30, raute, { x: z.x, y: z.y, t, a: sicht, an: s === an }); }
