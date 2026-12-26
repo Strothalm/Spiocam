@@ -314,9 +314,9 @@ function earthExtras(m, seed) {
   // Alte Tempel: einer in jeder Richtung, je weiter weg, desto schwerer
   TEMPEL.forEach((T, i) => {
     let best = null; for (let t = 0; t < 900; t++) { const w = a0 + .5 + i * 2.4 + (r() - .5) * (t < 500 ? 1 : 3), d = T.d[0] + r() * (T.d[1] - T.d[0]), x = CX + Math.cos(w) * d | 0, y = CY + Math.sin(w) * d | 0; if (x < 14 || y < 14 || x > W - 15 || y > W - 15 || !ok[y * W + x] || !nah(x, y, 15)) continue; const g = m.g[(y - 2) * W + x], v = flat(x, y - 1, 7) + (T.g.includes(g) ? .35 : 0) + r() * .05; if (!best || v > best[2]) best = [x, y, v]; }
-    if (!best || best[2] < .7) return; const [x, y] = best; leer(x, y - 1, 9, 7); for (let b = -7; b <= 4; b++) for (let a = -8; a <= 8; a++) { const j = (y + b) * W + x + a; if (ok[j] && Math.hypot(a / 8, (b + 1.5) / 5.6) < 1 + (r() - .5) * .2) m.g[j] = Math.hypot(a / 5, (b - .5) / 3.4) < 1 ? 26 : m.g[j]; }
-    for (let b = -4; b <= -1; b++) for (let a = -4; a <= 4; a++) block(x + a, y + b); m.f.push({ t: 'tempel', i, id: 'tempel' + i, x: x * 16 + 8, y: y * 16 + 8, r: 30 });
-    for (const s of [-1, 1]) { m.deco.push({ k: 'saeule', a: (i + (s > 0 ? 1 : 0)) % 4, x: (x + s * 6) * 16 + 8, y: (y + 1) * 16 + 12 }); block(x + s * 6, y + 1); m.deco.push({ k: 'feuerschale', a: i, x: (x + s * 3) * 16 + 8, y: (y + 1) * 16 + 10 }); block(x + s * 3, y + 1); }
+    if (!best || best[2] < .7) return; const [x, y] = best, ug = m.g[(y + 6) * W + x]; leer(x, y - 1, 9, 7); for (let b = -7; b <= 4; b++) for (let a = -8; a <= 8; a++) { const j = (y + b) * W + x + a; if (ok[j] && Math.hypot(a / 8, (b + 1.5) / 5.6) < 1 + (r() - .5) * .2) m.g[j] = Math.hypot(a / 5, (b - .5) / 3.4) < 1 ? 26 : m.g[j]; }
+    for (let b = -4; b <= -1; b++) for (let a = -4; a <= 4; a++) block(x + a, y + b); m.f.push({ t: 'tempel', i, id: 'tempel' + i, x: x * 16 + 8, y: y * 16 + 8, r: 30, ug: ug > 1 && ug < 7 ? ug : 3 });
+    for (const s of [-1, 1]) { m.deco.push({ ti: i, k: 'saeule', a: (i + (s > 0 ? 1 : 0)) % 4, x: (x + s * 6) * 16 + 8, y: (y + 1) * 16 + 12 }); block(x + s * 6, y + 1); m.deco.push({ ti: i, k: 'feuerschale', a: i, x: (x + s * 3) * 16 + 8, y: (y + 1) * 16 + 10 }); block(x + s * 3, y + 1); }
   });
   // Kleine Entdeckungen
   const D = (k, a, x, y) => { m.deco.push({ k, a, x: x * 16 + 8, y: y * 16 + 14 }); block(x, y); };

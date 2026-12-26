@@ -6,7 +6,7 @@
 const WEIT = 65536, SEITE = 64, GEBIET = 256;
 const gB = (m, i) => m.weit ? m.weit.g(i) : m.g[i], oB = (m, i) => m.weit ? m.weit.o(i) : m.o[i];
 // Was man sieht: Altes Pflaster ist in Stein- und Jungsteinzeit noch ganz von Gras ueberwachsen
-const gS = (m, i) => { const g = gB(m, i); return g === 26 && G && G.age < 2 && m === EARTH ? 3 : g; };
+const gS = (m, i) => { const g = gB(m, i); return g === 26 && G && m === EARTH && window.Tempel ? Tempel.decke(i % m.w, i / m.w | 0) : g === 61 || g === 68 ? Biome.sicht(m, i, g) : g; };
 // Ein Knoten ist weg bis t: merken, auch wenn seine Seite spaeter aus dem Speicher faellt
 const stirbt = (m, i, t) => { if (m.weit) m.weit.tote.set(i, t); };
 
@@ -34,18 +34,20 @@ const STRICHE = [
 ];
 function landstriche(seed) {
   const n1 = noise(seed + 201), n2 = noise(seed + 202), Z = 118, c = WEIT / 2, zufall = (a, b, s) => { let n = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(seed + s, 69069)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }, zellen = new Map();
-  const zelle = (a, b) => { const k = b * 4096 + a; let z = zellen.get(k); if (!z) { const x = (a + .15 + zufall(a, b, 1) * .7) * Z, y = (b + .15 + zufall(a, b, 2) * .7) * Z, d = Math.hypot(x - c, y - c), L = STRICHE.filter(s => s[3] <= d), w = zufall(a, b, 3); z = { x, y, i: d < 62 || w < .3 ? -1 : STRICHE.indexOf(L[(w - .3) / .7 * L.length | 0]) }; if (zellen.size > 4000) zellen.clear(); zellen.set(k, z); } return z; };
-  const art = (x, y) => { if (Math.hypot(x - c, y - c) < 74 + n2((x & 8191) / 9, (y & 8191) / 9) * 26) return -1; const X = x + (n1((x & 8191) / 21, (y & 8191) / 21) - .5) * 46, Y = y + (n1((x & 8191) / 21 + 90, (y & 8191) / 21) - .5) * 46, a = X / Z | 0, b = Y / Z | 0; let bd = 1e9, i = -1; for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) { const z = zelle(a + w, b + q), d = (z.x - X) ** 2 + (z.y - Y) ** 2; if (d < bd) { bd = d; i = z.i; } } return i; };
-  return { art, boden: (x, y, g, i = -2) => { if (g < 2 || g > 5) return g; if (i < -1) i = art(x, y); if (i < 0) return g; const v = STRICHE[i][2][g]; return v == null || i === 3 && n2((x & 8191) / 4, (y & 8191) / 4) < .52 ? g : v; } };
+  const roh = (a, b) => { const x = (a + .15 + zufall(a, b, 1) * .7) * Z, y = (b + .15 + zufall(a, b, 2) * .7) * Z, d = Math.hypot(x - c, y - c), L = STRICHE.filter(s => !s[5] && s[3] <= d), w = zufall(a, b, 3); return { x, y, i: d < 62 || w < .3 ? -1 : STRICHE.indexOf(L[(w - .3) / .7 * L.length | 0]) }; }, neu = Biome.klima(seed, roh, zufall, c, Z);
+  const zelle = (a, b) => { const k = b * 4096 + a; let z = zellen.get(k); if (!z) { z = roh(a, b); z.i = neu(a, b, z); if (zellen.size > 4000) zellen.clear(); zellen.set(k, z); } return z; };
+  const art = (x, y) => { if (Math.hypot(x - c, y - c) < 74 + n2((x & 8191) / 9, (y & 8191) / 9) * 26) return -1; const X = x + (n1((x & 8191) / 21, (y & 8191) / 21) - .5) * 46, Y = y + (n1((x & 8191) / 21 + 90, (y & 8191) / 21) - .5) * 46, a = X / Z | 0, b = Y / Z | 0; let bd = 1e9, bz = 1e9, i = -1, j = -1; for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) { const z = zelle(a + w, b + q), d = (z.x - X) ** 2 + (z.y - Y) ** 2; if (d < bd) { bz = bd; j = i; bd = d; i = z.i; } else if (d < bz) { bz = d; j = z.i; } }
+    return i !== j && (i > 8 || j > 8) && bz - bd < 1300 && n2((x & 8191) / 2.6 + 40, (y & 8191) / 2.6) > .5 + (bz - bd) / 5200 ? j : i; };   // am Rand mischen sich zwei Landschaften
+  return { art, boden: (x, y, g, i = -2) => { if (g < 2 || g > 6) return g; if (i < -1) i = art(x, y); if (i < 0) return g; if (i > 8) return Biome.boden(i, x, y, g); const v = STRICHE[i][2][g]; return v == null || i === 3 && n2((x & 8191) / 4, (y & 8191) / 4) < .52 ? g : v; } };
 }
 /* Boden einer Torwelt: dieselben Regeln wie in ihrer Mitte, dazu grosse Landstriche aus verwandten Landschaften */
 function weltBoden(seed, id) {
-  const W = weltOf(id), B = BIOM[W.b], sd = (seed + strHash(id)) >>> 0, n = noise(sd), n2 = noise(sd + 5), gr = noise(sd + 71), A = WEIT / 2 - 64, V = (B.nb || []).map(k => BIOM[k]);
+  const W = weltOf(id), B = BIOM[W.b], sd = (seed + strHash(id)) >>> 0, n = noise(sd), n2 = noise(sd + 5), gr = noise(sd + 71), gn = noise(sd + 91), A = WEIT / 2 - 64, V = (B.nb || []).map(k => BIOM[k]);
   return (x, y) => {
     const X = x - A, Y = y - A, d = Math.hypot(X - 64, Y - 64), rand = Math.max(Math.abs(X - 64), Math.abs(Y - 64)) - (WEIT / 2 - 60), k = Math.max(0, Math.min(1, (d - 60) / 60)), wl = B.wl + (Math.min(B.wl, .33) - B.wl) * k;
     const h = n(X / 13, Y / 13) + (n(X / 47 + 80, Y / 47 + 80) - .5) * .35 * k - (rand > 0 ? rand * .05 : 0); if (h < wl) return B.w;
     let C = B; if (V.length && d > 150) { const a = gr(X / 190 + 60, Y / 190 + 60) + (n2(X / 9, Y / 9) - .5) * .08; if (a > .62) C = V[0]; else if (a < .37 && V[1]) C = V[1]; }
-    return n2(X / 11, Y / 11) > .58 ? C.b : C.a;
+    const u = n2(X / 11, Y / 11) > .58 ? C.b : C.a; return C === B && B.nn && d + (gn(X / 24 + 9, Y / 24) - .5) * 70 > 118 ? Biome.fremd(B, u, gn(X / 150 + 60, Y / 150 + 60) + (n2(X / 5 + 40, Y / 5) - .5) * .07) : u;
   };
 }
 /* Was auf einer Kachel waechst. p und q sind feste Zufallszahlen dieser Kachel */
@@ -73,7 +75,7 @@ function weite(k, seed, id, boden) {
   const wasser = erde ? g => g < 2 : g => SOLID.has(g);
 
   const strich = erde ? landstriche(seed) : null;
-  if (erde) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const j = y * S + x, i = k.g[j] > 1 && k.g[j] < 6 ? strich.art(x + A, y + A) : -1; if (i < 0) continue; const v = strich.boden(x + A, y + A, k.g[j], i), n = k.o[j]; if (v !== k.g[j]) { k.g[j] = v; if (n && n.k === 'baum') n.v = STRICHE[i][1]; } }
+  if (erde) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const j = y * S + x, i = k.g[j] > 1 && k.g[j] < 7 ? strich.art(x + A, y + A) : -1; if (i < 0) continue; const v = strich.boden(x + A, y + A, k.g[j], i), n = k.o[j]; if (v !== k.g[j]) { k.g[j] = v; if (n && n.k === 'baum') n.v = STRICHE[i][1]; else if (n) k.o[j] = Biome.statt(v, n, x + A, y + A); } }
   function seite(px, py) {
     const key = py * 1024 + px; if (key === lk) return lp; let p = seiten.get(key); if (!p) { p = mache(px, py); seiten.set(key, p); if (seiten.size > 420) raeume(); } p.u = ++uhr; lk = key; lp = p; return p;
   }
@@ -88,10 +90,10 @@ function weite(k, seed, id, boden) {
       if (t) o[j] = knoten(t, res, q);
     }
     for (let ry = (y0 - 1) >> 8; ry <= (y0 + 64) >> 8; ry++) for (let rx = (x0 - 1) >> 8; rx <= (x0 + 64) >> 8; rx++) { const R = gebiet(rx, ry), L = R && R.kacheln.get(py * 1024 + px); if (L) for (const [j, v] of L) { if (v.g != null) g[j] = v.g; if (v.o === null) o[j] = null; else if (v.o) o[j] = v.o === 'block' ? { k: 'block', dead: 0 } : knoten(v.o[0], v.o[1], g[j], v.o[2]); } }
-    if (erde) for (let j = 0; j < 4096; j++) { const q = g[j]; if (q < 2 || q > 5) continue; const x = x0 + (j & 63), y = y0 + (j >> 6); if (drin(x, y)) continue; const i = strich.art(x, y); if (i < 0) continue; const v = strich.boden(x, y, q, i); if (v === q) continue; g[j] = v; if (o[j] && o[j].k === 'baum') o[j].v = STRICHE[i][1]; }
+    if (erde) for (let j = 0; j < 4096; j++) { const q = g[j]; if (q < 2 || q > 6) continue; const x = x0 + (j & 63), y = y0 + (j >> 6); if (drin(x, y)) continue; const i = strich.art(x, y); if (i < 0) continue; const v = strich.boden(x, y, q, i); if (v === q) continue; g[j] = v; if (o[j]) { if (o[j].k === 'baum') o[j].v = STRICHE[i][1]; else o[j] = Biome.statt(v, o[j], x, y); } }
     const t = typeof G !== 'undefined' && G ? G.time : 0; for (let j = 0; j < 4096; j++) if (o[j]) { const d = tote.get((y0 + (j >> 6)) * WEIT + x0 + (j & 63)); if (d > t) { o[j].dead = d; o[j].hp = 0; } } return { g, o, u: 0 };
   }
-  function knoten(t, res, g, lvl) { const n = mkNode(t, res); if (t === 'baum') n.v = erde ? (g === 6 ? 1 : g === 2 || g === 20 ? 2 : 0) : g === 6 ? 1 : BIOM[Wl.b].v; if (lvl) n.lvl = lvl; return n; }
+  function knoten(t, res, g, lvl) { const n = mkNode(t, res); if (t === 'baum') n.v = erde ? (g === 6 ? 1 : g === 2 || g === 20 ? 2 : 0) : g === 6 ? 1 : Biome.baumVon(g) || BIOM[Wl.b].v; if (lvl) n.lvl = lvl; return n; }
   const n3 = Wl && noise(sd + 11), n4 = Wl && noise(sd + 17);
   function weltKnoten(x, y, p) {
     const v = n3((x & 16383) / 7, (y & 16383) / 7), B = BIOM[Wl.b]; if (v > .64 && p < .2) { const res = Wl.res[n4((x & 16383) / 5, (y & 16383) / 5) > .5 ? 0 : r01(x, y, 2) < .5 ? 1 : 2]; return [NODES[res] ? res : 'erzstein', res]; }
@@ -146,8 +148,8 @@ const Gebiete = (() => {
     else if (r() < .44) { const b = ort(13, 8, 30, 20); if (b) { const [x, y] = b, I = Dorf.wuerfle(id, rx, ry), boden_ = (a, c) => a > 3 && c > 3 && land(a, c); nimm(x, y, 12); for (let b = -2; b <= 4; b++) for (let c = -4; c <= 4; c++) if (Math.hypot(c, b * 1.3 - 1) < 4.6) setz(x + c, y + 2 + b, { o: null }); R.df = { id: (erde ? '' : id) + '+' + rid, w: id, x, y, b: Dorf.plane(x, y, I, boden_, nr) }; } }
     // Ein Tempel
     if (erde && r() < .5) {
-      const b = ort(13, 7, 14, 18); if (b) { const [x, y] = b, art = r() * 9 | 0; nimm(x, y, 12); leer(x, y - 1, 9, 7); for (let b = -7; b <= 4; b++) for (let a = -8; a <= 8; a++) if (land(x + a, y + b) && Math.hypot(a / 5, (b - .5) / 3.4) < 1) setz(x + a, y + b, { g: 26 }); for (let b = -4; b <= -1; b++) for (let a = -4; a <= 4; a++) block(x + a, y + b);
-        const i = rid + '_' + lv + '_' + art; const bau = tempelArt(i); F({ t: 'tempel', i, id: 'tempel' + i, x: x * 16 + 8, y: y * 16 + 8, r: 30 }); for (const s of [-1, 1]) { D({ k: 'saeule', a: (bau + (s > 0 ? 1 : 0)) % 4, x: (x + s * 6) * 16 + 8, y: (y + 1) * 16 + 12 }); block(x + s * 6, y + 1); D({ k: 'feuerschale', a: bau, x: (x + s * 3) * 16 + 8, y: (y + 1) * 16 + 10 }); block(x + s * 3, y + 1); } }
+      const b = ort(13, 7, 14, 18); if (b) { const [x, y] = b, art = r() * 9 | 0; nimm(x, y, 12); leer(x, y - 1, 9, 7); const ug = bo(x, y + 6); for (let b = -7; b <= 4; b++) for (let a = -8; a <= 8; a++) if (land(x + a, y + b) && Math.hypot(a / 5, (b - .5) / 3.4) < 1) setz(x + a, y + b, { g: 26 }); for (let b = -4; b <= -1; b++) for (let a = -4; a <= 4; a++) block(x + a, y + b);
+        const i = rid + '_' + lv + '_' + art; const bau = tempelArt(i); F({ t: 'tempel', i, id: 'tempel' + i, x: x * 16 + 8, y: y * 16 + 8, r: 30, ug: ug > 1 && ug < 7 ? ug : 3 }); for (const s of [-1, 1]) { D({ ti: i, k: 'saeule', a: (bau + (s > 0 ? 1 : 0)) % 4, x: (x + s * 6) * 16 + 8, y: (y + 1) * 16 + 12 }); block(x + s * 6, y + 1); D({ ti: i, k: 'feuerschale', a: bau, x: (x + s * 3) * 16 + 8, y: (y + 1) * 16 + 10 }); block(x + s * 3, y + 1); } }
     }
     // Hoehlen
     for (let n = 0; n < (erde ? 5 : 3); n++) { const b = ort(10, 3, 10, 9); if (!b) continue; const [x, y] = b; nimm(x, y, 8); for (let q = -2; q <= 2; q++) for (let a = -2; a <= 2; a++) setz(x + a, y + q, { o: null }); for (let q = -1; q <= 0; q++) for (let a = -1; a <= 0; a++) block(x + a, y + q); F({ t: 'cave', x: x * 16, y: (y + 1) * 16, id: 1000 + (erde ? 0 : strHash(id) % 997 * 1e6 + 1e6) + nr * 8 + n, tx: x, ty: y }); }
@@ -185,6 +187,7 @@ function hoehleVon(id) {
 
 /* Wer einen Landstrich zum ersten Mal betritt, erfaehrt seinen Namen und lernt etwas dazu. G.ls = { Nummer: 1 } */
 function landstrichHier() {
+  if (M !== EARTH && M.weit && !P.in) { const g = gB(M, (P.y >> 4) * M.w + (P.x >> 4)); if (g > 69 && Biome.NAMEN[g] && !(G.ls || {})['f' + g]) { G.ls = G.ls || {}; G.ls['f' + g] = 1; const n = amount('wissen', 2.5, Math.max(0, G.age)); gain('wissen', n, true); snd('neu'); UI.toast(`${tr('Neues Land entdeckt:')} ${tr(Biome.NAMEN[g])}. ${tr(Biome.SATZ[g])} +${fmt(n)} ${tr('Wissen')}`, 'map'); save(); } return; }
   if (M !== EARTH || !M.weit || !M.weit.strich || P.in) return; const x = P.x >> 4, y = P.y >> 4, i = M.weit.strich.art(x, y); if (i < 0 || i === 3 && G.age < 2 || (G.ls || {})[i] || M.weit.strich.boden(x, y, 3) === 3) return;
   G.ls = G.ls || {}; G.ls[i] = 1; const n = amount('wissen', 2.5, Math.max(0, G.age)); gain('wissen', n, true); snd('neu'); UI.toast(`${tr('Neues Land entdeckt:')} ${tr(STRICHE[i][0])}. ${tr(STRICHE[i][4])} +${fmt(n)} ${tr('Wissen')}`, 'map'); save();
 }
