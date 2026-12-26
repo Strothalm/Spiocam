@@ -973,7 +973,8 @@
   // Ab der Moderne genauso: erst die neue Form, sonst die alte
   const EIGEN6 = ['mine', 'pumpe', 'feld', 'heiler', 'kerker', 'kaserne', 'buehne', 'kegelbahn', 'kaufhaus', 'halle', 'jahrmarkt', 'wache', 'wehr'], neu6 = (t, st) => E[t] && E[t][Math.min(2, (st - 6) >> 1)], altB = {}, { B } = Forms;
   for (const t in E) if (!EIGEN6.includes(t)) { altB[t] = B[t]; B[t] = c => { const f = c.st > 5 && neu6(t, c.st), y = f ? f(c) : null; if (y != null) { leise(c.b); blende(c.b); } return y != null ? y : altB[t] ? altB[t](c) : null; }; }
-  const schnee = b => { for (let x = 0; x < b.w; x++) { let y = 0; while (y < b.h - 30 && b.get(x, y) >>> 24 !== 255) y++; if (y >= b.h - 30) continue; const n = 7 + noise(x * .18, 9) * 12; for (let i = 0; i < n; i++) if (b.get(x, y + i)) b.set(x, y + i, lev(Q.snow, .97 - i * .022 - x / b.w * .16 - (i > n - 2 ? .3 : 0), x, y + i, .4)); } };
+  const schnee = b => { const heiss = (b.fire || []).filter(f => f[3] === 2 && f[2] >= 80); for (let x = 0; x < b.w; x++) { let y = 0; while (y < b.h - 30 && b.get(x, y) >>> 24 !== 255) y++; if (y >= b.h - 30 || heiss.some(f => Math.abs(f[0] - x) < 17 && Math.abs(f[1] - y) < 24)) continue; const n = 7 + noise(x * .18, 9) * 12; for (let i = 0; i < n; i++) if (b.get(x, y + i)) b.set(x, y + i, lev(Q.snow, .97 - i * .022 - x / b.w * .16 - (i > n - 2 ? .3 : 0), x, y + i, .4)); } };
+  // Auf gluehenden Kugeln bleibt kein Schnee liegen (oben: heiss)
   const bild = (t, f, st, sn, v) => {
     const M = Houses.M, TOP = Houses.TOP, FW = BUILD[t].s * 32, b = new Buf(FW + 2 * M, FW + TOP + 6), cx = M + FW / 2, base = TOP + FW - 3; b.fire = []; b.win = [];
     const y = f({ b, L: M + 4, W: FW - 8, base, cx, v, st, h: 1, wr: Q.plaster, kr: Q.brick, ac: Q.red }); if (st > 5) leise(b); blende(b); const { win, fire, smoke } = b; if (sn === 3) schnee(b); b.outline(.4); b.shadow(cx + 4, base - 1, FW / 2 + 2, 5, 95);
