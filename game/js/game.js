@@ -43,12 +43,12 @@ function start(state) {
 /* ---------- Wirtschaft ---------- */
 const have = r => G.res[r] || 0;
 function gain(r, n, quiet) { G.res[r] = have(r) + n; if (!G.seen[r]) { G.seen[r] = 1; if (!quiet && started && G.play > 1) Fund.material(r); } }
-function effSum(k) { let s = (window.Tempel && G.tp ? Tempel.eff(k) : 0) + (k === 'p' ? kleineSchritte() * STEPP : 0); for (const t of TECHS) if (G.tech[t.id] && t.eff && t.eff[k]) s += t.eff[k]; return s + (window.Gate ? Gate.eff(k) : 0); }
+function effSum(k) { let s = (window.Tempel && G.tp ? Tempel.eff(k) : 0) + (k === 'p' ? kleineSchritte() * STEPP : 0); for (const t of TECHS) if (G.tech[t.id] && t.eff && t.eff[k]) s += t.eff[k]; for (const b of G.b) { const e = BUILD[b.t].eff; if (e && e[k] && !b.kap) s += e[k] * b.l; } return s + (window.Gate ? Gate.eff(k) : 0); }
 const disc = c => { if (!mult.c) return c; const o = {}; for (const r in c) o[r] = r === 'wissen' ? c[r] : Math.max(1, Math.round(c[r] * (1 - mult.c))); return o; };
 const can = c => D.free || Object.keys(c).every(r => have(r) >= c[r]);
 function pay(c) { if (!can(c)) return false; if (!D.free) for (const r in c) G.res[r] -= c[r]; return true; }
 const maxHp = () => (100 + (mult ? mult.h : 0)) * (M && M.ship ? SHIPS[M.ship].hp : 1);
-function recalc() { let boost = effSum('p') + G.sats * .01 + (window.Wander ? Wander.boost() : 0) + Politik.eff('prod') + Freizeit.laune(); for (const b of G.b) if (BUILD[b.t].boost) boost += BUILD[b.t].boost * b.l; mult = { p: 1 + boost, g: 1 + effSum('g'), s: 1 + effSum('s'), h: effSum('h'), l: 1 + effSum('l'), w: 1 + effSum('w') + Politik.eff('wissen') + Versorg.summe('w'), c: Math.min(.5, effSum('c') + Politik.eff('bau')), a: 1 + effSum('a') }; }
+function recalc() { let boost = effSum('p') + G.sats * .01 + (window.Wander ? Wander.boost() : 0) + Politik.eff('prod') + Freizeit.laune(); for (const b of G.b) if (BUILD[b.t].boost) boost += BUILD[b.t].boost * b.l; mult = { p: 1 + boost, g: 1 + effSum('g'), s: 1 + effSum('s'), h: effSum('h'), l: 1 + effSum('l'), w: 1 + effSum('w') + Politik.eff('wissen') + Versorg.summe('w'), c: Math.min(.5, effSum('c') + Politik.eff('bau')), a: 1 + effSum('a'), n: 1 + effSum('n') }; }
 const best = t => G.b.reduce((m, b) => b.t === t ? Math.max(m, b.l) : m, 0);
 const countB = (t, c = town().id) => G.b.reduce((n, b) => n + (b.t === t && (UNIQUE.has(t) || (b.c || 0) === c) ? 1 : 0), 0);
 /* Staedte: jede hat Mittelpunkt x, y auf einer Karte m. Stadt 0 ist die Hauptstadt. */
@@ -86,7 +86,7 @@ function nutzen(b) {
 }
 // Der naechste grosse Sprung, damit man weiss, worauf man hinarbeitet
 function grosserSchritt(b) { const B = BUILD[b.t], f = B.pick ? slots : b.t === 'haus' ? homeCap : null; if (!f) return null; for (let l = b.l + 1; l < b.l + 12; l++) if (f(l) > f(b.l)) return [l, B.pick ? 'ein Arbeitsplatz mehr' : 'Platz für einen Bürger mehr']; return null; }
-const perMin = b => { const r = b.p; if (!r) return 0; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : 1) * (G.hungry ? .5 : 1) * Season.factor(b) * Krieg.lauf(b) * Versorg.faktor(b) * Verbund.faktor(b); };
+const perMin = b => { const r = b.p; if (!r) return 0; return prodPerMin(b.t, b.l, r) * effOf(b) * mult.p * (r === 'wissen' ? mult.w : r === 'nahrung' ? mult.n : 1) * (G.hungry ? .5 : 1) * Season.factor(b) * Krieg.lauf(b) * Versorg.faktor(b) * Verbund.faktor(b); };
 const eatPerMin = () => (G.cit.length - Versorg.abgeschnitten()) * .006 * rate(Math.max(0, G.age)) * (1 - Math.min(.6, Politik.eff('essen') + Angeln.spart()));
 // Kupfer und Zinn schafft schon die erste Grube, sonst haette sie bis zur Bronzezeit nichts zu tun. Ziegel brennt schon die erste Toepferei.
 const zweig = t => Math.max(t === 'mine' || t === 'werk' ? 2 : 1, bauStufe(t));

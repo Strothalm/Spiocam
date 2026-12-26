@@ -50,6 +50,7 @@ const Politik = (() => {
   function eff(k) {
     if (!G || !G.pol) return 0; const t = Math.floor(performance.now() / 700); if (t !== cacheT) { cacheT = t; const E = cacheE = {}, add = (e, n = 1) => { for (const q in e) E[q] = (E[q] || 0) + e[q] * n; };
       if (an()) { const r = R(); for (const g in GRUND) add(GRUND[g].e, r.v[g] || 0); for (const g in r.g) if (GESETZE[g]) add(GESETZE[g].e); if (r.amt && AMT[r.amt.p]) add(AMT[r.amt.p].e); add({ prod: (r.z - 50) * .002 }); }
+      for (const b of G.b) if (BUILD[b.t].pe && !b.kap) add(BUILD[b.t].pe, b.l);
       const P_ = Pl(); if (P_.rat && P_.rat.an) for (const b in P_.rat.g) if (BESCHLUSS[b]) add(BESCHLUSS[b].e); for (const p in P_.v) { const v = P_.v[p]; if (v.handel) add({ prod: RACES[p] ? .025 : .012 }); if (v.wissen) add({ wissen: RACES[p] ? .06 : .03 }); if (v.schutz) add({ raub: .12 }); } }
     return cacheE[k] || 0;
   }
