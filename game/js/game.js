@@ -229,7 +229,7 @@ function rebuild(nur) {
   if (window.Verbund) Verbund.strassen();
   // Spielart je Haus (Form und Farbe), Strassenschmuck
   for (const b of G.b) if (b.v == null) newLook(b); const st = Math.max(0, Math.min(11, G.age)); OM.putz = [];
-  for (const T of [...townsOn(OM.id), ...(fremd.length ? Koenig.alle().filter(i => Koenig.hol(i).st < 2).map(i => ({ ...Koenig.hol(i), b: 1 })) : [])]) OM.putz.push(...pz(T.id, () => Forms.setze(T, T.b ? 13 : townR(T), st, (x, y) => { const k = y * W + x; return x > 1 && y > 1 && x < W - 2 && y < OM.h - 2 && !occ.has(k) && !SOLID.has(gB(OM, k)) && (!oB(OM, k) || pathTiles.has(k)); }, (x, y) => pathTiles.has(y * W + x))));
+  for (const T of [...townsOn(OM.id), ...(fremd.length ? Koenig.alle().filter(i => Koenig.hol(i).st < 2).map(i => ({ ...Koenig.hol(i), b: 1 })) : [])]) OM.putz.push(...pz(T.id, () => Forms.setze(T, T.b ? 13 : townR(T), st, (x, y) => { const k = y * W + x; return x > 1 && y > 1 && x < W - 2 && y < OM.h - 2 && !occ.has(k) && !SOLID.has(gB(OM, k)) && (!oB(OM, k) || pathTiles.has(k)); }, (x, y) => pathTiles.has(y * W + x), (x, y) => occ.has(y * W + x))));
   neuNZ.m = OM; netzAlt = neuNZ;
   if (window.View) View.paths(old, alt, altH);
 }

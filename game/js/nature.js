@@ -11,7 +11,7 @@ const Nature = (() => {
   const BRONZE = C('ba7424');
   const GRASS = [Q.grassS, Q.grassU, Q.grassH, Q.grassW];
   const TRITT = ['4a2a18', '6b4022', '8a5a30', 'a87440', 'c08c52', 'd6a86a'].map(h => C(h));
-  const PATHS = [Q.dirt, Q.dirt, Q.dirt, Q.rock, Q.stone, Q.stone, Q.slate, Q.slate, Q.rock, Q.rock, Q.marble, Q.marble];
+  const PATHS = [Q.dirt, Q.dirt, Q.dirt, Q.rock, Q.stone, Q.stone, Q.slate, Q.slate, Q.stone, Q.stone, Q.marble, Q.marble];
   // Pflaster aus unregelmaessigen Steinen: jeder Stein waechst um einen verrueckten Mittelpunkt. FG = Abstand zur Fuge, FH = Eigenart des Steins
   let FG = 0, FH = 0;
   const steine = (x, y, sx, sy) => { const cx = Math.floor(x / sx), cy = Math.floor(y / sy); let a = 1e9, b = 1e9, h = 0; for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) { const u = (i + .5 + (hash(i, j, 21) - .5) * .7) * sx - x, v = ((j + .5 + (hash(i, j, 22) - .5) * .7) * sy - y) * sx / sy, d = Math.sqrt(u * u + v * v); if (d < a) { b = a; a = d; h = i * 7 + j * 131; } else if (d < b) b = d; } FG = b - a; FH = hash(h, 0, 5); };
@@ -19,7 +19,7 @@ const Nature = (() => {
     if (age < 5) { steine(x, y, age < 4 ? 15 : 9, age < 4 ? 11 : 7); return FG < (age < 4 ? 1.7 : 2.1) ? .35 + n * .06 : .47 + FH * .13 + n * .1 + (FG < 3.4 ? -.03 : 0); }
     if (age < 6) { const r = Math.floor(y / 7), o = (r & 1) * 6, a = ((x + o) % 13 + 13) % 13, b = (y % 7 + 7) % 7; return a === 0 || b === 0 ? .38 : .47 + hash(Math.floor((x + o) / 13), r, 5) * .12 + n * .1; }
     if (age < 8) { const g = hash(x >> 6, y >> 5, 8) > .9 && (x & 63) > 9 && (x & 63) < 52 && (y & 31) > 5 && (y & 31) < 25; return (g ? .28 : .37) + f * .08 + n * .05 + (Math.abs(noise(x * .035 + 11, y * .05) - .5) < .004 ? -.12 : 0); }
-    return .5 + n * .1 + f * .04 - (x % 64 === 0 || y % 64 === 0 ? .12 : 0) + (hash(x >> 6, y >> 6, 5) - .5) * .06;
+    return (age < 10 ? .6 : .5) + n * .1 + f * .04 - (x % 64 === 0 || y % 64 === 0 ? .12 : 0) + (hash(x >> 6, y >> 6, 5) - .5) * .06;
   };
   // langsames Rauschen aendert sich kaum: nur alle 4 Bildpunkte neu rechnen
   const SK = new Int32Array(4096).fill(-1), SV = new Float32Array(4096);
