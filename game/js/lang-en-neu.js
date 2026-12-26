@@ -156,4 +156,6 @@ Lang.add('en', null, {
   "Reben im roten Sand": "Vines in Red Sand",
   "Roter Honig": "Red Honey",
   "Stille Zellen": "Silent Cells",
+  "Luftangriffe treffen deine Städte viel seltener.": "Air raids hit your towns far less often.",
+  "Du hörst früher von Angriffen, und fremde Spione brauchen länger für ihre Arbeit.": "You hear about attacks earlier, and foreign spies need longer to do their work.",
 });
