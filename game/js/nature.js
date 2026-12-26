@@ -61,7 +61,7 @@ const Nature = (() => {
       case 37: { const a = (x % 48 + 48) % 48, b = (y % 32 + 32) % 32, h = hash(Math.floor(x / 48), Math.floor(y / 32), 5), nt = (a === 4 || a === 43) && (b === 4 || b === 27); return lev(Q.metal, nt ? .85 : a < 1 || b < 1 ? .06 : a === 1 || b === 1 ? .62 : .3 + h * .14 + n * .16 + (h > .86 && (a + b >> 2) % 3 === 0 ? .14 : 0), x, y, .3); }
       case 38: return sp > .994 ? C('fff0c0') : sp > .985 ? C('b48ad0') : lev(STERN, .22 + n * .5 + (f - .5) * .2, x, y, .3);
       case 39: { const c = Math.abs(noise(x * .04 + n, y * .1) - .5); return lev(TINTE, .1 + n * .3 + (c < .015 ? .34 : 0) + f * .08, x, y, .5); }
-      case PATH: { const r = PATHS[age]; const v = age < 3 ? .27 + n * .24 + (f - .5) * .3 + (sp > .96 ? .2 : 0) : pflaster(x, y, age, n, f); const c = lev(r, v, x, y, .3); return s === 3 && f > .56 ? lev(Q.snow, .5 + n * .3, x, y) : age > 9 && x % 16 === 0 && y % 16 < 8 ? C('7fe0c0') : c; }
+      case PATH: { const r = PATHS[age]; const v = age < 3 ? .27 + n * .24 + (f - .5) * .3 + (sp > .96 ? .2 : 0) : pflaster(x, y, age, n, f); const c = lev(r, v, x, y, .3); return age > 9 && x % 16 === 0 && y % 16 < 8 ? C('7fe0c0') : c; }
       default: { const h = hash(x, y, 9); return h > .9985 ? C('ffe9b0') : h > .997 ? C('8f98b8') : C('0d0a16'); }
     }
   }
@@ -75,7 +75,7 @@ const Nature = (() => {
     } else if (age < 5) {   // Pflaster ohne Bordstein: am Rand fehlen Steine, Gras waechst in den Fugen
       c = color(PATH, x, y, s, age); if (t < 6 && noise(x * .2 + 60, y * .2) > .42 + t * .09) c = lev(GRASS[s], .3 + n * .28, x, y, .3); else if (t < 1.5) c = lev(r, .3, x, y, .3);
     } else { const k = age < 6 ? 4 : 3; if (t < k && t >= 0) c = lev(r, (t < 1 ? .24 : t > k - 1 ? .28 : .58 + n * .1) - ((x + y) % 24 === 0 ? .14 : 0), x, y, .3); else c = color(PATH, x, y, s, age); }
-    return s === 3 && (f > .6 || t < 3 && f > .4) ? lev(Q.snow, .5 + n * .3, x, y) : c;
+    return s === 3 && f > .55 + Math.min(12, t) * .022 ? lev(Q.snow, .5 + n * .3, x, y) : c;
   }
     // malt ein Bodenstueck von 8 x 8 Kacheln; paths(k) sagt, ob dort ein Weg liegt
   function* chunkJob(m, cx, cy, s, age, paths, tuer) {
