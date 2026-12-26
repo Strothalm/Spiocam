@@ -23,7 +23,7 @@ const Slots = (() => {
   const del = i => { for (const k of [pre + i, pre + i + '.alt']) { delete mem[k]; try { localStorage.removeItem(k); } catch (e) { /* egal */ } } };
   return { N, init, get, put, del, ok, use: i => { now_ = i; bak = 0; wr(pre + 'cur', String(i)); }, cur: () => now_, all: () => Array.from({ length: N }, (_, i) => get(i + 1)) };
 })();
-function save() { if (!G || !started) return; if (Netz.an) return Netz.ich(); if (M === EARTH) { G.px = P.x; G.py = P.y; } G.pw = M.welt ? [M.id, Math.round(P.x), Math.round(P.y)] : null; G.last = Date.now(); G.addons = Addons.active(); Slots.put(Slots.cur(), G); }
+function save() { if (!G || !started) return; if (Netz.an) return Netz.ich(); if (M === EARTH) { G.px = P.x; G.py = P.y; } G.pw = M.welt ? [M.id, Math.round(P.x), Math.round(P.y)] : Verlies.ort(); G.last = Date.now(); G.addons = Addons.active(); Slots.put(Slots.cur(), G); }
 /* Unbekanntes aus nicht geladenen Erweiterungen wird beiseitegelegt und kommt zurueck, sobald sie wieder da sind */
 function tidy(g) {
   if (!g.kt) g.kt = {};   const L = g.lost || { b: [], towns: [], res: {} }; delete g.lost; g.b.push(...L.b.splice(0)); if (g.towns) g.towns.push(...L.towns.splice(0)); for (const r in L.res) { g.res[r] = L.res[r]; } L.res = {};
@@ -33,7 +33,7 @@ function tidy(g) {
   if (L.b.length || L.towns.length || Object.keys(L.res).length) g.lost = L; return g;
 }
 function start(state) {
-  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Neben.init(); Freizeit.init(); Koenig.init(); Krieg.init(); Politik.init(); Angeln.init(); Tiere.init(); Schutz.init(); Not.init(); Versorg.init(); Militaer.init(); Anfang.init(); Tutor.init(); started = true; npcs = [];
+  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Neben.init(); Freizeit.init(); Koenig.init(); Verlies.kern(); Krieg.init(); Politik.init(); Angeln.init(); Tiere.init(); Schutz.init(); Not.init(); Versorg.init(); Militaer.init(); Anfang.init(); Tutor.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); EARTH.weit.wach(P.x, P.y, true); regrow(); rebuild();
   Netz.betrete(EARTH); const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
@@ -43,7 +43,7 @@ function start(state) {
 /* ---------- Wirtschaft ---------- */
 const have = r => G.res[r] || 0;
 function gain(r, n, quiet) { G.res[r] = have(r) + n; if (!G.seen[r]) { G.seen[r] = 1; if (!quiet && started && G.play > 1) Fund.material(r); } }
-function effSum(k) { let s = (window.Tempel && G.tp ? Tempel.eff(k) : 0) + (k === 'p' ? kleineSchritte() * STEPP : 0); for (const t of TECHS) if (G.tech[t.id] && t.eff && t.eff[k]) s += t.eff[k]; for (const b of G.b) { const e = BUILD[b.t].eff; if (e && e[k] && !b.kap) s += e[k] * b.l; } return s + (window.Gate ? Gate.eff(k) : 0); }
+function effSum(k) { let s = (window.Tempel && G.tp ? Tempel.eff(k) : 0) + (G.vl ? Verlies.eff(k) : 0) + (k === 'p' ? kleineSchritte() * STEPP : 0); for (const t of TECHS) if (G.tech[t.id] && t.eff && t.eff[k]) s += t.eff[k]; for (const b of G.b) { const e = BUILD[b.t].eff; if (e && e[k] && !b.kap) s += e[k] * b.l; } return s + (window.Gate ? Gate.eff(k) : 0); }
 const disc = c => { if (!mult.c) return c; const o = {}; for (const r in c) o[r] = r === 'wissen' ? c[r] : Math.max(1, Math.round(c[r] * (1 - mult.c))); return o; };
 const can = c => D.free || Object.keys(c).every(r => have(r) >= c[r]);
 function pay(c) { if (!can(c)) return false; if (!D.free) for (const r in c) G.res[r] -= c[r]; return true; }
