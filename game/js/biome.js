@@ -39,8 +39,8 @@ const Biome = (() => {
     return (a, b, z) => { if (!fest) suche(); const f = fest.get(b * 4096 + a); if (f != null) return f; const d = Math.hypot(z.x - c, z.y - c), p = zufall(a, b, 5); if (d < 100) return z.i; return z.i < 0 ? p < .88 ? nach(z.x, z.y) : -1 : d > 420 && p < .34 ? nach(z.x, z.y) : z.i; };
   }
   // Vorkommen passend zum Land: ein Teil der Felsbrocken und Buesche wird durch etwas anderes ersetzt. Die Kachel bleibt belegt wie vorher.
-  const STATT = { 60: { stein: ['lehm', .5], busch: ['schilf', .5] }, 61: { stein: ['lehm', .6], busch: ['schilf', .7] }, 63: { stein: ['lehm', .25] }, 64: { stein: ['busch', .5] }, 65: { stein: ['erzstein', .14, 'kohle'] }, 66: { stein: ['erzstein', .3, 'schwefel'] }, 67: { stein: ['sand', .3] }, 69: { stein: ['erzstein', .2, 'kupfer'] } };
-  const statt = (g, n, x, y) => { const q = STATT[g] && STATT[g][n.k]; return q && !n.dead && hash(x, y, 83) < q[1] ? mkNode(q[0], q[2]) : n; };
+  const STATT = { 60: { stein: ['lehm', .5], busch: ['schilf', .5] }, 61: { stein: ['lehm', .6], busch: ['schilf', .7] }, 63: { stein: ['lehm', .25] }, 64: { stein: ['baum', .55], kalk: ['baum', .45], busch: ['baum', .3] }, 65: { stein: ['erzstein', .14, 'kohle'] }, 66: { stein: ['erzstein', .3, 'schwefel'] }, 67: { stein: ['sand', .3] }, 69: { stein: ['erzstein', .2, 'kupfer'] } };
+  const statt = (g, n, x, y) => { const q = STATT[g] && STATT[g][n.k]; return q && !n.dead && hash(x, y, 83) < q[1] ? Object.assign(mkNode(q[0], q[2]), q[0] === 'baum' ? { v: 13 } : 0) : n; };
   // Was man sieht: Bei Haeusern und an Eingaengen ist der Boden trocken
   function sicht(m, i, g) {
     if (g !== 61 && g !== 68 || !m.weit) return g; const x = i & 65535, y = i >>> 16, X = x * 16 + 8, Y = y * 16 + 8, tr = g === 61 ? 60 : 66;
