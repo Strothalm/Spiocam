@@ -230,8 +230,11 @@ const postMax = (d, z) => Math.max(0, Math.min(11, z) - DEST[d].e + 1) * LV;
 const postCost = (d, l) => matCost(lvEra(DEST[d].e, l), .6, d + l);
 const postProd = (d, l, i) => l ? .35 * rate(lvEra(DEST[d].e, l)) * RES[DEST[d].res[i]].r : 0;
 const satCost = n => matCost(7 + n / 10, .7, 'sat' + n);
-const buildName = (t, l) => { const n = BUILD[t].names; return n[Math.min(n.length - 1, t === 'zentrum' ? l - 1 : Math.floor((l - 1) / LV))]; };
-const buildStyle = (t, l) => Math.min(11, t === 'zentrum' ? l - 1 : BUILD[t].maxL ? globalThis.WORKSHOP_STYLE || 0 : Math.floor(lvEra(BUILD[t].u, l) + 1e-9));
+// ae = Zeitalter, in dem das Haus gebaut wurde: Es sieht nie aelter aus und heisst nie aelter als die Zeit seines Baus. Kosten und Wirkung haengen nur an der Stufe.
+const buildName = (t, l, ae = 0) => { const n = BUILD[t].names; return n[Math.min(n.length - 1, t === 'zentrum' ? l - 1 : Math.max(Math.floor((l - 1) / LV), ae - BUILD[t].u))]; };
+const buildStyle = (t, l, ae = 0) => Math.min(11, t === 'zentrum' ? l - 1 : BUILD[t].maxL ? globalThis.WORKSHOP_STYLE || 0 : Math.max(ae, Math.floor(lvEra(BUILD[t].u, l) + 1e-9)));
+// Baustelle: b.bz = Bauarbeit, die noch fehlt (Sekunden), b.bg = Bauarbeit gesamt. Erst ein fertiges, heiles Haus ist im Dienst.
+const rohbau = b => b.bz > 0, imDienst = b => !b.kap && !(b.bz > 0);
 const NAMES = 'Ada Aino Alma Arne Askan Bela Bero Birk Brida Cleo Dario Dela Edda Eik Elif Enno Fara Finja Freya Gero Gisa Hanno Hedda Ida Ilay Inka Jaro Jella Juna Kaja Kian Kora Lasse Leni Levi Lia Lono Mats Mera Milo Mina Nala Neo Nilo Nora Odo Oona Orla Pia Quentin Rana Remy Rika Runa Samu Selma Skadi Smilla Sota Suri Tarek Tilda Timo Tove Ulla Uma Vito Wanda Wim Yara Yuna Zoe'.split(' ');
 
 function fmt(n) {

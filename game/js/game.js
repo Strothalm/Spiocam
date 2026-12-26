@@ -33,7 +33,7 @@ function tidy(g) {
   if (L.b.length || L.towns.length || Object.keys(L.res).length) g.lost = L; return g;
 }
 function start(state) {
-  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Neben.init(); Freizeit.init(); Koenig.init(); Krieg.init(); Politik.init(); Angeln.init(); Tiere.init(); Schutz.init(); Not.init(); Versorg.init(); Militaer.init(); Anfang.init(); Tutor.init(); started = true; npcs = [];
+  G = tidy(verschiebe(state)); spuren.clear(); build = null; act = false; EARTH = earthExtras(genEarth(G.seed), G.seed); M = OM = EARTH; Gate.init(); Season.init(); Wander.init(); Dorf.init(); Neben.init(); Freizeit.init(); Koenig.init(); Krieg.init(); Politik.init(); Angeln.init(); Tiere.init(); Schutz.init(); Not.init(); Versorg.init(); Militaer.init(); Anfang.init(); Tutor.init(); Bauzeit.init(); started = true; npcs = [];
   P.x = G.px || EARTH.sx; P.y = G.py || EARTH.sy; P.hp = maxHp(); EARTH.weit.wach(P.x, P.y, true); regrow(); rebuild();
   Netz.betrete(EARTH); const away = Math.min(8 * 3600, (Date.now() - G.last) / 1000);
   if (away > 120 && G.cit.length) { G.quiet = 1; const before = { ...G.res }; for (let i = 0; i < 60; i++) economy(away / 60 * .5); G.quiet = 0; const gain = Object.keys(RES).filter(r => (G.res[r] || 0) - (before[r] || 0) >= 1).map(r => [r, G.res[r] - (before[r] || 0)]); if (gain.length) UI.away(away, gain); }
@@ -43,13 +43,13 @@ function start(state) {
 /* ---------- Wirtschaft ---------- */
 const have = r => G.res[r] || 0;
 function gain(r, n, quiet) { G.res[r] = have(r) + n; if (!G.seen[r]) { G.seen[r] = 1; if (!quiet && started && G.play > 1) Fund.material(r); } }
-function effSum(k) { let s = (window.Tempel && G.tp ? Tempel.eff(k) : 0) + (k === 'p' ? kleineSchritte() * STEPP : 0); for (const t of TECHS) if (G.tech[t.id] && t.eff && t.eff[k]) s += t.eff[k]; for (const b of G.b) { const e = BUILD[b.t].eff; if (e && e[k] && !b.kap) s += e[k] * b.l; } return s + (window.Gate ? Gate.eff(k) : 0); }
+function effSum(k) { let s = (window.Tempel && G.tp ? Tempel.eff(k) : 0) + (k === 'p' ? kleineSchritte() * STEPP : 0); for (const t of TECHS) if (G.tech[t.id] && t.eff && t.eff[k]) s += t.eff[k]; for (const b of G.b) { const e = BUILD[b.t].eff; if (e && e[k] && imDienst(b)) s += e[k] * b.l; } return s + (window.Gate ? Gate.eff(k) : 0); }
 const disc = c => { if (!mult.c) return c; const o = {}; for (const r in c) o[r] = r === 'wissen' ? c[r] : Math.max(1, Math.round(c[r] * (1 - mult.c))); return o; };
 const can = c => D.free || Object.keys(c).every(r => have(r) >= c[r]);
 function pay(c) { if (!can(c)) return false; if (!D.free) for (const r in c) G.res[r] -= c[r]; return true; }
 const maxHp = () => (100 + (mult ? mult.h : 0)) * (M && M.ship ? SHIPS[M.ship].hp : 1);
-function recalc() { let boost = effSum('p') + G.sats * .01 + (window.Wander ? Wander.boost() : 0) + Politik.eff('prod') + Freizeit.laune(); for (const b of G.b) if (BUILD[b.t].boost) boost += BUILD[b.t].boost * b.l; mult = { p: 1 + boost, g: 1 + effSum('g'), s: 1 + effSum('s'), h: effSum('h'), l: 1 + effSum('l'), w: 1 + effSum('w') + Politik.eff('wissen') + Versorg.summe('w'), c: Math.min(.5, effSum('c') + Politik.eff('bau')), a: 1 + effSum('a'), n: 1 + effSum('n') }; }
-const best = t => G.b.reduce((m, b) => b.t === t ? Math.max(m, b.l) : m, 0);
+function recalc() { let boost = effSum('p') + G.sats * .01 + (window.Wander ? Wander.boost() : 0) + Politik.eff('prod') + Freizeit.laune(); for (const b of G.b) if (BUILD[b.t].boost && !rohbau(b)) boost += BUILD[b.t].boost * b.l; mult = { p: 1 + boost, g: 1 + effSum('g'), s: 1 + effSum('s'), h: effSum('h'), l: 1 + effSum('l'), w: 1 + effSum('w') + Politik.eff('wissen') + Versorg.summe('w'), c: Math.min(.5, effSum('c') + Politik.eff('bau')), a: 1 + effSum('a'), n: 1 + effSum('n') }; }
+const best = t => G.b.reduce((m, b) => b.t === t && !rohbau(b) ? Math.max(m, b.l) : m, 0), neuName = t => buildName(t, 1, zeitMax()), baustelle = t => G.b.find(b => b.t === t && rohbau(b));
 const countB = (t, c = town().id) => G.b.reduce((n, b) => n + (b.t === t && (UNIQUE.has(t) || (b.c || 0) === c) ? 1 : 0), 0);
 /* Staedte: jede hat Mittelpunkt x, y auf einer Karte m. Stadt 0 ist die Hauptstadt. */
 const onMap = b => (b.m || 'erde') === OM.id;
@@ -62,7 +62,7 @@ const zeitMax = () => Math.max(0, G.age), bauStufe = t => Math.min(lineOf(t), ze
 // u = Zeitalter, ab dem ein Gebaeude zaehlt (Stufen, Namen, Aussehen), ab = Zeitalter, ab dem man es wirklich bauen darf. Raeuber, Koenige und Krieg gibt es erst ab UNRUHE.
 const abZeit = t => Math.max(BUILD[t].u, BUILD[t].ab || 0), zeitDa = t => bauStufe(t) >= BUILD[t].u && Math.max(0, G.age) >= abZeit(t), UNRUHE = 2, unruhig = () => G.age >= UNRUHE;
 const capB = (t, c = town().id) => { if (!zeitDa(t) || (t === 'bunker' && G.gt.ring < 2)) return 0; const n = BUILD[t].max(bauStufe(t)); return c && !UNIQUE.has(t) ? Math.ceil(n * .6) : n; };
-const capCit = () => G.b.reduce((n, b) => n + (b.t === 'haus' ? homeCap(b.l) : 0), 0) + Math.round(Politik.eff('wohn'));
+const capCit = () => G.b.reduce((n, b) => n + (b.t === 'haus' && !rohbau(b) ? homeCap(b.l) : 0), 0) + Math.round(Politik.eff('wohn'));
 /* Aussehen der Buerger: aus der Kennung gewuerfelt, dadurch steht nichts Zusaetzliches im Spielstand */
 const LOOKS = new Map(); function lookOf(c) { if (typeof c.h === 'string') return c.h; const k = (c.id * 7 + strHash(c.n || '')) % 160; let l = LOOKS.get(k); if (!l) { let s = k * 7919 + 13; LOOKS.set(k, l = Figures.randomLook(() => (s = s * 16807 % 2147483647) / 2147483647, true)); } if (c.kid) { const v = l.split('-'); v[3] = 0; return v.join('-'); } return l; }
 const skill = c => Math.min(10, Math.floor(Math.sqrt(c.xp / 6)));
@@ -70,7 +70,7 @@ const workersOf = b => G.cit.filter(c => c.j === b.id);
 const isProd = t => !!BUILD[t].pick;
 // Der erste Arbeiter traegt den Betrieb, jeder weitere legt etwas drauf. So wird ein Betrieb durch Ausbauen nie schlechter.
 const effOf = b => workersOf(b).sort((a, c) => c.xp - a.xp).reduce((s, c, i) => s + (.7 + .06 * skill(c)) * (i ? ZWEITE : 1), 0);
-const komfort = () => { let n = 0, s = 0; for (const b of G.b) if (b.t === 'haus') { n++; s += b.l; } return n ? s / n * .01 : 0; };
+const komfort = () => { let n = 0, s = 0; for (const b of G.b) if (b.t === 'haus' && !rohbau(b)) { n++; s += b.l; } return n ? s / n * .01 : 0; };
 /* Was eine Stufe bringt: [Text, jetzt, danach, gross]. "gross" sind die Spruenge, auf die man hinarbeitet. */
 function nutzen(b) {
   const t = b.t, l = b.l, B = BUILD[t], o = [], z = (n, a, c, g) => { if (a !== c) o.push([n, a, c, g]); }, pc = x => String(Math.round(x * 1000) / 10).replace('.', DEC()) + ' %', nk = n => n < 10 ? n.toFixed(1).replace('.', DEC()) : fmt(n);
@@ -79,9 +79,10 @@ function nutzen(b) {
   if (B.boost) z('Alle Betriebe', '+' + pc(B.boost * l), '+' + pc(B.boost * (l + 1)));
   if (t === 'markt') { const k = x => Math.round((.4 + .5 * (1 - Math.exp(-x / 14))) * 1000) / 10; z('Kurs beim Tauschen', String(k(l)).replace('.', DEC()) + ' %', String(k(l + 1)).replace('.', DEC()) + ' %'); }
   if (t === 'schule') z('Bürger lernen schneller', '+' + l * 10 + ' %', '+' + (l + 1) * 10 + ' %'); if (t === 'rampe') z('Platz für Satelliten', l * 2, l * 2 + 2);
+  if (t === 'bauhuette' && imDienst(b)) z('Neue Gebäude: Bauzeit', '−' + pc(Bauzeit.ersparnis()), '−' + pc(Bauzeit.ersparnis(1)));
   if (B.schutz) for (const [n, a, c] of Schutz.nutzen(b)) z(n, String(a), String(c));
   if (t === 'kaserne') { z('Platz für Soldaten', Krieg.platzVon(l), Krieg.platzVon(l + 1)); z('Stärke der Soldaten', '', '+9 %'); }
-  if (buildName(t, l) !== buildName(t, l + 1)) o.push(['Neuer Name und neues Aussehen', '', tr(buildName(t, l + 1)), 1]); else if (buildStyle(t, l) !== buildStyle(t, l + 1)) o.push(['Neues Aussehen', '', '', 1]);
+  if (buildName(t, l, b.ae) !== buildName(t, l + 1, b.ae)) o.push(['Neuer Name und neues Aussehen', '', tr(buildName(t, l + 1, b.ae)), 1]); else if (buildStyle(t, l, b.ae) !== buildStyle(t, l + 1, b.ae)) o.push(['Neues Aussehen', '', '', 1]);
   for (const d in DEST) if (DEST[d].via === t && DEST[d].pl === l + 1) o.push(['Neues Ziel', '', tr(DEST[d].n), 1]); return o;
 }
 // Der naechste grosse Sprung, damit man weiss, worauf man hinarbeitet
@@ -100,7 +101,7 @@ function wasFehlt(b) {
 }
 const reserve = r => amount(r, 1, G.age);   // so viel lassen Betriebe zum Bauen uebrig
 function economy(dt) {
-  const m = dt / 60, by = new Map(); for (const c of G.cit) if (c.j) by.set(c.j, (by.get(c.j) || 0) + 1);
+  Bauzeit.takt(dt); const m = dt / 60, by = new Map(); for (const c of G.cit) if (c.j) by.set(c.j, (by.get(c.j) || 0) + 1);
   for (const b of G.b) {
     if (!isProd(b.t) || !by.get(b.id) || b.off) { b.idle = 0; continue; }
     if (!b.p) { b.p = pickList(b)[0]; if (!b.p) continue; }
@@ -123,6 +124,7 @@ function addCitizen() {
   if (G.autoJob) autoAssign(); UI.toast(c.n + ' zieht nach ' + G.town, 'people');
 }
 function assign(b, d) {
+  if (rohbau(b)) return UI.toast('Hier wird noch gebaut.');
   if (d > 0) { if (workersOf(b).length >= slots(b.l)) return UI.toast('Alle Arbeitsplätze sind besetzt.'); const c = G.cit.filter(c => !c.j).sort((a, b) => b.xp - a.xp)[0]; if (!c) return UI.toast('Kein freier Bürger da. Baue mehr Wohnraum.', 'people'); c.j = b.id; }
   else { const c = workersOf(b).pop(); if (c) c.j = null; }
 }
@@ -190,7 +192,7 @@ function baueGear(g, t, q = 0) {
   const c = disc(gearCost(g, t)); if (gearOk(g) !== t || !pay(c)) return UI.toast('Dafür fehlt noch Material.'); G.gear[g] = t; const gut = q > .92; if (gut && !D.free) for (const r in c) gain(r, Math.round(c[r] * .15), true);
   snd(Opt.get('films') ? 'craft' : 'held'); refreshAge(); Fund.zeige({ bild: 'g:' + g + ':' + t, n: GEAR[g].names[t], d: gut ? 'Ein Meisterstück! Du hast so sauber gearbeitet, dass Material übrig ist.' : 'Selbst gebaut. Das hält.', lied: 'held' }); save();
 }
-function upgrade(b, n) { let k = 0; while (k < n && b.l < maxOf(b) && pay(disc(levelCost(b.t, b.l + 1)))) { b.l++; k++; } if (k) { snd('build'); burst((b.x + BUILD[b.t].s / 2) * 16, (b.y + BUILD[b.t].s) * 16, '#f6edd2', 14); refreshAge(); } }
+function upgrade(b, n) { let k = 0; if (rohbau(b)) return; while (k < n && b.l < maxOf(b) && pay(disc(levelCost(b.t, b.l + 1)))) { b.l++; k++; } if (k) { snd('build'); burst((b.x + BUILD[b.t].s / 2) * 16, (b.y + BUILD[b.t].s) * 16, '#f6edd2', 14); refreshAge(); } }
 
 /* ---------- Quests ---------- */
 function qProg(n) {
@@ -242,7 +244,7 @@ function solid(x, y) {
   if (nodeAt(x, y)) return true; if (M === OM) { const b = occ.get(i); if (b && sperrt(b, x, y)) return true; } return false;
 }
 /* Haeuser mit Innenraum: duenne Waende, vorn in der Mitte die Tuer. Drinnen kann man sich frei bewegen. */
-const hohl = b => b.t !== 'wache' && b.t !== 'kaserne' && b.t !== 'bunker' && !BUILD[b.t].frei && !BUILD[b.t].schutz && !BUILD[b.t].kunst && Houses.hohl(b.t, buildStyle(b.t, b.l));
+const hohl = b => !rohbau(b) && b.t !== 'wache' && b.t !== 'kaserne' && b.t !== 'bunker' && !BUILD[b.t].frei && !BUILD[b.t].schutz && !BUILD[b.t].kunst && Houses.hohl(b.t, buildStyle(b.t, b.l, b.ae));
 const raumAt = (tx, ty) => { const b = M === OM ? occ.get(ty * M.w + tx) : null; return b && hohl(b) ? b : null; };
 const tuerX = b => b.x * 16 + BUILD[b.t].s * 8, tuerY = b => (b.y + BUILD[b.t].s) * 16, istTuer = (b, tx, ty) => ty === b.y + BUILD[b.t].s - 1 && tx === b.x + (BUILD[b.t].s >> 1);
 function drin(x = P.x, y = P.y) { const b = raumAt(x >> 4, y >> 4); return b && y < tuerY(b) - 1 ? b : null; }
@@ -290,10 +292,10 @@ const spuren = new Map(), RUHE = 240;
 function merkeKarte(m) { if (!m || !m.wk) return; const q = spuren.get(m.wk) || { m: {} }; q.n = []; if (m.weit) { for (const [i, t] of m.weit.tote) if (t > now()) q.n.push([i, t]); } else for (let i = 0; i < m.o.length; i++) if (m.o[i] && m.o[i].dead > now()) q.n.push([i, m.o[i].dead]); spuren.set(m.wk, q); }
 function erinnere(m) { if (!m.wk) return; const q = spuren.get(m.wk) || { m: {} }; spuren.set(m.wk, q); const L = (q.n || []).filter(e => e[1] > now()); if (m.weit) m.weit.merke(L); else for (const [i, t] of L) if (m.o[i]) { m.o[i].dead = t; m.o[i].hp = 0; } m.mobs.forEach((x, i) => { x.mi = i; }); m.mobs = m.mobs.filter(x => !(q.m[x.mi] > now())); }
 function enter(m, x, y) { if (M !== m) { merkeKarte(M); erinnere(m); } const wasShip = M && M.ship; if (M && M !== m && M !== EARTH) M.chunks.clear(); P.fern = null; M = m; if (m.weit) m.weit.wach(x, y, true); if (m.home && (OM !== m || m.weit && Koenig.neu())) { npcs = []; rebuild(); } if (wasShip && !m.ship) P.hp = maxHp(); P.x = x; P.y = y; stop(); parts = []; texts = []; Netz.betrete(m); unstick(); cam.x = P.x; cam.y = P.y; Gate.arrive(m); View.fade(); UI.place(); }
-function stop() { P.fern = null; P.hunt = null; P.path = null; P.target = null; P.auto = null; P.use = null; P.haus = null; P.dann = null; }
+function stop() { P.fern = null; P.hunt = null; P.path = null; P.target = null; P.auto = null; P.use = null; P.haus = null; P.dann = null; P.bau = 0; }
 // Zu einem Gebaeude laufen, hineingehen und es dort bedienen
 function geheZu(b) {
-  UI.close(); if (!b || !G.b.includes(b)) return; if (!onMap(b) || !M.home) { if (b.m) return UI.toast(tr(buildName(b.t, b.l)) + tr(' steht in ') + townOf(b).n + tr('. Reise zuerst dorthin.'), 'home'); goHome(); }
+  UI.close(); if (!b || !G.b.includes(b)) return; if (!onMap(b) || !M.home) { if (b.m) return UI.toast(tr(buildName(b.t, b.l, b.ae)) + tr(' steht in ') + townOf(b).n + tr('. Reise zuerst dorthin.'), 'home'); goHome(); }
   stop(); if (bei(b)) return UI.open('geb', b); const s = BUILD[b.t].s, h = hohl(b), tx = b.x + (s >> 1), ty = b.y + s - 2;
   const p = h ? findPath((x, y) => x === tx && y === ty, 3e5, b) : findPath((x, y) => y >= b.y + s - 1 && [[0, -1], [1, 0], [-1, 0], [0, 0]].some(([a, c]) => amHaus(b, x + a, y + c)), 3e5);
   if (!p) return UI.toast('Von hier führt kein Weg dorthin.'); P.path = p; P.haus = b;
@@ -332,6 +334,7 @@ function strike() {
   if (P.swing > 0) return; const atk = 4 * Math.pow(1.5, G.gear.weapon) * mult.a * (M.ship ? SHIPS[M.ship].dmg : 1);
   let mb = null, bd = 27; for (const m of M.mobs) { const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < bd) { bd = d; mb = m; } }
   if (Gate.gun() && !(P.target && !P.hunt)) { const e = Gate.aim(mb); if (e) return Gate.fire(e, atk); }
+  if (!mb && !P.target && Bauzeit.schlag()) return;
   if (mb) { P.swing = .32; face(mb.x - P.x, mb.y - P.y); const d = Math.hypot(mb.x - P.x, mb.y - P.y) || 1; if (mb.ow) Netz.treffer(mb, atk, (mb.x - P.x) / d * 130, (mb.y - P.y) / d * 130); else { mb.hp -= atk * (D.god ? 50 : 1); mb.hurt = .15; mb.vx = (mb.x - P.x) / d * 130; mb.vy = (mb.y - P.y) / d * 130; mb.angry = 1; } float(mb.x, mb.y - 12, fmt(Math.max(1, atk)), null, '#ffd45c'); schlag(mb); if (mb.hp <= 0 && !mb.ow) killMob(mb); return; }
   let t = P.target && nodeAt(...P.target) && Math.hypot(P.target[0] * 16 + 8 - P.x, P.target[1] * 16 + 8 - P.y) < 27 ? P.target : null;
   if (!t) { let b = 1e9; const px = P.x >> 4, py = P.y >> 4, fd = [[0, 1], [0, -1], [1, 0], [-1, 0]][P.dir]; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const n = nodeAt(px + x, py + y); if (!n || n.k === 'block') continue; const c = Math.hypot((px + x) * 16 + 8 - P.x, (py + y) * 16 + 8 - P.y) - (x * fd[0] + y * fd[1]) * 9 + (toolOk(n) ? 0 : 20); if (c < b) { b = c; t = [px + x, py + y]; } } }
@@ -404,10 +407,10 @@ function sperrtAus(t, x, y, move, T) {
 function whyNot() { const { t, x, y, T } = build, s = BUILD[t].s, r = townR(T); for (const [a, b] of [[0, 0], [s - 1, 0], [0, s - 1], [s - 1, s - 1]]) if (Math.hypot(x + a - T.x, y + b - T.y) > r) return 'Zu weit weg vom Dorf. Bleib im gestrichelten Kreis.'; return tuerZu(t, x, y, build.move) ? 'Vor jeder Tür muss ein Feld frei bleiben. Sonst kommt niemand mehr hinein.' : 'Hier ist kein Platz.'; }
 function confirmBuild() {
   const { t, x, y, move, T } = build; if (!canPlace(t, x, y, move, T)) return UI.toast(whyNot()); if (sperrtAus(t, x, y, move, T)) return UI.toast('So wäre ein Haus eingesperrt. Lass einen Weg zum Dorfplatz frei.');
-  if (move) { move.x = x; move.y = y; } else { if (countB(t, T.id) >= capB(t, T.id) || !pay(disc(levelCost(t, 1)))) return; const b = { id: G.nid++, t, x, y, l: 1 }; if (t === 'garten') b.ga = [0, 0, 0, 0]; if (T.id) { b.c = T.id; b.m = T.m; } G.b.push(b); if (isProd(t)) { b.p = pickList(b)[0]; if (G.autoJob) autoAssign(); } if (t === 'bunker') Films.play('bunker'); }
+  if (move) { move.x = x; move.y = y; } else { const c = disc(levelCost(t, 1)); if (countB(t, T.id) >= capB(t, T.id) || !pay(c)) return; const b = { id: G.nid++, t, x, y, l: 1 }; if (t === 'garten') b.ga = [0, 0, 0, 0]; if (T.id) { b.c = T.id; b.m = T.m; } G.b.push(b); if (isProd(t)) b.p = pickList(b)[0]; Bauzeit.beginne(b, D.free ? {} : c); if (!rohbau(b)) Bauzeit.fertig(b); }
   build = null; rebuild(); refreshAge(); unstick(); burst((x + BUILD[t].s / 2) * 16, (y + BUILD[t].s) * 16, '#d9c39a', 24); snd('build'); UI.buildBar(); save();
 }
-function demolish(b) { if (b.t === 'zentrum') return; for (const c of G.cit) if (c.j === b.id) c.j = null; G.b.splice(G.b.indexOf(b), 1); const c = levelCost(b.t, b.l); for (const r in c) gain(r, Math.floor(c[r] / 2)); rebuild(); while (G.cit.length > Math.max(capCit(), 0)) { const i = G.cit.findIndex(c => !c.j); G.cit.splice(i < 0 ? 0 : i, 1); } }
+function demolish(b) { if (b.t === 'zentrum') return; if (rohbau(b)) return Bauzeit.abbruch(b); for (const c of G.cit) if (c.j === b.id) c.j = null; G.b.splice(G.b.indexOf(b), 1); const c = levelCost(b.t, b.l); for (const r in c) gain(r, Math.floor(c[r] / 2)); rebuild(); while (G.cit.length > Math.max(capCit(), 0)) { const i = G.cit.findIndex(c => !c.j); G.cit.splice(i < 0 ? 0 : i, 1); } }
 
 /* ---------- Raumfahrt ---------- */
 const D_ = d => G.dest[d] || (G.dest[d] = { parts: 0, visited: 0, post: 0 });
@@ -456,7 +459,7 @@ function tap(x, y) {
   for (const m of M.mobs) if (Math.hypot(m.x - x, m.y - 6 - y) < 16) { P.hunt = m; P.huntT = 0; return; }
   for (const f of M.f) if (!Gate.hidden(f) && Math.abs(f.x - x) < (f.r ? f.r * .8 : 16) && y < f.y + 8 && y > f.y - (f.r > 30 ? 60 : 28)) { if (nearFeature() === f) return useFeature(f); const gx = f.x >> 4, gy = (f.y >> 4), p = findPath((a, b) => Math.hypot(a * 16 + 8 - f.x, b * 16 + 8 - f.y - (f.t === 'cave' ? 6 : 0)) < (f.r || 22) - 4); if (p) { P.path = p; P.use = f; } return; }
   if (Not.tipp(x, y) || Agenten.tipp(x, y)) return; if (Wander.tapNpc(x, y)) return; if (Anfang.tipp(x, y) || Stuben.tipp(x, y)) return;
-  if (M === OM) { let b = occ.get(ty * M.w + tx) || (occ.get((ty + 1) * M.w + tx)); if (b && feuer(b) && (Math.abs(x - FX(b)) > 17 || y > FY(b) + 10 || y < FY(b) - 30)) b = null; if (b && b.kg) b = null; if (b) { const h = drin(); if (h !== b || !hohl(b)) return geheZu(b); if (ty > b.y) { const p = findPath((x, y) => x === tx && y === ty, 60, b); if (p && p.length) { P.path = p; return; } } return UI.open('geb', b); } }
+  if (M === OM) { let b = occ.get(ty * M.w + tx) || (occ.get((ty + 1) * M.w + tx)); if (b && feuer(b) && (Math.abs(x - FX(b)) > 17 || y > FY(b) + 10 || y < FY(b) - 30)) b = null; if (b && b.kg) b = null; if (b) { const h = drin(); if (rohbau(b)) return Bauzeit.geh(b); if (h !== b || !hohl(b)) return geheZu(b); if (ty > b.y) { const p = findPath((x, y) => x === tx && y === ty, 60, b); if (p && p.length) { P.path = p; return; } } return UI.open('geb', b); } }
   let n = nodeAt(tx, ty), nx = tx, ny = ty; if ((!n || n.k === 'block') && !NODES.fels[M.kind]) { const m = nodeAt(tx, ty + 1); if (m && m.k !== 'block' && !NODES[m.k].wall) { n = m; ny = ty + 1; } }
   if (n && n.k !== 'block') { if (!toolOk(n)) return UI.toast(NODES[n.k].n + ' braucht: ' + GEAR.tool.names[nodeTier(n)], 'pick'); if (goNode(nx, ny)) { if (G.tech.auto && n.k !== 'fels') P.auto = n.res; return; } }
   const p = findPath((a, b) => a === tx && b === ty); if (p) P.path = p;
@@ -475,13 +478,13 @@ function update(dt) {
   if (P.path && P.path.length) { const k = P.path[0], [X, Y] = wegpunkt(k), d = Math.hypot(X - P.x, Y - P.y); if (d < Math.max(1.5, sp * dt)) { P.x = X; P.y = Y; P.path.shift(); P.lag = P.eck = 0; P.nah = 1e9; } else { vx = (X - P.x) / d; vy = (Y - P.y) / d; if (P.ziel !== k || d < P.nah - 6) { P.ziel = k; P.nah = d; P.lag = 0; } P.lag += dt; if (P.lag > .7 && !P.eck) { P.eck = 1; P.path.unshift((P.y >> 4) * M.w + (P.x >> 4)); } if (P.lag > 1.5) { P.lag = 0; const a = P.auto; stop(); P.auto = a; if (a) goAuto(); } } }
   else if (P.path) { P.path = null; if (P.dann) { const d = P.dann; P.dann = null; d(); } else if (P.use) { const f = P.use; P.use = null; if (nearFeature() === f) useFeature(f); } else if (P.haus) { const b = P.haus; P.haus = null; if (bei(b)) { P.dir = 1; UI.open('geb', b); } } }
   const l = Math.hypot(vx, vy); if (l > 1) { vx /= l; vy /= l; }
-  if (l) { face(vx, vy); P.vx = vx; P.vy = vy; const n_ = Math.ceil(sp * dt / 3), st = sp * dt / n_; for (let i = 0; i < n_; i++) { const nx = P.x + vx * st, ny = P.y + vy * st; if (!hits(nx, P.y)) P.x = nx; else if (manual && Math.abs(vx) > .5 && !vy) slide('y', nx, st); if (!hits(P.x, ny)) P.y = ny; else if (manual && Math.abs(vy) > .5 && !vx) slide('x', ny, st); } P.fr += dt * 9; } else P.fr = 0;
+  if (P.bau && !l && !P.path) Bauzeit.weiter(); if (l) { face(vx, vy); P.vx = vx; P.vy = vy; const n_ = Math.ceil(sp * dt / 3), st = sp * dt / n_; for (let i = 0; i < n_; i++) { const nx = P.x + vx * st, ny = P.y + vy * st; if (!hits(nx, P.y)) P.x = nx; else if (manual && Math.abs(vx) > .5 && !vy) slide('y', nx, st); if (!hits(P.x, ny)) P.y = ny; else if (manual && Math.abs(vy) > .5 && !vx) slide('x', ny, st); } P.fr += dt * 9; } else P.fr = 0;
   { const h = drin(); if (h !== P.in) { if (h || P.in) snd('door'); P.in = h; } } P.moving = !!l; if (!l && P.target && !P.path) { if (nodeAt(...P.target)) strike(); else { P.target = null; if (P.auto) goAuto(); } }
   if (act) strike(); if (P.hurt < -4) P.hp = Math.min(maxHp(), P.hp + dt * maxHp() * .05 * (1 + .4 * Gate.room('kranken'))); Gate.update(dt); Neben.update(dt); Anfang.update(dt); Selbst.update(dt); Not.update(dt); Tempel.laufend(dt);
   if (M.weit) land(l ? vx : 0, l ? vy : 0);
   Netz.takt(dt); if (!Netz.wartet()) for (const m of [...M.mobs]) m.ow ? Netz.geist(m, dt) : mobAI(m, dt); Krieg.update(dt);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0); for (const t of texts) { t.y -= 16 * dt; t.t -= dt * 1.1; } texts = texts.filter(t => t.t > 0);
-  Wander.update(dt); if (M === OM) { walkers(dt); Wander.chat(dt); }
+  Wander.update(dt); Bauzeit.update(dt); if (M === OM) { walkers(dt); Wander.chat(dt); }
   if (build) { const s = BUILD[build.t].s; cam.x += ((build.x + s / 2) * 16 - cam.x) * Math.min(1, dt * 5); cam.y += ((build.y + s / 2) * 16 - cam.y) * Math.min(1, dt * 5); } else { cam.x += (P.x - cam.x) * Math.min(1, dt * 9); cam.y += (P.y - 6 - Gate.pan() - cam.y) * Math.min(1, dt * 9); }
 }
 // Verfolgt ein angetipptes Tier oder Wesen; mit "Routine" danach gleich das naechste derselben Art
@@ -526,7 +529,7 @@ function mobAI(m, dt) {
 let wT = 0, wPool = [], wTown = null;
 function walkers(dt) {
   const T = town(), W = OM.w, sx = T.x * 16 + 8, sy = (T.y + 2) * 16 + 8, sk = (T.y + 2) * W + T.x; if (!townsOn(M.id).length || Math.hypot(P.x / 16 - T.x, P.y / 16 - T.y) > 46) { npcs = []; return; }
-  if (wTown !== T || (wT -= dt) <= 0) { if (wTown !== T) npcs = []; wTown = T; wT = 1; const L = Gate.folkOf(T).filter(Familie.draussen), idle = L.filter(c => !c.j), busy = L.filter(c => c.j); wPool = idle.concat(busy).slice(0, Math.ceil(Math.min(View.crowd(), idle.length + Math.ceil(busy.length * .35)) * (View.night() > .6 ? .3 : 1))); }
+  if (wTown !== T || (wT -= dt) <= 0) { if (wTown !== T) npcs = []; wTown = T; wT = 1; const L = Gate.folkOf(T).filter(c => Familie.draussen(c) && !Bauzeit.baut(c)), idle = L.filter(c => !c.j), busy = L.filter(c => c.j); wPool = idle.concat(busy).slice(0, Math.ceil(Math.min(View.crowd(), idle.length + Math.ceil(busy.length * .35)) * (View.night() > .6 ? .3 : 1))); }
   const pool = wPool, want = pool.length; while (npcs.length < want) npcs.push({ x: sx, y: sy, k: sk, d: 0, w: Math.random() * 4, fr: 0 }); npcs.length = Math.min(npcs.length, want);
   npcs.forEach((n, i) => { n.c = pool[i]; if (n.w > 0) { n.w -= dt; n.mv = 0; return; } const X = n.in ? n.tx : (n.k % W) * 16 + 8, Y = (n.k / W | 0) * 16 + 9, d = Math.hypot(X - n.x, Y - n.y); if (d < 1) { if (n.in === 1) { n.in = 2; n.w = 4 + Math.random() * 8; return; } if (n.in) { n.in = 0; n.k = n.pk; n.pk = 0; return; } { const h = raumAt(n.k % W, (n.k / W | 0) - 1); if (h && n.pk && istTuer(h, n.k % W, (n.k / W | 0) - 1) && Math.random() < .35) { n.in = 1; n.pk = n.k; n.k -= W * 2; n.tx = tuerX(h); return; } } const o = [1, -1, W, -W].map(q => n.k + q).filter(k => pathTiles.has(k) && !solid(k % W, k / W | 0) && k !== n.pk), nk = o.length ? o[Math.random() * o.length | 0] : n.pk; if (!nk || !pathTiles.has(nk) || solid(nk % W, nk / W | 0)) { n.w = 1; n.pk = 0; if (!pathTiles.has(n.k)) { n.k = sk; n.x = sx; n.y = sy; } return; } n.pk = n.k; n.k = nk; if (Math.random() < .12) n.w = 1 + Math.random() * 4; } else { const vx = (X - n.x) / d, vy = (Y - n.y) / d; n.x += vx * 24 * dt; n.y += vy * 24 * dt; n.d = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 2 : 3) : vy > 0 ? 0 : 1; n.fr += dt * 6; n.mv = 1; } });
 }

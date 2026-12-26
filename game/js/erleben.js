@@ -25,9 +25,9 @@ const Erleben = (() => {
   /* ---------- Helfer ---------- */
   const s = id => (G.zs || {})[id] || 0, setz = (id, n) => { (G.zs = G.zs || {})[id] = n; save(); }, fertig = id => { Anfang.fertig(id); Neben.lohnen && Neben.lohnen(); };
   function platz(id, r0, r1, w) { const o = G.zo = G.zo || {}; if (!o[id]) { const p = Neben.ort(r0, r1, w, w == null ? undefined : .6) || Neben.ort(8, r1 + 10); const T = G.towns[0]; o[id] = p ? [p.x, p.y] : [T.x * 16 + 8, T.y * 16 + 84]; } return { x: o[id][0], y: o[id][1] }; }
-  const haus = t => { const b = G.b.filter(b => b.t === t && !b.m).sort((a, b) => b.l - a.l)[0]; return b ? { x: (b.x + BUILD[t].s / 2) * 16, y: (b.y + BUILD[t].s) * 16 + 7, b } : null; }, mitte = () => { const T = G.towns[0]; return { x: T.x * 16 + 8, y: T.y * 16 + 76 }; };
+  const haus = t => { const b = G.b.filter(b => b.t === t && !b.m && !rohbau(b)).sort((a, b) => b.l - a.l)[0]; return b ? { x: (b.x + BUILD[t].s / 2) * 16, y: (b.y + BUILD[t].s) * 16 + 7, b } : null; }, mitte = () => { const T = G.towns[0]; return { x: T.x * 16 + 8, y: T.y * 16 + 76 }; };
   const spiel = (id, titel, k, nach) => { Spiel.los({ titel, phasen: k.map(k => ({ k })), fertig: g => { fertig(id); if (nach) nach(g); } }); return true; }, rede = (w, x, t, o = {}) => UI.say({ w, x, t, ...o });
-  const anHaus = (id, t, taste, titel, k, satz, nach) => ({ ort: () => haus(t), taste, los: () => spiel(id, titel, k, nach), weg: hin => haus(t) ? [{ t: satz, b: hin }] : [{ t: `${tr('Baue:')} ${tr(buildName(t, 1))}`, b: UI.kit.btn('open', 'bauen', 'Bauen', { c: 'go' }) }] });
+  const anHaus = (id, t, taste, titel, k, satz, nach) => ({ ort: () => haus(t), taste, los: () => spiel(id, titel, k, nach), weg: hin => haus(t) ? [{ t: satz, b: hin }] : [{ t: `${tr('Baue:')} ${tr(neuName(t))}`, b: UI.kit.btn('open', 'bauen', 'Bauen', { c: 'go' }) }] });
 
   // Ist das Gebaeude noch nicht dran, zeigt der Schritt davor, was dem naechsten Zeitalter fehlt
   const erstZeit = t => zeitDa(t) || Math.max(0, G.age) >= abZeit(t) ? [] : [{ t: `${tr('Bring das nächste Zeitalter voran:')} ${tr(ERAS[G.age + 1].n)}`, h: `${tr('Das fehlt noch:')} ${[...nachzuegler().map(k => LINES[k].n), ...fehlErf().map(t => t.n)].map(tr).join(', ')}`, b: UI.kit.btn('open', 'fort', 'Technik öffnen', { c: 'go' }) }];

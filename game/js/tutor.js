@@ -5,11 +5,13 @@
    G.tu = { d: { id: 1 } } merkt sich, was schon gezeigt wurde. */
 const Tutor = (() => {
   const { $, root, esc, ic, btn, VIEWS, A, fill } = UI.kit; let cur = null, gap = 4, back = null, scrolled = null;
-  const nav = v => `[data-nav=${v}]`, bau = t => `#sheet [data-a=build][data-v=${t}]`, near = (x, y, r) => Math.hypot(P.x - x, P.y - y) < r, all = () => G.cit.length, frei = () => G.cit.filter(c => !c.j).length, work = () => G.cit.filter(c => c.j > 0).length, jobs = () => G.b.filter(b => isProd(b.t));
+  const nav = v => `[data-nav=${v}]`, bau = t => `#sheet [data-a=build][data-v=${t}]`, near = (x, y, r) => Math.hypot(P.x - x, P.y - y) < r, all = () => G.cit.length, frei = () => G.cit.filter(c => !c.j).length, work = () => G.cit.filter(c => c.j > 0).length, jobs = () => G.b.filter(b => isProd(b.t) && !rohbau(b));
   const node = k => { let b = null, bd = 1e9; const px = P.x >> 4, py = P.y >> 4; for (let y = -26; y <= 26; y++) for (let x = -26; x <= 26; x++) { const n = nodeAt(px + x, py + y), d = Math.hypot(x, y); if (n && n.k === k && d < bd) { bd = d; b = { x: (px + x) * 16 + 8, y: (py + y) * 16 + 8 }; } } return b; };
   const house = t => () => { const b = OM === M && G.b.find(b => b.t === t && onMap(b)); return b ? { x: (b.x + BUILD[t].s / 2) * 16, y: (b.y + 1) * 16 } : null; }, feat = (t, f = () => true) => () => { let b = null, bd = 1e9; for (const q of M.f) if (q.t === t && f(q)) { const d = Math.hypot(q.x - P.x, q.y - P.y); if (d < bd) { bd = d; b = q; } } return b; };
   const PLATZ = () => build && (canPlace(build.t, build.x, build.y, build.move, build.T) ? '#bb [data-a=place]' : '#bb [data-a=spot]');
   const neu = () => null;   // neue Gebaeude erklaert jetzt jedes fuer sich, siehe NUTZE
+  // Waehrend gebaut wird, erklaert derselbe Schritt das Mithelfen. bw = auf welches Haus er wartet, '*' = auf jedes
+  const MITBAU = 'Jetzt wird gebaut. Tippe die Baustelle an oder stell dich daneben und halte die große Taste. Wenn du mithilfst, geht es viel schneller.', bauAn = s => s && s.bw && (s.bw === '*' ? G.b.find(rohbau) : baustelle(s.bw)), da = t => G.b.some(b => b.t === t);
   // Wie man ein Gebaeude benutzt: erscheint, sobald das erste davon steht
   const inHaus = t => UI.view() === 'geb' && UI.kit.arg() && UI.kit.arg().t === t, imB = s => `#sheet .panel ${s}`;
   const betrieb = t => [{ t: 'Es steht! Jetzt braucht es jemanden, der dort arbeitet. Tippe das Gebäude an.', at: house(t), ok: () => inHaus(t) || G.b.some(b => b.t === t && workersOf(b).length) }, { t: 'Drück auf „Bürger zuteilen“. Hat niemand frei, zieh vorher woanders jemanden ab oder baue mehr Wohnraum.', sel: [imB('[data-a=work][data-v="+"]')], at: house(t), ok: () => G.b.some(b => b.t === t && workersOf(b).length), w: 1 }];
@@ -90,7 +92,8 @@ const Tutor = (() => {
     { id: 'bauen', c: 0, a: 0, n: 'Bauen und ausbauen', when: () => G.q >= 2 && G.b.length < 2, h: ['Öffne „Bauen“, such dir ein Gebäude aus und tippe auf den Platz, an dem es stehen soll. Der gestrichelte Kreis zeigt, wie weit deine Siedlung reicht.', 'Rote Zahlen heißen: Davon fehlt dir noch etwas. Tippe auf das Material, dann steht da, wo du es findest.', 'Tippe ein fertiges Gebäude an oder lauf durch die Tür. Erst drinnen kannst du es ausbauen, verschieben oder ihm ein anderes Aussehen geben. Höhere Stufen bringen mehr.', 'Felder, Türme und andere Anlagen ohne Tür bedienst du, wenn du direkt davorstehst.', 'Geh nah an ein Haus heran, dann öffnet sich das Dach, und du siehst hinein.'], s: [
       { t: 'Zeit für das erste Gebäude. Öffne „Bauen“.', sel: ['#sheet .panel', nav('bauen')], ok: () => UI.view() === 'bauen' },
       { t: 'Hier steht, was es kostet. Rot heißt: Das fehlt noch. Sammle erst genug und tippe dann auf „Bauen“.', sel: [bau('werkstatt'), nav('bauen')], ok: () => !!build || G.b.length > 1 },
-      { t: 'Tippe auf einen freien Platz und dann auf „Hier bauen“. Grün heißt: Hier passt es.', sel: [PLATZ, nav('bauen')], ok: () => G.b.length > 1 }] },
+      { t: 'Tippe auf einen freien Platz und dann auf „Hier bauen“. Grün heißt: Hier passt es.', sel: [PLATZ, nav('bauen')], ok: () => G.b.length > 1 },
+      { bw: '*', t: MITBAU, ok: () => !G.b.some(rohbau) }] },
     { id: 'werkzeug', c: 0, a: 0, n: 'Werkzeug, Waffen, Rüstung', when: () => best('werkstatt') && !G.gear.tool, h: ['In der Werkstatt stellst du Werkzeug, Waffen und Rüstung her.', 'Besseres Werkzeug baut schneller ab und schafft härteres Gestein. Waffen und Rüstung brauchst du in Höhlen und gegen Räuber.', 'Die nächste Stufe gibt es, wenn der Zweig Handwerk weit genug entwickelt ist.'], s: [
       { t: 'Die Werkstatt steht. Tippe sie an, dann gehst du hinein. Du kannst auch selbst durch die Tür laufen.', at: house('werkstatt'), sel: ['#sheet [data-a=gear][data-v=tool]'], ok: () => UI.view() === 'geb' && UI.kit.arg() && UI.kit.arg().t === 'werkstatt' || G.gear.tool },
       { t: 'Stell dir einen Faustkeil her. Damit baust du mehr ab.', sel: ['#sheet [data-a=gear][data-v=tool]'], at: house('werkstatt'), ok: () => G.gear.tool > 0 }] },
@@ -98,10 +101,10 @@ const Tutor = (() => {
       { t: 'Tippe auf deine Vorräte.', sel: ['#res'], ok: () => UI.view() === 'res' },
       { t: 'Bei jedem Material steht, wo es herkommt. Hier kannst du immer nachsehen, wenn dir etwas fehlt.', sel: ['#sheet .panel h2'] }] },
     { id: 'wohnen', c: 1, a: 0, n: 'Häuser und Bürger', when: () => G.gear.tool > 0 && !best('haus') && G.q >= 4, h: ['Jedes Wohnhaus bietet Platz für Bürger. Ist Platz da und genug Nahrung, ziehen von selbst Leute zu.', 'Mehr Platz schaffst du mit neuen Häusern oder indem du sie ausbaust.', 'Die letzten Plätze füllen sich langsamer. So bleibt Raum für Menschen, die du draußen triffst und einlädst.', 'Unter „Bürger“ kannst du einstellen, dass nur noch Leute kommen, die du selbst einlädst.'], s: [
-      { t: 'Baue ein Zelt. Dann hat jemand einen Grund zu bleiben.', sel: [PLATZ, bau('haus'), nav('bauen')], ok: () => best('haus') > 0 },
+      { t: 'Baue ein Zelt. Dann hat jemand einen Grund zu bleiben.', sel: [PLATZ, bau('haus'), nav('bauen')], bw: 'haus', ok: () => best('haus') > 0 },
       { t: 'Jetzt dauert es nur ein paar Sekunden, bis der erste Bürger einzieht. Sammle solange weiter.', ok: () => all() > 0 }] },
     { id: 'arbeit', c: 1, a: 0, n: 'Arbeit verteilen', when: () => all() > 0 && work() < 1 && G.q >= 5, h: ['Bevor jemand arbeiten kann, brauchst du einen Betrieb. Baue zuerst einen Holzsammler oder einen Steinsammler.', 'Betriebe wie Holzsammler, Steinbruch oder Jagdlager arbeiten nur, wenn Bürger dort eingeteilt sind. Ein Ausrufezeichen über dem Dach heißt: Hier fehlt jemand.', 'Unter „Bürger“ verteilst du alle auf einmal oder stellst ein, dass neue Bürger automatisch Arbeit bekommen.', 'Wer lange im selben Beruf bleibt, wird besser und schafft mehr.', 'Betriebe laufen auch weiter, wenn du unterwegs bist oder das Spiel geschlossen ist.'], s: [
-      { t: 'Du hast einen Bürger, aber noch keine Arbeit für ihn. Jobs gibt es nur in Betrieben. Baue zuerst einen Holzsammler.', sel: [PLATZ, bau('holz'), nav('bauen')], ok: () => jobs().length > 0 },
+      { t: 'Du hast einen Bürger, aber noch keine Arbeit für ihn. Jobs gibt es nur in Betrieben. Baue zuerst einen Holzsammler.', sel: [PLATZ, bau('holz'), nav('bauen')], bw: 'holz', ok: () => jobs().length > 0 },
       { t: 'Der Betrieb steht. Jetzt kannst du jemandem dort Arbeit geben. Öffne „Bürger“.', sel: ['#sheet .panel', nav('leute')], ok: () => UI.view() === 'leute' || work() > 0 },
       { t: 'Tippe auf „Alle verteilen“. Mit + und − kannst du auch einzeln zuteilen.', sel: ['[data-a=autoassign]', nav('leute')], ok: () => work() > 0 },
       { t: 'Ab jetzt kommt Holz von selbst herein. So funktionieren alle Betriebe im Spiel.' }] },
@@ -182,12 +185,12 @@ const Tutor = (() => {
     { id: 'z11', c: 5, a: 11, n: 'Galaktisches Zeitalter', h: ['Das letzte Zeitalter. Das Galaktische Netz verbindet Milliarden Sterne.', 'Sind alle Zweige am Ende, wartet das letzte Ziel der Geschichte: den Funken schicken.', 'Danach kannst du ohne Ende weiterbauen.'], s: [{ t: 'Die ganze Galaxis leuchtet für euch. Das letzte Zeitalter hat begonnen.' }, neu('galaxis'), { t: 'Entwickle alle Zweige bis zum Ende. Dann öffnet sich unter „Story“ das letzte Ziel.', sel: [nav('story')] }] },
   ];
   for (const x of L) if (x.s) x.s = x.s.filter(Boolean);
-  function ausbaubar() { return G.b.find(b => b.t !== 'zentrum' && !BUILD[b.t].maxL && b.l < maxOf(b) && onMap(b) && can(disc(levelCost(b.t, b.l + 1)))); }
+  function ausbaubar() { return G.b.find(b => b.t !== 'zentrum' && !BUILD[b.t].maxL && !rohbau(b) && b.l < maxOf(b) && onMap(b) && can(disc(levelCost(b.t, b.l + 1)))); }
   // Zu jedem Gebaeude zwei kurze Lektionen: sobald man es bauen kann, und sobald das erste steht
   const BEKANNT = new Set(['zentrum', 'haus', 'werkstatt', 'holz']);
   for (const t of Object.keys(BUILD).filter(t => !BEKANNT.has(t)).sort((a, b) => abZeit(a) - abZeit(b))) {
     const hier = () => G.age >= 0 && zeitDa(t) && (t !== 'bunker' || G.gt.ring > 1);
-    L.push({ id: 'n-' + t, still: 1, n: 'Neues Gebäude', a: 0, pause: 25, when: () => G.q >= 6 && hier() && !best(t) && (abZeit(t) > 0 || G.play > 240), s: [{ t: () => `${tr('Du kannst jetzt etwas Neues bauen:')} ${tr(buildName(t, 1))}. ${tr(BUILD[t].d)}${Begriffe.ANDERS[t] ? ' ' + tr(Begriffe.ANDERS[t]) : ''}`, sel: [PLATZ, bau(t), `#sheet [data-k=b-${t}]`, nav('bauen')], ok: () => best(t) > 0, w: 1 }] });
+    L.push({ id: 'n-' + t, still: 1, n: 'Neues Gebäude', a: 0, pause: 25, when: () => G.q >= 6 && hier() && !da(t) && (abZeit(t) > 0 || G.play > 240), s: [{ t: () => `${tr('Du kannst jetzt etwas Neues bauen:')} ${tr(neuName(t))}. ${tr(BUILD[t].d)}${Begriffe.ANDERS[t] ? ' ' + tr(Begriffe.ANDERS[t]) : ''}`, sel: [PLATZ, bau(t), `#sheet [data-k=b-${t}]`, nav('bauen')], ok: () => da(t), w: 1 }] });
     if (NUTZE[t]) L.push({ id: 'u-' + t, still: 1, get n() { return buildName(t, 1); }, a: 0, vor: 1, when: () => best(t) > 0, get s() { return this._s || (this._s = NUTZE[t]()); } });
   }
   const T = Object.fromEntries(L.map(x => [x.id, x])); for (const x of L) if (/^z[1-9]/.test(x.id)) x.when = () => G.age === x.a;
@@ -195,7 +198,7 @@ const Tutor = (() => {
   function init() { cur = null; gap = 4; if (!G.tu) { G.tu = { d: {} }; if ((G.play || 0) > 900 || G.age > 0) { for (const i of BASIS) if (T[i].a < G.age || G.age > 0) G.tu.d[i] = 1; for (let i = 0; i <= G.age; i++) G.tu.d['z' + i] = 1; } } if (!G.tu.st) { G.tu.st = 1; if ((G.play || 0) > 1800) for (const t of Viertel.ALLE) if (t !== 'sagen' && lineOf(t) >= BUILD[t].u) G.tu.d['n-' + t] = 1; } if (!G.tu.g) { G.tu.g = 1; for (const t in BUILD) { if (best(t)) G.tu.d['n-' + t] = G.tu.d['u-' + t] = 1; else if (lineOf(t) >= BUILD[t].u && (G.play || 0) > 1800 && !BUILD[t].frei && !BUILD[t].schutz && !BUILD[t].stube && t !== 'kaserne') G.tu.d['n-' + t] = 1; } if (G.b.some(b => b.t !== 'zentrum' && b.l > 1)) G.tu.d.ausbau = 1; if (Object.keys(G.tech).length) G.tu.d.erfinden = 1; if (G.tech.auto) G.tu.d.autok = 1; } show(); }
 
   /* ---------- Lektion ---------- */
-  const step = () => cur && cur.x.s[cur.i], text = s => typeof s.t === 'function' ? s.t() : s.t;
+  const step = () => cur && cur.x.s[cur.i], text = s => bauAn(s) ? MITBAU : typeof s.t === 'function' ? s.t() : s.t;
   function start(id, hand) { const x = T[id]; if (!x || !x.s) return; cur = { x, i: 0, hand }; enter_(); }
   function enter_() { const s = step(); scrolled = null; if (!s) return end(); cur.b = s.b ? s.b() : 0; cur.t = 0; if (s.ok && s.w && s.ok(cur.b)) { cur.i++; return enter_(); } show(); }
   function next(done) { if (!cur) return; if (done) snd('good'); cur.i++; enter_(); }
@@ -210,9 +213,9 @@ const Tutor = (() => {
   }
   function seen(e) { if (!e || !e.getClientRects().length) return false; const sh = $('#sheet'); return sh.hidden || !$('#hud').contains(e); }
   function ring() {
-    const r = $('#ring'), s = step(); if (!r) return; if (!s || !s.sel || quiet()) { r.hidden = true; return; } let e = null; for (let q of s.sel) { if (typeof q === 'function') q = q(); if (!q) continue; e = [...root.querySelectorAll(q)].find(seen); if (e) break; }
+    const r = $('#ring'), s = step(); if (!r) return; const S_ = bauAn(s) ? ['#big'] : s && s.sel; if (!s || !S_ || quiet()) { r.hidden = true; return; } let e = null; for (let q of S_) { if (typeof q === 'function') q = q(); if (!q) continue; e = [...root.querySelectorAll(q)].find(seen); if (e) break; }
     if (!e && !s.nurda && !$('#sheet').hidden) e = $('#sheet [data-a=close]'); if (!e || e.classList.contains('panel')) { r.hidden = true; return; }
-    const k = s.sel.join() + (e.dataset.a || e.id) + (e.dataset.v || ''); if ($('#sheet').contains(e) && scrolled !== k) { scrolled = k; e.scrollIntoView({ block: 'center' }); }
+    const k = S_.join() + (e.dataset.a || e.id) + (e.dataset.v || ''); if ($('#sheet').contains(e) && scrolled !== k) { scrolled = k; e.scrollIntoView({ block: 'center' }); }
     const z = +getComputedStyle(root).zoom || 1, q = e.getBoundingClientRect(); r.hidden = false; r.style.cssText = `left:${q.left / z - 7}px;top:${q.top / z - 7}px;width:${q.width / z + 14}px;height:${q.height / z + 14}px`;
   }
   setInterval(() => { if (cur || !$('#ring').hidden) ring(); }, 90);
@@ -221,7 +224,7 @@ const Tutor = (() => {
     if (cur) { const s = step(); cur.t += dt; if (!quiet() && s.ok && cur.t > .6 && s.ok(cur.b)) next(true); show(); return; }
     if (!Opt.get('tut') || scene || UI.modal() || build || Anfang.offen() || (gap -= dt) > 0) return; gap = 1.5; for (const v of [1, 0]) for (const x of L) if (x.when && !!x.vor === !!v && !G.tu.d[x.id] && G.age >= x.a && !(x.pause && (G.play || 0) - zuletzt < x.pause) && x.when()) { start(x.id); return; }
   }
-  const target = () => { const s = step(); if (!s || quiet() || !s.at) return null; try { return s.at(); } catch (e) { return null; } };
+  const target = () => { const s = step(); if (!s || quiet()) return null; const q = bauAn(s); if (q) return onMap(q) ? { x: (q.x + BUILD[q.t].s / 2) * 16, y: (q.y + 1) * 16 } : null; if (!s.at) return null; try { return s.at(); } catch (e) { return null; } };
 
   /* ---------- Was lohnt sich gerade? ---------- */
   function how(n) {
@@ -240,7 +243,7 @@ const Tutor = (() => {
     for (const l of lines) if (G.line[l] < 11 && !zuFrueh(schrittZeit(l)) && lineReq(l).every(r => r[1]) && can(disc(schrittPreis(l)))) { add(LINES[l].i, `${tr(LINES[l].n)}: ${tr('nächster Schritt möglich')}`, 'Du hast alles, was du dafür brauchst.', btn('open', 'fort', 'Technik öffnen', { c: 'go' })); break; }
     if (best('werkstatt')) for (const g of ['tool', 'weapon', 'armor']) { const t = G.gear[g] + 1; if (t <= gearMax() && t <= 12 && can(disc(gearCost(g, t)))) { add('pick', `Neue Ausrüstung: ${tr(GEAR[g].names[t])}`, 'Du kannst sie in der Werkstatt herstellen.', btn('showb', G.b.find(b => b.t === 'werkstatt').id, 'Zur Werkstatt', { c: 'go' })); break; } }
     if (all() > 1 && pr < 100) add(Season.INFO[n].i, `${tr(Season.INFO[n].n)}: ${pr} % ${tr('vorbereitet')}`, 'Leg Material zurück, bevor die Jahreszeit wechselt.', btn('open', 'jahr', 'Vorbereiten'));
-    const st = G.b.find(b => b.idle && workersOf(b).length); if (st) add('build', `${tr(buildName(st.t, st.l))}: ${tr('Rohstoffe fehlen')}`, 'Der Betrieb steht still, bis genug Vorrat da ist.', btn('showb', st.id, 'Hingehen'));
+    const st = G.b.find(b => b.idle && workersOf(b).length); if (st) add('build', `${tr(buildName(st.t, st.l, st.ae))}: ${tr('Rohstoffe fehlen')}`, 'Der Betrieb steht still, bis genug Vorrat da ist.', btn('showb', st.id, 'Hingehen'));
     if (G.req.some(q => have(q.r) >= q.n)) add('scroll', 'Du kannst eine Bitte erfüllen', 'Das stärkt den Zusammenhalt und bringt Wissen.', btn('open', 'story', 'Ansehen'));
     if (o.length < 3) { const l = lines.filter(l => G.line[l] >= 0 && G.line[l] <= Math.min(10, Math.max(0, G.age))).sort((a, b) => lineVal(a) - lineVal(b))[0], q = l && lineReq(l).find(r => !r[1]); if (l) add(LINES[l].i, `${tr(LINES[l].n)} ${tr('hängt am weitesten zurück')}`, q ? `${tr('Dafür fehlt:')} ${tr(q[0])}` : 'Dafür fehlt nur noch Material oder Wissen.', btn('open', 'fort', 'Technik öffnen')); }
     return o.slice(0, 5);
