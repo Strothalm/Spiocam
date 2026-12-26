@@ -75,7 +75,7 @@ function weite(k, seed, id, boden) {
   const wasser = erde ? g => g < 2 : g => SOLID.has(g);
 
   const strich = erde ? landstriche(seed) : null;
-  if (erde) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const j = y * S + x, i = k.g[j] > 1 && k.g[j] < 7 ? strich.art(x + A, y + A) : -1; if (i < 0) continue; const v = strich.boden(x + A, y + A, k.g[j], i), n = k.o[j]; if (v !== k.g[j]) { k.g[j] = v; if (n && n.k === 'baum') n.v = STRICHE[i][1]; } }
+  if (erde) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const j = y * S + x, i = k.g[j] > 1 && k.g[j] < 7 ? strich.art(x + A, y + A) : -1; if (i < 0) continue; const v = strich.boden(x + A, y + A, k.g[j], i), n = k.o[j]; if (v !== k.g[j]) { k.g[j] = v; if (n && n.k === 'baum') n.v = STRICHE[i][1]; else if (n) k.o[j] = Biome.statt(v, n, x + A, y + A); } }
   function seite(px, py) {
     const key = py * 1024 + px; if (key === lk) return lp; let p = seiten.get(key); if (!p) { p = mache(px, py); seiten.set(key, p); if (seiten.size > 420) raeume(); } p.u = ++uhr; lk = key; lp = p; return p;
   }
@@ -90,7 +90,7 @@ function weite(k, seed, id, boden) {
       if (t) o[j] = knoten(t, res, q);
     }
     for (let ry = (y0 - 1) >> 8; ry <= (y0 + 64) >> 8; ry++) for (let rx = (x0 - 1) >> 8; rx <= (x0 + 64) >> 8; rx++) { const R = gebiet(rx, ry), L = R && R.kacheln.get(py * 1024 + px); if (L) for (const [j, v] of L) { if (v.g != null) g[j] = v.g; if (v.o === null) o[j] = null; else if (v.o) o[j] = v.o === 'block' ? { k: 'block', dead: 0 } : knoten(v.o[0], v.o[1], g[j], v.o[2]); } }
-    if (erde) for (let j = 0; j < 4096; j++) { const q = g[j]; if (q < 2 || q > 6) continue; const x = x0 + (j & 63), y = y0 + (j >> 6); if (drin(x, y)) continue; const i = strich.art(x, y); if (i < 0) continue; const v = strich.boden(x, y, q, i); if (v === q) continue; g[j] = v; if (o[j] && o[j].k === 'baum') o[j].v = STRICHE[i][1]; }
+    if (erde) for (let j = 0; j < 4096; j++) { const q = g[j]; if (q < 2 || q > 6) continue; const x = x0 + (j & 63), y = y0 + (j >> 6); if (drin(x, y)) continue; const i = strich.art(x, y); if (i < 0) continue; const v = strich.boden(x, y, q, i); if (v === q) continue; g[j] = v; if (o[j]) { if (o[j].k === 'baum') o[j].v = STRICHE[i][1]; else o[j] = Biome.statt(v, o[j], x, y); } }
     const t = typeof G !== 'undefined' && G ? G.time : 0; for (let j = 0; j < 4096; j++) if (o[j]) { const d = tote.get((y0 + (j >> 6)) * WEIT + x0 + (j & 63)); if (d > t) { o[j].dead = d; o[j].hp = 0; } } return { g, o, u: 0 };
   }
   function knoten(t, res, g, lvl) { const n = mkNode(t, res); if (t === 'baum') n.v = erde ? (g === 6 ? 1 : g === 2 || g === 20 ? 2 : 0) : g === 6 ? 1 : Biome.baumVon(g) || BIOM[Wl.b].v; if (lvl) n.lvl = lvl; return n; }
