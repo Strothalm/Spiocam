@@ -27,7 +27,7 @@ const Verlies = (() => {
   const { RAMP: Q, lev, hash, noise, Buf, C } = Art, INK = C('1c1016'), W = 48, H = 56, LEER = Object.freeze({ a: Object.freeze({}) }), ART = {}, PLAN = {}, AUFG = {}, WAND = {}, bilder = new Map();
   const art = (k, o) => { ART[k] = { k, ab: 0, lv: 1, viech: [], zahl: 6, plan: 'hoehle', wand: 'erde', bo: 7, amb: [96, 78, 70], deko: [], fuss: [2, 3], hort: 'vtruhe', ...o, t: { rein: '', ...o.t } }; };
   const sah = id => G.vl && G.vl[id] || LEER, st = id => { const L = G.vl || (G.vl = {}), s = L[id] || (L[id] = { a: {} }); return s.a ? s : Object.assign(s, { a: {} }); };
-  const alter = () => Math.max(0, G.age), offen = f => { const A = ART[f.k]; return !!A && (alter() >= A.ab || !!sah(f.id).o); };
+  const alter = () => Math.max(0, G.age), offen = f => { const A = ART[f.k]; return !!A && (alter() >= A.ab && !(alter() > A.bis) || !!sah(f.id).o); };
 
   /* ---------- Wo sie stehen ---------- */
   const passt = (A, id, w) => { if (!A.wo) return id === 'erde'; if (id === 'erde') return false; return typeof A.wo === 'function' ? !!A.wo(id, w) : A.wo.includes(id) || !!w && A.wo.includes(w.b); };

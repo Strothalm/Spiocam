@@ -27,8 +27,8 @@ raw('zinn', 'Zinn', .5, 2, 'ore', '#9fb4b8', '#e3f0f2', '#64787c');
 raw('salz', 'Salz', .5, 3, 'heap', '#eceae4', '#ffffff', '#b7a9a9');
 raw('kohle', 'Kohle', .6, 3, 'rock', '#33363b', '#676c75', '#17191c');
 raw('eisen', 'Eisenerz', .6, 3, 'ore', '#b98a78', '#eecdbf', '#75503f');
-raw('silber', 'Silber', .35, 4, 'ore', '#d4dbe0', '#ffffff', '#8b959d');
-raw('gold', 'Gold', .3, 4, 'ore', '#f0c22e', '#fff09a', '#a67a0d');
+raw('silber', 'Silber', .35, 3, 'ore', '#d4dbe0', '#ffffff', '#8b959d');
+raw('gold', 'Gold', .3, 3, 'ore', '#f0c22e', '#fff09a', '#a67a0d');
 raw('schwefel', 'Schwefel', .5, 5, 'ore', '#e4e04a', '#fbfab0', '#98951c');
 raw('oel', 'Öl', .5, 5, 'drop', '#2d2a33', '#7d7690', '#121015');
 raw('silizium', 'Silizium', .5, 6, 'gem', '#a9c7cf', '#f0fbff', '#5f838c');
@@ -132,12 +132,12 @@ const BUILD = {
   werkstatt: { line: 'hand', u: 0, s: 3, w: .4, max: () => 1, maxL: () => 1, names: ['Werkstatt'], d: 'Hier baust du Werkzeug, Waffen und Rüstung.' },
   werk: { line: 'hand', u: 1, s: 3, w: .45, max: s => 1 + (s > 1) + (s > 3) + (s > 5), pick: ['bretter', 'stoff', 'leder', 'ziegel', 'glas', 'papier', 'beton'], f: .6, names: ['Töpferei', 'Werkhof', 'Handwerkshaus', 'Manufaktur', 'Fabrik', 'Großfabrik', 'Automatenwerk', 'Nanowerk', 'Schwebefabrik', 'Schwarmfabrik', 'Schöpfwerk'], d: 'Verarbeitet Rohstoffe zu Baumaterial.' },
   schmelze: { line: 'hand', u: 2, s: 3, w: .5, max: s => 1 + (s > 4) + (s > 7), pick: ['bronze', 'stahl', 'alu', 'legierung'], f: .6, names: ['Schmelzofen', 'Schmiede', 'Hammerwerk', 'Stahlwerk', 'Hüttenwerk', 'Elektroofen', 'Orbitalschmiede', 'Vakuumofen', 'Sonnenschmelze', 'Urschmiede'], d: 'Schmilzt Erze zu Metall.' },
-  chemie: { line: 'hand', u: 6, s: 3, w: .5, max: s => 1 + (s > 7), pick: ['kunststoff', 'akku', 'nano'], f: .6, names: ['Chemiewerk', 'Kunststoffwerk', 'Labor-Fabrik', 'Nanofabrik'], d: 'Kunststoff, Akkus und Nanofasern.' },
-  chipfab: { line: 'hand', u: 6, s: 3, w: .5, max: s => 1 + (s > 7), pick: ['kabel', 'chips', 'solar', 'quanten'], f: .6, names: ['Elektronikwerk', 'Chipfabrik', 'Halbleiterwerk', 'Quantenfabrik'], d: 'Kabel, Chips, Solarzellen und Quantenchips.' },
+  chemie: { line: 'hand', u: 6, s: 3, w: .5, max: s => 1 + (s > 7), pick: ['kunststoff', 'akku', 'nano'], f: .6, names: ['Chemiewerk', 'Kunststoffwerk', 'Molekülwerk', 'Nanofabrik'], d: 'Kunststoff, Akkus und Nanofasern.' },
+  chipfab: { line: 'hand', u: 6, s: 3, w: .5, max: s => 1 + (s > 7), pick: ['kabel', 'chips', 'solar', 'quanten'], f: .6, names: ['Elektronikwerk', 'Chipfabrik', 'Lichtchipwerk', 'Quantenfabrik'], d: 'Kabel, Chips, Solarzellen und Quantenchips.' },
   beschl: { line: 'hand', u: 8, s: 3, w: .6, max: s => 1 + (s > 9), pick: ['plasma', 'anti', 'warp'], f: .6, names: ['Teilchenbeschleuniger', 'Antimateriewerk', 'Warpschmiede'], d: 'Plasma, Antimaterie und Warpkerne.' },
-  wissen: { line: 'wiss', u: 0, s: 3, w: .5, max: () => 1, pick: ['wissen'], f: .8, names: ['Schamane', 'Ältestenrat', 'Schreibstube', 'Bibliothek', 'Kloster', 'Universität', 'Forschungszentrum', 'Raumlabor', 'KI-Labor', 'Quantenlabor', 'Sternwarte', 'Weltgeist'], d: 'Erzeugt Wissen für neue Entwicklungen.' },
-  schule: { line: 'wiss', u: 2, s: 3, w: .4, max: () => 1, eff: { w: .004 }, names: ['Lehrhütte', 'Schule', 'Klosterschule', 'Gymnasium', 'Akademie', 'Hochschule', 'Lernzentrum'], d: 'Bürger lernen ihren Beruf 10 % schneller pro Stufe.' },
-  kraftwerk: { line: 'ener', u: 5, s: 3, w: .6, max: () => 1, boost: .02, names: ['Kohlekraftwerk', 'Atomkraftwerk', 'Solarkraftwerk', 'Verbundnetz'], d: 'Strom für alle: +2 % Produktion pro Stufe.' },
+  wissen: { line: 'wiss', u: 0, s: 3, w: .5, max: () => 1, pick: ['wissen'], f: .8, names: ['Schamane', 'Ältestenrat', 'Schreibstube', 'Bibliothek', 'Kloster', 'Universität', 'Forschungszentrum', 'Raumlabor', 'KI-Labor', 'Quantenlabor', 'Sternenarchiv', 'Weltgeist'], d: 'Erzeugt Wissen für neue Entwicklungen.' },
+  schule: { line: 'wiss', u: 2, s: 3, w: .4, max: () => 1, eff: { w: .004 }, names: ['Lehrhütte', 'Schule', 'Klosterschule', 'Gymnasium', 'Akademie', 'Hochschule', 'Kuppelschule'], d: 'Bürger lernen ihren Beruf 10 % schneller pro Stufe.' },
+  kraftwerk: { line: 'ener', u: 5, s: 3, w: .6, max: () => 1, boost: .02, names: ['Kohlekraftwerk', 'Atomkraftwerk', 'Solarkraftwerk', 'Orbitalkraftwerk'], d: 'Strom für alle: +2 % Produktion pro Stufe.' },
   fusion: { line: 'ener', u: 8, s: 3, w: .8, max: () => 1, boost: .03, names: ['Fusionsreaktor', 'Plasmakern', 'Kunstsonne'], d: 'Sonnenfeuer im Kessel: +3 % Produktion pro Stufe.' },
   dyson: { line: 'ener', u: 9, s: 3, w: 1.1, max: () => 1, boost: .04, names: ['Dyson-Kontrolle'], d: 'Startet Spiegel um die Sonne: +4 % Produktion pro Stufe.' },
   rampe: { line: 'raum', u: 7, s: 3, w: .8, max: () => 1, boost: .01, names: ['Startrampe', 'Raumhafen', 'Sternenhafen'], d: 'Baue Raketen, starte Satelliten und fliege zu anderen Welten.' },
