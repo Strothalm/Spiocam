@@ -1,0 +1,26 @@
+'use strict';
+/* Englische Texte zu Baustellen und Bauleuten */
+Lang.add('en', null, {
+  "Mithelfen": "Help build",
+  "Baustelle": "Building site",
+  "{H} ist fertig.": "{H} is finished.",
+  "Hier wird noch gebaut.": "This is still being built.",
+  "Noch etwa {N} Minuten": "About {N} minutes left",
+  "Noch etwa {N} Sekunden": "About {N} seconds left",
+  "Wird gerade gebaut. Erst wenn alles steht, kann es benutzt werden.": "Under construction. It can be used once everything is standing.",
+  "Es bauen mit:": "Building it:",
+  "Das Dorf baut. Zusammen mit dir geht es viel schneller.": "The village is building. With your help it goes much faster.",
+  "Eure Bauleute sparen {N} % der Bauzeit.": "Your builders save {N} % of the building time.",
+  "Bau abbrechen": "Cancel building",
+  "Beim Abbrechen bekommst du alles Material zurück.": "If you cancel, you get all the material back.",
+  "Neue Gebäude: {N} % weniger Bauzeit": "New buildings: {N} % less building time",
+  "Auf der nächsten Stufe sind es {N} %.": "At the next level it is {N} %.",
+  "Mehrere davon zählen zusammen.": "Several of them add up.",
+  "Gerade wird an einer Stelle gebaut.": "One building site is active right now.",
+  "Gerade wird an {N} Stellen gebaut.": "{N} building sites are active right now.",
+  "Abgebrochen. Das Material ist wieder da.": "Cancelled. The material is back.",
+  "Neue Gebäude: Bauzeit": "New buildings: building time",
+  "Bau es fertig:": "Finish building:",
+  "Stell dich daneben und halte die große Taste. Dann geht es schneller.": "Stand next to it and hold the big button. Then it goes faster.",
+  "Jetzt wird gebaut. Tippe die Baustelle an oder stell dich daneben und halte die große Taste. Wenn du mithilfst, geht es viel schneller.": "Now it is being built. Tap the building site, or stand next to it and hold the big button. If you help, it goes much faster.",
+});

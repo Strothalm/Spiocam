@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Demiurge</title>
+<meta name="description" content="Demiurge ist ein Pixelspiel für Windows und Mac: vom Lagerfeuer bis zur Galaxie, allein oder zusammen.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1a0c0a">
+<link rel="icon" href="feuer.svg" type="image/svg+xml">
+<link rel="preload" href="schrift/jersey-20.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="schrift/jacquard-24.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stil.css?v=2">
+</head>
+<body>
+<header>
+  <div id="welt" aria-hidden="true"><img src="bilder/z0.webp" alt=""></div>
+  <div class="titel">
+    <h1>Demiurge</h1>
+    <p>Vom Lagerfeuer bis zur Galaxie.</p>
+    <p class="knoepfe"><a class="k gold" id="haupt" href="#laden">Herunterladen</a><span class="version">Version __VERSION__</span></p>
+  </div>
+  <div class="zeit">
+    <label for="z">Zieh durch die Zeit: <output id="zn" for="z">Steinzeit</output></label>
+    <input id="z" type="range" min="0" max="11" step="1" value="0" aria-valuetext="Steinzeit">
+  </div>
+</header>
+
+<main>
+<section class="vier" aria-label="Was es zu tun gibt">
+  <figure><img src="bilder/jahr.webp" width="800" height="450" loading="lazy" alt="Ein Dorf zwischen Frühling und Winter"><figcaption>Bau Städte und bring sie durch den Winter.</figcaption></figure>
+  <figure><img src="bilder/truhe.webp" width="800" height="450" loading="lazy" alt="Eine offene Truhe, aus der Licht strahlt"><figcaption>Erkunde Höhlen und eine Welt ohne Ende.</figcaption></figure>
+  <figure><img src="bilder/stern.webp" width="800" height="450" loading="lazy" alt="Ein flackernder Stern über dem Planeten"><figcaption>Finde heraus, wer da ruft.</figcaption></figure>
+  <figure><img src="bilder/automat.webp" width="800" height="450" loading="lazy" alt="Ein Flipperautomat im Spiel"><figcaption>Oder spiel einfach eine Runde Flipper.</figcaption></figure>
+</section>
+
+<section id="laden">
+  <h2>Herunterladen</h2>
+  <p>Version __VERSION__, kostenlos.</p>
+  <div class="drei">
+    <article id="win"><h3>Windows</h3><p class="dim">Windows 10 und 11, __WIN_MB__ MB</p><a class="k gold" href="laden/Demiurge-Windows-__VERSION__.zip" download>Für Windows laden</a>
+      <details><summary>So startest du es</summary><ol><li>ZIP entpacken.</li><li>Demiurge.exe doppelklicken.</li><li>Meldet sich Windows: „Weitere Informationen“, dann „Trotzdem ausführen“.</li></ol></details></article>
+    <article id="mac"><h3>Mac</h3><p class="dim">Ab macOS 12, __MAC_MB__ MB</p><a class="k gold" href="laden/Demiurge-Mac-__VERSION__.zip" download>Für Mac laden</a>
+      <details><summary>So startest du es</summary><ol><li>ZIP doppelklicken und Demiurge nach „Programme“ ziehen.</li><li>Einmal öffnen und die Meldung mit „Fertig“ oder „Abbrechen“ schließen.</li><li>In den Systemeinstellungen unter „Datenschutz &amp; Sicherheit“ auf „Dennoch öffnen“ klicken.</li></ol></details></article>
+    <article id="srv"><h3>Server</h3><p class="dim">Zum Selbsthosten, __SRV_MB__ MB</p><a class="k" href="laden/Demiurge-Server.zip" download>Server laden</a>
+      <details><summary>Wozu ist das?</summary><p>Brauchst du nur, wenn du einen eigenen Server betreiben willst. Für Linux und Windows, die Anleitung liegt bei.</p></details></article>
+  </div>
+  <details class="summen"><summary>Warum meldet sich mein Computer, und woran erkenne ich das Original?</summary><p>Das Spiel hat keine bezahlte Signatur, deshalb kennen Windows und Mac den Hersteller nicht. Mit diesen SHA-256-Prüfsummen kannst du nachrechnen, dass deine Datei unverändert ist:</p><pre>__SUMMEN__</pre></details>
+</section>
+
+<section class="zusammen">
+  <h2>Zusammen spielen</h2>
+  <p>Im Spiel auf „Mehrspieler“ klicken und einen Server wählen. Eure Lobby ist öffentlich oder privat mit Passwort, Freunde kommen auch per Code dazu. Einen eigenen, privaten Server könnt ihr auch eintragen. Bis zu acht Leute, Windows und Mac.</p>
+</section>
+</main>
+<footer><a href="https://__DOMAIN__/">Von Strothalm</a></footer>
+<script src="seite.js"></script>
+</body>
+</html>

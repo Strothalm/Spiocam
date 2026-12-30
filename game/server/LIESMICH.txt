@@ -1,0 +1,64 @@
+DEMIURGE-SERVER
+
+Über diesen Server spielt ihr zusammen. Im Spiel auf "Mehrspieler" klicken, einmal "Server hinzufügen"
+und die Adresse eintragen. Danach "Verbinden". Einer klickt auf "Spiel erstellen" und bekommt einen
+Code. Wer den Code eingibt, landet in der Lobby. Spiele sind öffentlich (stehen in der Liste, jeder
+auf dem Server kann mitspielen) oder privat (nur mit dem Passwort des Spiels). Haben alle ihre Figur ausgesucht,
+startet der Gastgeber das Spiel. Jeder Code ist eine eigene Welt.
+
+
+EINRICHTEN (Debian oder Ubuntu, als root)
+
+  unzip -o Demiurge-Server.zip -d demiurge
+  bash demiurge/installieren.sh
+
+Nur für dich und deine Freunde, mit Server-Passwort (das Wort am Ende selbst aussuchen):
+
+  bash demiurge/installieren.sh MEIN-PASSWORT
+
+Ohne das Passwort kommt niemand hinein, auch nicht mit einem Code. Es bleibt bei späteren Updates
+bestehen. Wieder weg damit: bash demiurge/installieren.sh --offen
+
+Eine neue Fassung kommt mit denselben zwei Zeilen darauf. Eure Welten bleiben.
+Das Spiel braucht Port 7777 (TCP). Gibt es beim Anbieter eine Firewall, dort freigeben.
+
+
+ANDERE SACHEN AUF DEMSELBEN SERVER
+
+Das Spiel belegt nur Port 7777, alles andere ist frei. Mit dem Befehl "seite" bekommt jede Sache ihre
+eigene Subdomain mit Verschlüsselung:
+
+  seite spiel spiel.deine-domain.de         das Spiel
+  seite neu blog.deine-domain.de            eine Webseite, Dateien nach /srv/www/blog.deine-domain.de
+  seite port app.deine-domain.de 3000       ein Programm, das auf Port 3000 läuft
+  seite liste
+  seite weg blog.deine-domain.de
+
+Vorher beim Domain-Anbieter für die Subdomain einen A-Eintrag auf die IP des Servers anlegen.
+
+
+WINDOWS UND DOCKER
+
+- Windows: Demiurge-Server.exe doppelklicken. Solange das Fenster offen ist, läuft der Server.
+  Server-Passwort: im Ordner demiurge-welt eine Datei serverpasswort.txt mit dem Passwort anlegen.
+- Docker: docker build -t demiurge .
+          docker run -d --restart unless-stopped -p 7777:7777 -v demiurge-welt:/welt demiurge
+
+
+EINSTELLUNGEN (hinter den Programmnamen schreiben)
+
+  -port 7778          anderer Port
+  -max 8              höchstens so viele Mitspieler je Spiel
+  -ordner PFAD        wo die Welten liegen
+  -host 127.0.0.1     nur noch über die eigene Domain erreichbar
+  -eine-welt          nur eine einzige Welt mit Passwort statt Codes (auch: -passwort geheim, -offen)
+
+
+DIE WELTEN
+
+- Sie liegen in /var/lib/demiurge/runden, je Code ein Ordner. Gespeichert wird laufend von selbst.
+- Unter sicherung liegen Kopien der letzten Stunden. Zurückholen: Server anhalten (systemctl stop
+  demiurge), Kopie als welt.json in den Ordner der Runde legen, Server starten (systemctl start demiurge).
+- Gab es schon eine Welt mit Passwort, ist dieses Passwort jetzt ihr Code.
+- Ist niemand da, steht die Welt still. Beim nächsten Besuch wird nachgerechnet, was inzwischen
+  produziert wurde (höchstens acht Stunden).

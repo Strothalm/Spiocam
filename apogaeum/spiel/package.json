@@ -1,0 +1,1 @@
+{ "name": "apogaeum", "version": "1.0.0", "private": true, "description": "Raketen berechnen und fliegen", "main": "server.js", "scripts": { "start": "node server.js" }, "dependencies": { "ws": "8.23.4" } }

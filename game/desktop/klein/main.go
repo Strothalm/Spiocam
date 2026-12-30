@@ -1,0 +1,337 @@
+//go:build windows
+
+// Demiurge als kleine EXE. Das Fenster zeigt das Spiel mit WebView2, das zu Windows 10 und 11 gehoert.
+// Die Spieldateien stecken als spiel.zip in der EXE und werden nach %LOCALAPPDATA%\Demiurge ausgepackt.
+// Fehlt WebView2, oeffnet sich das Spiel in Edge oder Chrome als eigenes Fenster, sonst im normalen Browser.
+package main
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"log"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+	"unsafe"
+
+	webview "github.com/jchv/go-webview2"
+	"github.com/jchv/go-webview2/pkg/edge"
+	"github.com/jchv/go-webview2/webviewloader"
+	"golang.org/x/sys/windows"
+)
+
+//go:embed spiel.zip
+var eingebaut []byte
+
+// Microsofts Lade-Datei fuer WebView2 liegt als normale Datei neben den Spieldaten.
+//
+//go:embed WebView2Loader.dll
+var lader []byte
+
+var (
+	user32  = windows.NewLazySystemDLL("user32.dll")
+	gdi32   = windows.NewLazySystemDLL("gdi32.dll")
+	dwm     = windows.NewLazySystemDLL("dwmapi.dll")
+	altProc uintptr
+	hwnd    uintptr
+	voll    bool
+	stil    uintptr
+	rahmen  [44]byte // WINDOWPLACEMENT
+	ansicht webview.WebView
+	texte   sync.Map
+)
+
+type fenster struct {
+	W, H      int
+	Max, Voll bool
+}
+
+func ruf(p string, a ...uintptr) uintptr { r, _, _ := user32.NewProc(p).Call(a...); return r }
+
+// text merkt sich jede Zeichenkette, damit Go sie nicht wegraeumt, solange Windows sie noch liest.
+func text(s string) uintptr {
+	p, ok := texte.Load(s)
+	if !ok {
+		q, _ := windows.UTF16PtrFromString(s)
+		p, _ = texte.LoadOrStore(s, q)
+	}
+	return uintptr(unsafe.Pointer(p.(*uint16)))
+}
+
+func meldung(s string) { ruf("MessageBoxW", 0, text(s), text(name), 0x40) }
+
+// ausweichen startet das Spiel ohne WebView2.
+func ausweichen() {
+	notiz("Ausweg")
+	d := "file:///" + (&url.URL{Path: filepath.ToSlash(filepath.Join(ordner, seite))}).EscapedPath()
+	for _, k := range []struct{ env, pfad string }{
+		{"ProgramFiles(x86)", `Microsoft\Edge\Application\msedge.exe`}, {"ProgramFiles", `Microsoft\Edge\Application\msedge.exe`},
+		{"ProgramFiles", `Google\Chrome\Application\chrome.exe`}, {"ProgramFiles(x86)", `Google\Chrome\Application\chrome.exe`}, {"LOCALAPPDATA", `Google\Chrome\Application\chrome.exe`},
+	} {
+		p := filepath.Join(os.Getenv(k.env), k.pfad)
+		if _, err := os.Stat(p); err != nil {
+			continue
+		}
+		c := exec.Command(p, "--app="+d, "--user-data-dir="+filepath.Join(daten, "browser"), "--no-first-run", "--no-default-browser-check", "--window-size=1280,760")
+		if c.Start() == nil {
+			return
+		}
+	}
+	shell := windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteW")
+	if r, _, _ := shell.Call(0, text("open"), text(filepath.Join(ordner, seite)), 0, 0, 1); r <= 32 {
+		meldung("Das Spiel konnte nicht geöffnet werden.\n\nÖffne diese Datei mit deinem Browser:\n" + filepath.Join(ordner, seite))
+	}
+}
+
+// Die Bibliothek beendet das Programm bei Fehlern ueber log.Fatal. Vorher kommt der Ausweg.
+type notausgang struct{}
+
+func (notausgang) Write(b []byte) (int, error) {
+	notiz("Bibliothek:", string(b))
+	if !bereit && !zu {
+		zu = true
+		ausweichen()
+	}
+	return len(b), nil
+}
+
+func lies() (f fenster) {
+	b, err := os.ReadFile(filepath.Join(daten, "fenster.json"))
+	if err != nil || json.Unmarshal(b, &f) != nil || f.W < 640 || f.H < 480 {
+		return fenster{W: 1280, H: 800, Max: true}
+	}
+	return
+}
+
+func merke() {
+	ruf("GetWindowPlacement", hwnd, uintptr(unsafe.Pointer(&rahmen[0])))
+	r := (*[4]int32)(unsafe.Pointer(&rahmen[28]))
+	b, _ := json.Marshal(fenster{int(r[2] - r[0]), int(r[3] - r[1]), *(*uint32)(unsafe.Pointer(&rahmen[8])) == 3, voll})
+	_ = os.WriteFile(filepath.Join(daten, "fenster.json"), b, 0o644)
+}
+
+func vollbild(an bool) {
+	if an == voll {
+		return
+	}
+	gwl := ^uintptr(15) // GWL_STYLE
+	if an {
+		ruf("GetWindowPlacement", hwnd, uintptr(unsafe.Pointer(&rahmen[0])))
+		stil = ruf("GetWindowLongPtrW", hwnd, gwl)
+		var mi struct {
+			n             uint32
+			monitor, work [4]int32
+			fl            uint32
+		}
+		mi.n = uint32(unsafe.Sizeof(mi))
+		ruf("GetMonitorInfoW", ruf("MonitorFromWindow", hwnd, 2), uintptr(unsafe.Pointer(&mi)))
+		ruf("SetWindowLongPtrW", hwnd, gwl, stil&^0xCF0000)
+		m := mi.monitor
+		ruf("SetWindowPos", hwnd, 0, uintptr(m[0]), uintptr(m[1]), uintptr(m[2]-m[0]), uintptr(m[3]-m[1]), 0x220)
+	} else {
+		ruf("SetWindowLongPtrW", hwnd, gwl, stil)
+		ruf("SetWindowPlacement", hwnd, uintptr(unsafe.Pointer(&rahmen[0])))
+		ruf("SetWindowPos", hwnd, 0, 0, 0, 0, 0, 0x227)
+	}
+	voll = an
+}
+
+// schliessen speichert erst und wartet kurz, damit der Spielstand sicher auf der Platte liegt.
+func schliessen() {
+	if zu {
+		return
+	}
+	zu = true
+	if !voll {
+		merke()
+	} else {
+		b, _ := json.Marshal(fenster{1280, 800, true, true})
+		_ = os.WriteFile(filepath.Join(daten, "fenster.json"), b, 0o644)
+	}
+	notiz("schliessen")
+	ruf("ShowWindow", hwnd, 0)
+	ansicht.Navigate("about:blank")
+	ruf("SetTimer", hwnd, 77, 900, 0)
+}
+
+func fuelle(h, dc uintptr) {
+	var r [4]int32
+	ruf("GetClientRect", h, uintptr(unsafe.Pointer(&r)))
+	p, _, _ := gdi32.NewProc("CreateSolidBrush").Call(0x0A0C1A)
+	ruf("FillRect", dc, uintptr(unsafe.Pointer(&r)), p)
+	_, _, _ = gdi32.NewProc("DeleteObject").Call(p)
+}
+
+// anmalen haelt das Fenster dunkel, solange WebView2 noch startet.
+func anmalen(da chan struct{}) {
+	runtime.LockOSThread()
+	dunkel := int32(1)
+	for {
+		select {
+		case <-da:
+			return
+		case <-time.After(15 * time.Millisecond):
+			if h := ruf("FindWindowW", text("webview"), text(name)); h != 0 {
+				_, _, _ = dwm.NewProc("DwmSetWindowAttribute").Call(h, 20, uintptr(unsafe.Pointer(&dunkel)), 4)
+				dc := ruf("GetDC", h)
+				fuelle(h, dc)
+				ruf("ReleaseDC", h, dc)
+			}
+		}
+	}
+}
+
+func proc(h, msg, wp, lp uintptr) uintptr {
+	switch msg {
+	case 0x0010: // WM_CLOSE
+		schliessen()
+		return 0
+	case 0x0113: // WM_TIMER
+		if wp == 77 {
+			ruf("KillTimer", h, 77)
+			ruf("DestroyWindow", h)
+			return 0
+		}
+	case 0x0014: // WM_ERASEBKGND: dunkel statt weiss
+		fuelle(h, wp)
+		return 1
+	}
+	return ruf("CallWindowProcW", altProc, h, msg, wp, lp)
+}
+
+func main() {
+	runtime.LockOSThread()
+	if entwickler != "" {
+		name, seite = "Demiurge Entwickler", "dev.html"
+	}
+	if daten = os.Getenv("DEMIURGE_DATEN"); daten == "" {
+		b, err := os.UserCacheDir()
+		if err != nil {
+			b = os.TempDir()
+		}
+		daten = filepath.Join(b, name)
+	}
+	// Nur ein Fenster: Ein zweiter Start holt das erste nach vorn.
+	if _, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr("spiel."+strings.ReplaceAll(name, " ", "."))); err == windows.ERROR_ALREADY_EXISTS {
+		if h := ruf("FindWindowW", 0, text(name)); h != 0 {
+			ruf("ShowWindow", h, 9)
+			ruf("SetForegroundWindow", h)
+		}
+		return
+	}
+	paket = eingebaut
+	if err := auspacken(); err != nil {
+		meldung("Die Spieldateien konnten nicht ausgepackt werden:\n" + err.Error())
+		return
+	}
+	if dll := filepath.Join(daten, "WebView2Loader.dll"); true {
+		if b, err := os.ReadFile(dll); err != nil || !bytes.Equal(b, lader) {
+			_ = os.WriteFile(dll, lader, 0o644)
+		}
+		_ = windows.SetDllDirectory(daten)
+	}
+	exe, _ := os.Executable()
+	liste := erweiterungen(filepath.Join(filepath.Dir(exe), "addons"))
+	v, err := webviewloader.GetInstalledVersion()
+	notiz("WebView2", v, err)
+	if (v == "" || err != nil) && os.Getenv("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER") == "" {
+		ausweichen()
+		return
+	}
+	log.SetFlags(0)
+	log.SetOutput(notausgang{})
+	_ = os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "0xFF1A0C0A")
+	_ = os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", strings.TrimSpace("--autoplay-policy=no-user-gesture-required --disable-features=Translate "+os.Getenv("DEMIURGE_ARGUMENTE")))
+	*(*uint32)(unsafe.Pointer(&rahmen[0])) = 44
+	g := lies()
+	// Wecker: Meldet sich das Spiel nicht, oeffnet es sich im Browser.
+	time.AfterFunc(90*time.Second, func() {
+		if !bereit && !zu {
+			zu = true
+			ausweichen()
+			os.Exit(0)
+		}
+	})
+	da := make(chan struct{})
+	go anmalen(da)
+	ansicht = webview.NewWithOptions(webview.WebViewOptions{Debug: entwickler != "", AutoFocus: true, DataPath: filepath.Join(daten, "daten"),
+		WindowOptions: webview.WindowOptions{Title: name, Width: uint(g.W), Height: uint(g.H), IconId: 1, Center: true}})
+	close(da)
+	if ansicht == nil {
+		if !zu {
+			ausweichen()
+		}
+		return
+	}
+	amFenster, gehe, js = ansicht.Dispatch, ansicht.Navigate, ansicht.Eval
+	notiz("Fenster da")
+	hwnd = uintptr(ansicht.Window())
+	altProc = ruf("SetWindowLongPtrW", hwnd, ^uintptr(3), windows.NewCallback(proc))
+	ansicht.SetSize(640, 480, webview.HintMin)
+	if g.Max || g.Voll {
+		ruf("ShowWindow", hwnd, 3)
+	}
+	if g.Voll {
+		vollbild(true)
+	}
+	_ = ansicht.Bind("_bereit", func() {
+		bereit = true
+		notiz("bereit")
+		if d := os.Getenv("DEMIURGE_PRUEFEN"); d != "" { // nur fuer den Test auf Windows
+			if b, err := os.ReadFile(d); err == nil {
+				ansicht.Eval(string(b))
+			}
+		}
+	})
+	_ = ansicht.Bind("_notiz", func(s string) { notiz("Spiel:", s) })
+	_ = ansicht.Bind("_ende", func() { ruf("PostMessageW", hwnd, 0x0010, 0, 0) })
+	_ = ansicht.Bind("_voll", func() { vollbild(!voll) })
+	_ = ansicht.Bind("_netz", func(m string) string {
+		if m != marke {
+			return "{}"
+		}
+		return gastgeber()
+	})
+	_ = ansicht.Bind("_server", func(m, id, l, p, v string) {
+		if m == marke {
+			go schau(id, l, p, v)
+		}
+	})
+	_ = ansicht.Bind("_runde", func(m, c, u, p, w string) {
+		if m == marke {
+			go runde(c, u, p, w)
+		}
+	})
+	heim := "https://" + host + "/" + seite + "?v=" + filepath.Base(ordner)
+	j, _ := json.Marshal(liste)
+	if v := os.Getenv("DEMIURGE_VERMITTLUNG"); v != "" {
+		vermittlung = v
+	}
+	vermittlung = strings.TrimRight(vermittlung, "/")
+	ansicht.Init(`if(location.host==="` + host + `"){window.demiurge={get addons(){return[...(window.ADDON_LIST||[]),...` + string(j) + `]},quit:()=>_ende(),ready:()=>_bereit(),netz:()=>_netz("` + marke + `"),` + serverZugang() + `}}else if(/^https?:$/.test(location.protocol))window.demiurge={quit:()=>_ende(),ready:()=>_bereit(),heim:()=>{location.href="` + heim + `"}};if(/^https?:$/.test(location.protocol)){addEventListener("keydown",e=>{if(e.key==="F11"||(e.altKey&&e.key==="Enter")){e.preventDefault();e.stopPropagation();_voll()}else if(e.key==="F5"||(e.ctrlKey&&/^[rpfgjuso+\-0]$/i.test(e.key)))e.preventDefault()},true);addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})}`)
+	// Fester Name statt Dateipfad: So bleiben Spielstaende auch nach einem Update erhalten.
+	feld := reflect.ValueOf(ansicht).Elem().FieldByName("browser")
+	kern, ok := reflect.NewAt(feld.Type(), unsafe.Pointer(feld.UnsafeAddr())).Elem().Interface().(*edge.Chromium)
+	if !ok || kern.GetICoreWebView2_3() == nil {
+		zu = true
+		ausweichen()
+		return
+	}
+	// Der gemeldete Fehler ist nur der letzte Windows-Fehlercode und sagt nichts aus. Kommt das Spiel nicht hoch, greift der Wecker oben.
+	_ = kern.GetICoreWebView2_3().SetVirtualHostNameToFolderMapping(host, ordner, edge.COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS)
+	ansicht.Navigate(heim)
+	notiz("unterwegs")
+	ansicht.Run()
+	if wirt != nil {
+		_ = wirt.Schluss()
+	}
+	notiz("Ende")
+	time.Sleep(150 * time.Millisecond)
+}

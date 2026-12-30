@@ -1,0 +1,44 @@
+@font-face{font-family:Jersey20;src:url(schrift/jersey-20.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Jersey15;src:url(schrift/jersey-15.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Jacquard;src:url(schrift/jacquard-24.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--edge:#140807;--w1:#2c1510;--w3:#6b3822;--cream:#fbe6bd;--dim:#d3ad80;--gold:#f0a63a;--rand:max(5vw,18px)}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;background:#1a0c0a}
+body{margin:0;color:var(--cream);font:23px/1.3 Jersey20,ui-monospace,monospace;overflow-x:clip}
+h1,h2,h3,p,ol,figure,pre{margin:0;font-weight:400}img{display:block;max-width:100%;height:auto;image-rendering:pixelated}a{color:inherit}
+h2{font:clamp(40px,5vw,58px)/1 Jersey15,monospace}h3{font:36px/1 Jersey15,monospace}.dim{color:var(--dim)}
+:focus-visible{outline:4px solid #fff3cf;outline-offset:4px}
+/* Knoepfe wie im Spiel */
+.k{display:inline-block;text-decoration:none;font-size:25px;line-height:1;padding:15px 22px 17px;background:var(--w3);box-shadow:0 0 0 3px var(--edge),0 6px 0 3px var(--edge),inset 0 3px 0 #ffd99a55,inset 0 -4px 0 #0006;text-shadow:0 2px 0 #0007}
+.k:hover{filter:brightness(1.14)}.k:active{transform:translateY(4px);box-shadow:0 0 0 3px var(--edge),0 2px 0 3px var(--edge),inset 0 3px 0 #ffd99a55,inset 0 -4px 0 #0006}
+.gold{background:linear-gradient(#f5b848 0 50%,#d97f25 50%);color:#2b0f05;text-shadow:0 1px 0 #ffe0906b}
+
+header{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;gap:30px;padding:clamp(40px,12vh,130px) var(--rand) max(34px,env(safe-area-inset-bottom));isolation:isolate;overflow:clip}
+#welt{position:absolute;inset:0;z-index:-1;background:#3a4a16}
+#welt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#welt img.neu{animation:auf .45s steps(6)}@keyframes auf{from{opacity:0}}
+#welt::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#1a0c0ae0,#1a0c0a80 38%,#1a0c0a00 68%),linear-gradient(#1a0c0a00 66%,#1a0c0a 99%)}
+.titel{display:grid;gap:20px;justify-items:start}
+h1{font:clamp(92px,16vw,230px)/.78 Jacquard,serif;color:#ffcf6a;text-shadow:0 5px 0 #a04c16,0 10px 0 #4b1c0c,0 22px 34px #0009}
+.titel>p{font-size:clamp(26px,2.8vw,36px);text-shadow:0 3px 0 #1a0c0a}
+.zeit{display:grid;gap:12px;font-size:25px;text-shadow:0 3px 0 #1a0c0a;max-width:900px}output{color:#ffcf6a}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}
+input::-webkit-slider-runnable-track{height:16px;background:repeating-linear-gradient(90deg,#8a4a24 0 calc(100%/12 - 4px),var(--edge) 0 calc(100%/12));box-shadow:0 0 0 3px var(--edge)}
+input::-moz-range-track{height:16px;background:repeating-linear-gradient(90deg,#8a4a24 0 calc(100%/12 - 4px),var(--edge) 0 calc(100%/12));box-shadow:0 0 0 3px var(--edge)}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:40px;margin-top:-12px;background:linear-gradient(#ffd977 0 50%,#e08a2a 50%);border:0;box-shadow:0 0 0 3px var(--edge)}
+input::-moz-range-thumb{width:28px;height:40px;border-radius:0;background:linear-gradient(#ffd977 0 50%,#e08a2a 50%);border:0;box-shadow:0 0 0 3px var(--edge)}
+
+section{max-width:1240px;margin:auto;padding:clamp(44px,8vh,90px) var(--rand)}
+.vier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,4vw,52px)}
+figure img{width:100%;box-shadow:0 0 0 4px var(--edge),0 0 0 8px #a8622f,0 0 0 12px var(--edge)}figcaption{padding-top:26px;font-size:26px}
+#laden{display:grid;gap:18px}
+.drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin-top:20px;align-items:start}
+article{background:var(--w1);padding:26px 24px 20px;display:grid;gap:14px;justify-items:start;box-shadow:0 0 0 3px var(--edge),0 0 0 6px var(--w3),0 0 0 9px var(--edge)}article .k{margin:6px 0 12px}
+article.deins{box-shadow:0 0 0 3px var(--edge),0 0 0 6px var(--gold),0 0 0 9px var(--edge)}
+details{width:100%;color:var(--dim)}summary{cursor:pointer;padding:9px 0;color:var(--cream)}ol{padding-left:1.3em}li{padding:3px 0}
+.summen{margin-top:14px}.summen p{max-width:44em}pre{overflow-x:auto;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;padding:14px 0;user-select:all}
+.zusammen{display:grid;gap:14px}.zusammen p{max-width:36em;font-size:26px}
+footer{padding:36px var(--rand) max(36px,env(safe-area-inset-bottom));text-align:center;color:var(--dim)}footer a{display:inline-block;padding:10px}
+@media(max-width:900px){.drei{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.vier{grid-template-columns:minmax(0,1fr)}h1{font-size:27vw}#welt::after{background:linear-gradient(#1a0c0ac4,#1a0c0a40 45%,#1a0c0a 98%)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important}}
+/* Aktuelle Spielversion neben dem Download, eingesetzt von holen.sh */
+.titel .knoepfe{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}.version{font-size:clamp(22px,2.2vw,28px);text-shadow:0 3px 0 #1a0c0a}

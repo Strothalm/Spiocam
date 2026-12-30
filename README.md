@@ -20,3 +20,6 @@ Aktuell: Offene Hand, Vier, Faust, Daumen hoch/runter, Peace, Zeigen, Rock, Drei
 Neue Geste = eine Funktion mit `@gesture("Name")` in `gestures.py`.
 
 Tests: `python tests/test_gestures.py`
+
+## Weiteres Projekt
+`game/`: das Pixelspiel "Funke", siehe [game/README.md](game/README.md).
