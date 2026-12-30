@@ -20,7 +20,7 @@ if [ ! -x /usr/bin/node ]; then apt-get update -qq; DEBIAN_FRONTEND=noninteracti
 echo "2/3 Spiel holen und starten"
 id apogaeum >/dev/null 2>&1 || useradd --system --user-group --no-create-home --home-dir /var/lib/apogaeum --shell /usr/sbin/nologin apogaeum
 install -d -m755 "$A"; H="$(mktemp)"; trap 'rm -f -- "$H"' EXIT
-if [ -f "$(dirname "$0")/holen.sh" ]; then cp "$(dirname "$0")/holen.sh" "$H"; else curl -fsSL --proto '=https' -o "$H" "https://raw.githubusercontent.com/$REPO/$C/apogaeum/holen.sh"; fi
+if grep -qs apogaeum/spiel "$(dirname "$0")/holen.sh"; then cp "$(dirname "$0")/holen.sh" "$H"; else curl -fsSL --proto '=https' -o "$H" "https://raw.githubusercontent.com/$REPO/$C/apogaeum/holen.sh"; fi
 bash -n "$H"; install -m755 "$H" "$A/holen.sh"; rm -f -- "$A/schlecht" "$A/stand"
 cat > "$U" <<T
 [Unit]
