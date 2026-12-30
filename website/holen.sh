@@ -7,10 +7,13 @@ A="${ORDNER:-/srv/www/auto}" SPIELE="${SPIELE:-/srv/www/spiele}"; : "${REPO:?}" 
 SEITEN=(haupt spiel politik auswahl theorb)
 stopp() { echo "FEHLER: $*" >&2; exit 1; }
 hol() { curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --connect-timeout 20 --max-time 900 --max-filesize "$3" -o "$2" "$1"; }
+# Liegt eine eigene Kopie des Projekts auf dem Server (server/privat.sh), wird von dort gelesen. Dann darf das Projekt auf GitHub privat sein.
+Q="${QUELLE:-/var/lib/quelle/projekt.git}"; g() { git -c safe.directory="$Q" --git-dir="$Q" "$@"; }
 exec 9>"$A/.sperre"; flock -n 9 || exit 0
 find "$A" -mindepth 1 -maxdepth 1 -name '.neu-*' -exec rm -rf -- {} +
 T="$(mktemp -d "$A/.neu-XXXXXX")"; trap 'rm -rf -- "${T:?}"' EXIT; chmod 755 "$T"
-C="$(curl -fsS --proto '=https' --retry 2 --connect-timeout 20 --max-time 60 -H 'Accept: application/vnd.github.sha' "https://api.github.com/repos/$REPO/commits/$BRANCH" | head -c 100)" || stopp "GitHub antwortet nicht, naechster Versuch folgt."
+if [ -r "$Q/HEAD" ]; then C="$(g rev-parse --verify -q "refs/heads/$BRANCH^{commit}")" || stopp "Die Kopie des Projekts ist nicht lesbar."
+else C="$(curl -fsS --proto '=https' --retry 2 --connect-timeout 20 --max-time 60 -H 'Accept: application/vnd.github.sha' "https://api.github.com/repos/$REPO/commits/$BRANCH" | head -c 100)" || stopp "GitHub antwortet nicht, naechster Versuch folgt."; fi
 [[ "$C" =~ ^[0-9a-f]{40}$ ]] || stopp "Die Antwort von GitHub ist nicht lesbar."
 # Neueste Spielversion, die es fuer Windows und Mac gibt
 V="$(cd "$SPIELE" && ls | sed -n 's/^Demiurge-Windows-\([0-9.]\{1,20\}\)\.zip$/\1/p' | sort -V | while read -r v; do if [ -f "Demiurge-Mac-$v.zip" ]; then echo "$v"; fi; done | tail -1)"
@@ -20,7 +23,8 @@ D=("Demiurge-Windows-$V.zip" "Demiurge-Mac-$V.zip" Demiurge-Server.zip)
 cmp -s "$T/stand.txt" "$A/aktuell/stand.txt" && exit 0
 H="$(sha256sum < "$T/stand.txt" | cut -c1-64)"; [ "$(cat "$A/.schlecht" 2>/dev/null || true)" != "$H" ] || exit 0
 
-hol "https://codeload.github.com/$REPO/tar.gz/$C" "$T/alles.tar.gz" 200000000 || stopp "Die Webseiten lassen sich nicht laden."
+if [ -r "$Q/HEAD" ]; then g archive --format=tar.gz --prefix=x/ -o "$T/alles.tar.gz" "$C" website || stopp "Die Webseiten lassen sich nicht laden."
+else hol "https://codeload.github.com/$REPO/tar.gz/$C" "$T/alles.tar.gz" 200000000 || stopp "Die Webseiten lassen sich nicht laden."; fi
 # Nur normale Dateien und Ordner, keine Verknuepfungen
 tar -tvzf "$T/alles.tar.gz" | grep -E " [^/ ]+/website/($(IFS='|'; echo "${SEITEN[*]}"))/" > "$T/liste" || stopp "Die Webseiten fehlen."
 ! grep -qv '^[-d]' "$T/liste" || stopp "Unerlaubte Datei im Paket."
