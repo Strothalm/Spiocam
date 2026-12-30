@@ -1,0 +1,9 @@
+// Triebwerksgrollen und kurze Signale, komplett im Browser erzeugt
+export class Sound {
+  constructor() { this.on = true; }
+  start() { if (this.c) { this.c.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(), n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; l = (l + .03 * w) / 1.03; d[i] = l * 3.2 + w * .05 * (Math.random() < .02 ? 6 : 1); }
+    const s = c.createBufferSource(); s.buffer = b; s.loop = true; this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.f.frequency.value = 300; this.g = c.createGain(); this.g.gain.value = 0; s.connect(this.f).connect(this.g).connect(c.destination); s.start(); }
+  engine(thr, air, dist) { if (!this.c) return; const v = this.on ? thr * (.10 + .5 * air) * dist : 0, t = this.c.currentTime; this.g.gain.setTargetAtTime(v, t, .12); this.f.frequency.setTargetAtTime(140 + 900 * air * dist, t, .2); }
+  tone(f, d = .12, v = .05) { if (!this.c || !this.on) return; const o = this.c.createOscillator(), g = this.c.createGain(), t = this.c.currentTime; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(this.c.destination); o.start(); o.stop(t + d); }
+  boom() { if (!this.c || !this.on) return; const c = this.c, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / c.sampleRate * 3); s.buffer = b; f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(60, t + 1.5); g.gain.value = .7; s.connect(f).connect(g).connect(c.destination); s.start(); }
+}

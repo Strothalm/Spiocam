@@ -13,7 +13,7 @@
 <link rel="preload" href="schrift/host.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="punkte.txt?v=1" as="fetch" media="(min-width:820.02px)" crossorigin>
 <link rel="preload" href="punkte-klein.txt?v=1" as="fetch" media="(max-width:820px)" crossorigin>
-<link rel="stylesheet" href="stil.css?v=7">
+<link rel="stylesheet" href="stil.css?v=8">
 <script src="start.js?v=1"></script>
 </head>
 <body>
@@ -25,13 +25,23 @@
   <p class="vor">Spiele, FPV und KI.</p>
 </header>
 
-<section id="spiel">
+<section class="spiel">
   <a class="glas schau" href="https://spiel.__DOMAIN__/" tabindex="-1" aria-hidden="true"><picture><source media="(max-width:820px)" srcset="bilder/z4-klein.webp"><img src="bilder/z4.webp" srcset="bilder/z4-klein.webp 800w, bilder/z4.webp 1200w" sizes="660px" width="1200" height="675" alt=""></picture></a>
   <div>
     <h2>Demiurge</h2>
     <p>Mein Pixelspiel. Es fängt an einem Lagerfeuer an und hört in einer Galaxie auf.</p>
     <p class="version">Aktuelle Version: __VERSION__</p>
     <a class="glas knopf" href="https://spiel.__DOMAIN__/">Zum Spiel</a>
+  </div>
+</section>
+
+<section class="spiel" hidden>
+  <a class="glas schau" href="https://apogaeum.__DOMAIN__/" tabindex="-1" aria-hidden="true"><picture><source media="(max-width:820px)" srcset="bilder/apo-klein.webp"><img src="bilder/apo.webp" srcset="bilder/apo-klein.webp 800w, bilder/apo.webp 1200w" sizes="660px" width="1200" height="675" loading="lazy" alt=""></picture></a>
+  <div>
+    <h2>Apogäum</h2>
+    <p>Ein Raketenspiel. Du rechnest den Flug selbst aus, drückst auf Start und siehst, ob es stimmt.</p>
+    <p class="version">Läuft direkt im Browser, auch zu viert.</p>
+    <a class="glas knopf" href="https://apogaeum.__DOMAIN__/">Jetzt spielen</a>
   </div>
 </section>
 
